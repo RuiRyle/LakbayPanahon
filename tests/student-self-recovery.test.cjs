@@ -153,6 +153,20 @@ test('configured delivery sends confirmation and reset after commit and clears q
     await app.call({...deliveries[1], action: 'guardian-reset', passphrase: 'new-ocean-map-72'});
 });
 
+test('a rejected guardian email can be requested again after the existing cooldown', async () => {
+    let sends = 0;
+    const app = fixture(true, async () => ++sends === 1 ? 'rejected' : 'sent');
+    await app.call({...app.account, guardianEmail: 'guardian@example.com'});
+    const request = {action: 'guardian-request', username: app.account.username};
+    await app.call(request);
+    assert.equal(sends, 1);
+    app.advance(60_001);
+    await app.call(request);
+    assert.equal(sends, 2);
+    await app.call(request);
+    assert.equal(sends, 2);
+});
+
 test('question ticket authorizes one reset and expires after ten minutes', async () => {
     const app = fixture();
     await app.call(app.account);

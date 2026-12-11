@@ -37,12 +37,25 @@ function passphraseFor(value) {
 }
 
 function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMail = false, sendGuardianMail, clientAddress = request => request.ip }) {
-    async function deliverGuardianMail(mail) {
+    async function deliverGuardianMail(mail, account) {
         if (!mail || !sendGuardianMail) return;
         try {
             const entry = (await mail.get()).data();
             if (!entry) return;
-            const status = await sendGuardianMail(entry, mail.id);
+            const expires = typeof entry.expiresAt?.toMillis === 'function' ? entry.expiresAt.toMillis() : Number(entry.expiresAt);
+            const status = expires > now() ? await sendGuardianMail(entry, mail.id) : 'rejected';
+            if (status === 'rejected') {
+                await db.runTransaction(async tx => {
+                    const record = (await tx.get(account)).data();
+                    if (!record) return;
+                    // Clear only the rejected link. A newer request or a completed reset takes precedence.
+                    if (record.guardianVerificationExpires === expires && !record.guardianVerified) {
+                        tx.update(account, {guardianVerificationHash: null, guardianVerificationExpires: null});
+                    } else if (record.guardianResetExpires === expires && !hasResetClaim(record)) {
+                        tx.update(account, {guardianResetHash: null, guardianResetExpires: null});
+                    }
+                });
+            }
             await mail.delete();
             if (status !== 'sent') console.warn('Guardian recovery email delivery was not confirmed.');
         } catch {
@@ -206,7 +219,7 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
             tx.create(entry, { studentId });
             return {mail: code ? queueGuardianMail(db, tx, { email: recovery.guardianEmail, username, code, mode: 'guardian-confirm', expires }) : null};
         });
-        await deliverGuardianMail(result.mail);
+        await deliverGuardianMail(result.mail, target);
         return result.previous ? resume(result.previous) : { username, guardianPending: Boolean(recovery.guardianEmail),
             ...(recovery.recoveryQuestion ? { recoveryQuestion: recovery.recoveryQuestion } : {}) };
     }
@@ -243,7 +256,7 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
             return queueGuardianMail(db, tx, { email: record.guardianEmail, username: record.username, code,
                 mode: record.guardianVerified ? 'guardian-reset' : 'guardian-confirm', expires });
         });
-        await deliverGuardianMail(mail);
+        await deliverGuardianMail(mail, target);
         return {};
     }
 
