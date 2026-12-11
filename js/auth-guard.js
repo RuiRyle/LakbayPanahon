@@ -4,6 +4,7 @@
 // ==========================================
 
 import { mountStudentProfile, syncStudentProfileOwner } from "./student-profile.js";
+import { findStudentClass } from "./student-class-client.js";
 import {
     auth,
     db
@@ -152,11 +153,20 @@ async function checkPageAccess(user) {
             redirectToCorrectDashboard(profile.role);
             return;
         }
+        let classroom;
+        if (profile.role === 'student') {
+            classroom = await findStudentClass(user);
+            if (!isCurrent()) return;
+            if (!classroom?.active) {
+                window.top.location.replace(new URL('student-shell.html', window.location.href).href);
+                return;
+            }
+        }
         document.body.classList.add("authenticated");
         document.querySelectorAll(".student-app, .chapter-challenge-page, .teacher-shell").forEach(root => { root.inert = false; });
         if (profile.role === "student") {
             mountStudentProfile(profile);
-            setVerifiedStudent({user, profile});
+            setVerifiedStudent({user, profile, classId: classroom.classId, classJoinedAt: classroom.joinedAt?.toMillis() ?? null});
         }
     } catch (error) {
         if (!isCurrent()) return;

@@ -85,10 +85,10 @@ async function main(){
     await denied(`(async()=>{const t=await import('/js/teacher-class-client.js');return t.loadTeacherClasses();})()`,'Pending teacher cannot open classroom tools');
     const other=await createIdentity('teacher'),student=await createIdentity('student');
     for(const identity of [teacher,other])await admin(api+'/users/'+identity.uid+'?updateMask.fieldPaths=status',{fields:{status:{stringValue:'active'}}},'PATCH');
-    await signIn(teacher);await go('teacher-dashboard.html');await wait(`document.body.classList.contains('authenticated')&&!document.getElementById('refreshTeacher').disabled`,'approved teacher dashboard');
-    await evaluate(`(()=>{document.querySelector('#createClassForm').closest('details').open=true;document.getElementById('newClassName').value='Isolated acceptance class';document.getElementById('newClassDescription').value='Temporary automated acceptance records; removed after verification.';document.getElementById('createClassForm').requestSubmit();})()`);await idle();
+    await signIn(teacher);await go('teacher-classes.html');await wait(`document.body.classList.contains('authenticated')&&!document.getElementById('refreshTeacher').disabled`,'approved teacher class directory');
+    await evaluate(`(()=>{document.getElementById('directoryCreateClassroom').click();document.getElementById('newClassName').value='Isolated acceptance class';document.getElementById('createClassForm').requestSubmit();})()`);await wait(`location.pathname.endsWith('teacher-classroom.html')&&document.querySelector('.teacher-intro h1')?.textContent==='Grade 5 - Isolated acceptance class'`,'new classroom opens');await idle();
     const classes=await query('classes','teacherId',teacher.uid);if(classes.length!==1)throw Error('Unexpected isolated class count.');classId=classes[0].id;known.add('classes/'+classId);recovery();
-    pass('Approved teacher creates a real owned class through the dashboard');
+    pass('Approved teacher creates a real owned Grade 5 class through My Classes');
     await click('#rotateTeacherCode');await idle();const code=await evaluate(`document.getElementById('teacherJoinCode').textContent`);if(!/^[A-Z0-9]{12}$/.test(code))throw Error('Code was not saved.');known.add('classJoinCodes/'+code);recovery();
     pass('Dashboard generates and saves a working invitation code');
     const missions=await evaluate(`(async()=>{const t=await import('/js/teacher-class-client.js');return t.loadTeacherMissions();})()`),ordered=missions.filter(m=>m.chapterId==='era1-prologue').sort((a,b)=>a.order-b.order);if(ordered.length<3)throw Error('Expected published prologue missions.');

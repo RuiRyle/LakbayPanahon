@@ -10,8 +10,9 @@ function send(method,params={}){return new Promise((resolve,reject)=>{const id=+
 async function evaluate(expression){const result=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description||result.exceptionDetails.text);return result.result?.value;}
 async function wait(expression){for(let i=0;i<160;i++){if(await evaluate(expression).catch(()=>false))return;await delay(250);}throw Error('Browser state failed: '+expression+'; '+await evaluate('document.body.innerText.slice(-1800)'));}
 async function clickClassCard(id){
- await evaluate("document.querySelector('.teacher-class-card[data-class-id=\""+id+"\"]').scrollIntoView({block:'center',behavior:'instant'})");await delay(200);
- const point=await evaluate("(()=>{const r=document.querySelector('.teacher-class-card[data-class-id=\""+id+"\"]').getBoundingClientRect();return{x:r.left+24,y:r.top+24};})()");
+ const selector = '.teacher-class-card[data-class-id="' + id + '"] .classroom-card-toggle';
+ await evaluate('document.querySelector(' + JSON.stringify(selector) + ').scrollIntoView({block:"center",behavior:"instant"})');await delay(200);
+ const point=await evaluate('(()=>{const r=document.querySelector('+JSON.stringify(selector)+').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2};})()');
  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});
 }
 function check(value,label){assert.ok(value,label);checks.push(label);}
@@ -33,7 +34,9 @@ function check(value,label){assert.ok(value,label);checks.push(label);}
  await send('Page.navigate',{url:base+'/pages/login.html'});await wait("document.readyState==='complete'&&document.getElementById('loginEmail')");
  await evaluate("(()=>{document.getElementById('loginEmail').value='teacher@lakbay.local';document.getElementById('loginPassword').value='LakbayLocal123!';document.getElementById('loginForm').requestSubmit();})()");
  await wait("location.pathname.endsWith('teacher-dashboard.html')&&document.querySelector('.overview-scope')?.textContent.includes('Snapshot:')");
- check(await evaluate("document.querySelectorAll('.overview-metric').length===4"),'overview presents four teaching summary cards without selecting a class');
+ check(await evaluate("document.querySelectorAll('.overview-metric').length===3"),'overview presents three class totals without selecting a class');
+ await wait("!document.querySelector('#dashboardJoinStatus').textContent.includes('Checking')");
+ check(await evaluate("document.querySelector('.dashboard-join-summary a').href.endsWith('teacher-classroom.html?view=join-requests')&&document.querySelector('.overview-columns').firstElementChild.matches('.overview-attention')"),'dashboard puts teacher follow-ups and the join request inbox shortcut first');
  await wait("window.__teacherMotionStarts.length>0");
  check(await evaluate("window.__teacherMotionStarts.some(item=>item.duration===480)&&window.__teacherMotionStarts.every(item=>item.delay<=260)"),'dashboard entrances run with bounded stagger and short durations');
  check(await evaluate("document.querySelector('.overview-attention').textContent.includes('Explorer Example')&&document.querySelector('.overview-attention').textContent.includes('Question waiting')"),'real pending student request and chosen display name appear in follow-ups');
@@ -62,6 +65,7 @@ function check(value,label){assert.ok(value,label);checks.push(label);}
  await evaluate('window.scrollTo(0,0)');
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(400);
  check(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'teacher overview fits a 390px mobile viewport');
+ check(await evaluate("document.querySelector('.overview-attention').getBoundingClientRect().bottom<=document.querySelector('.overview-metrics').getBoundingClientRect().top"),'mobile dashboard shows pending work before class totals');
  await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false}).then(r=>fs.writeFileSync('docs/validation/teacher-overview-mobile.png',Buffer.from(r.data,'base64')));
  await evaluate("document.querySelector('.overview-classrooms').scrollIntoView({block:'start'})");await delay(700);
  await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false}).then(r=>fs.writeFileSync('docs/validation/teacher-your-classrooms-mobile.png',Buffer.from(r.data,'base64')));
@@ -73,13 +77,16 @@ function check(value,label){assert.ok(value,label);checks.push(label);}
  check(await evaluate("document.querySelector('.classroom-workspace').hidden&&!document.querySelector('.classroom-expanded-content')"),'My Classes is a directory without embedded classroom details');
  check(await evaluate("document.querySelectorAll('#teacherClasses .teacher-class-card:not([hidden])').length===12&&document.getElementById('classroomDirectoryPagination').textContent.includes('Next')"),'many classrooms are limited to twelve cards per directory page');
  await evaluate("[...document.querySelectorAll('#classroomDirectoryPagination button')].find(b=>b.textContent==='Next').click()");
- check(await evaluate("document.querySelectorAll('#teacherClasses .teacher-class-card:not([hidden])').length===1"),'directory next page shows remaining active classrooms');
+ check(await evaluate("(()=>{const active=[...document.querySelectorAll('#teacherClasses .teacher-class-card[data-archived=false]')];return active.filter(card=>!card.hidden).length===Math.min(12,active.length-12)&&active.slice(0,12).every(card=>card.hidden);})()"),'directory next page shows remaining active classrooms');
  await evaluate("(()=>{const q=document.getElementById('classroomDirectorySearch');q.value='Overview validation';q.dispatchEvent(new Event('input',{bubbles:true}));})()");
  check(await evaluate("document.querySelectorAll('#teacherClasses .teacher-class-card:not([hidden])').length===1&&document.querySelector('.teacher-class-card:not([hidden]) a').href.includes('teacher-classroom.html?class=')"),'class search narrows the list and cards link to dedicated classroom pages');
+ check(await evaluate("document.querySelector('.teacher-class-card:not([hidden])').querySelectorAll('a,button').length===1"),'class card is the only navigation control in its row');
  await clickClassCard(fixture);
- await wait("location.pathname.endsWith('teacher-classroom.html')&&document.querySelector('.teacher-class-overview h2')?.textContent==='Overview validation class'&&!document.getElementById('refreshTeacher').disabled");
+ await wait("location.pathname.endsWith('teacher-classroom.html')&&document.querySelector('.teacher-intro h1')?.textContent==='Overview validation class'&&!document.getElementById('refreshTeacher').disabled");
  check(await evaluate("document.getElementById('teacherClassPicker').hidden&&document.getElementById('teacherClassroomBack').href.endsWith('teacher-classes.html')"),'classroom page hides the directory and provides Back to My Classes');
+ check(await evaluate("!document.querySelector('.classroom-workspace-nav')&&!!document.querySelector('.teacher-sidebar .teacher-tabs')"),'classroom uses the teacher sidebar without a second navigation menu');
  check(await evaluate("document.querySelectorAll('.active-room-actions>button').length===3&&document.querySelectorAll('.teacher-class-stats>div').length===3"),'classroom page contains teaching shortcuts and verified class summaries');
+ check(await evaluate("document.querySelector('.classroom-access-actions a').hash==='#activeClassTools'"),'classroom overview offers a direct shortcut to the invitation');
  check(await evaluate("document.querySelector('.invite-title-copy>strong').textContent==='Invite students to Overview validation class'&&document.getElementById('copyTeacherCode').disabled"),'invitation clearly names its classroom with no inactive code sharing');
  await evaluate("document.getElementById('rotateTeacherCode').click()");
  await wait("/^[A-Z0-9]{12}$/.test(document.getElementById('teacherJoinCode').textContent)&&!document.getElementById('refreshTeacher').disabled");
@@ -105,16 +112,29 @@ function check(value,label){assert.ok(value,label);checks.push(label);}
  await evaluate("document.getElementById('teacherClassroomBack').click()");
  await wait("location.pathname.endsWith('teacher-classes.html')&&document.getElementById('classroomDirectoryFilters')&&!document.getElementById('refreshTeacher').disabled");
  check(await evaluate("document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('.classroom-workspace').hidden"),'returning to the directory is clean and fits mobile');
- await evaluate("(()=>{const q=document.getElementById('classroomDirectoryState');q.value='archived';q.dispatchEvent(new Event('input',{bubbles:true}));})()");
- check(await evaluate("document.querySelectorAll('#teacherClasses .teacher-class-card:not([hidden])').length===1&&document.querySelector('#teacherClasses .teacher-class-card:not([hidden])').dataset.archived==='true'"),'archived classroom filter is independent of the active list');
+ check(await evaluate("document.getElementById('classroomDirectorySearch').value==='Overview validation'"),'returning from a classroom preserves the directory search');
+ await evaluate("(()=>{document.getElementById('classroomDirectorySearch').value='';const q=document.getElementById('classroomDirectoryState');q.value='archived';q.dispatchEvent(new Event('input',{bubbles:true}));})()");
+ check(await evaluate("(()=>{const cards=[...document.querySelectorAll('#teacherClasses .teacher-class-card:not([hidden])')];return cards.every(card=>card.dataset.archived==='true')&&cards.some(card=>card.dataset.classId==="+JSON.stringify(fixture+'-directory-11')+");})()"),'archived classroom filter includes the archived fixture and excludes active classes');
  await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false}).then(r=>fs.writeFileSync('docs/validation/teacher-classroom-directory-mobile.png',Buffer.from(r.data,'base64')));
  await send('Emulation.setDeviceMetricsOverride',{width:1600,height:1200,deviceScaleFactor:1,mobile:false});
- await evaluate("(()=>{document.querySelector('.teacher-class-creation').open=true;document.getElementById('newClassName').value='New classroom interface check';document.getElementById('createClassForm').requestSubmit();})()");
- await wait("location.pathname.endsWith('teacher-classroom.html')&&document.querySelector('.active-room-identity h2')?.textContent==='New classroom interface check'&&!document.getElementById('refreshTeacher').disabled");
+ await evaluate("document.getElementById('directoryCreateClassroom').click()");
+ check(await evaluate("!document.getElementById('classroomCreatePanel').hidden&&document.activeElement.id==='newClassName'&&document.getElementById('createClassGrade').textContent==='Grade 5'&&document.querySelectorAll('#createClassForm input,#createClassForm select,#createClassForm textarea').length===1"),'Create class fixes Grade 5 and focuses the section field');
+ await evaluate("document.getElementById('newClassName').value='Canceled draft';document.querySelector('.directory-create-actions button[type=button]').click()");
+ check(await evaluate("document.getElementById('classroomCreatePanel').hidden&&document.activeElement.id==='directoryCreateClassroom'&&!document.getElementById('newClassName').value"),'Cancel clears the draft and returns focus to Create class');
+ await evaluate("document.getElementById('directoryCreateClassroom').click();document.getElementById('newClassName').value='   ';document.getElementById('createClassForm').requestSubmit()");
+ check(await evaluate("document.getElementById('createClassError').textContent==='Enter a section name.'"),'whitespace-only sections receive feedback beside the form');
+ await evaluate("document.getElementById('newClassName').value='Grade 6 - Test';document.getElementById('createClassForm').requestSubmit()");
+ await wait("document.getElementById('createClassError').textContent.includes('Grade 5 is already set')");
+ await evaluate("(()=>{const section=document.getElementById('newClassName');section.value='New classroom interface check';section.dispatchEvent(new Event('input',{bubbles:true}));})()");
+ check(await evaluate("document.querySelector('.directory-create-preview').textContent==='Class name: Grade 5 - New classroom interface check'"),'creation previews the saved class name using the fixed grade and typed section');
+ await evaluate("document.getElementById('createClassForm').requestSubmit()");
+ await wait("location.pathname.endsWith('teacher-classroom.html')&&document.querySelector('.teacher-intro h1')?.textContent==='Grade 5 - New classroom interface check'&&!document.getElementById('refreshTeacher').disabled");
  records.push('classes/'+await evaluate("new URL(location.href).searchParams.get('class')"));
  check(await evaluate("document.getElementById('teacherClassPicker').hidden"),'creating a classroom opens its dedicated page');
+ check(await evaluate("document.getElementById('editClassName').value==='New classroom interface check'&&document.getElementById('editClassName').closest('label').textContent.includes('Grade 5')"),'class settings allow editing the section with Grade 5 fixed');
+ await evaluate('window.__classroomBeforeReload = true');
  await send('Page.reload',{ignoreCache:true});
- await wait("document.querySelector('.active-room-identity h2')?.textContent==='New classroom interface check'&&!document.getElementById('refreshTeacher').disabled");
+ await wait("!window.__classroomBeforeReload&&document.querySelector('.teacher-intro h1')?.textContent==='Grade 5 - New classroom interface check'&&!document.getElementById('refreshTeacher').disabled");
  check(await evaluate("location.pathname.endsWith('teacher-classroom.html')&&!!document.getElementById('teacherClassroomBack')"),'dedicated classroom URL survives reload');
  await send('Page.navigate',{url:base+'/pages/teacher-classroom.html?class=missing-classroom'});
  await wait("document.getElementById('teacherClassroomBack')&&!document.getElementById('refreshTeacher').disabled");
@@ -122,5 +142,6 @@ function check(value,label){assert.ok(value,label);checks.push(label);}
  await send('Page.navigate',{url:followupURL});
  await wait("document.querySelector('.teacher-followup-target')?.dataset.followupId==="+JSON.stringify(fixture));
  check(await evaluate("document.querySelector('.teacher-followup-target').closest('details').open"),'dashboard student follow-up route continues to work');
+ check(await evaluate("new URL(document.querySelector('#teacherClassroomReturn').href).searchParams.get('class')==="+JSON.stringify(fixture)),'student follow-ups offer a direct link back to their classroom');
  console.log(JSON.stringify({pass:true,mode:'local-browser-sdk; disposable classroom fixtures',checks},null,2));
 })().catch(error=>{console.error(error.stack);process.exitCode=1;}).finally(async()=>{socket?.close();browser?.kill();for(const relative of records.reverse())await admin(relative,'DELETE').catch(()=>{});if(reportLink){const current=await admin(reportLink).catch(()=>null);if(current?.fields?.classId?.stringValue===fixture){if(previousLink?.fields)await admin(reportLink,'PATCH',{fields:previousLink.fields});else await admin(reportLink,'DELETE');}}});

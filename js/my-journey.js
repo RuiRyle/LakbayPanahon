@@ -3,7 +3,7 @@ import {studentLoadMessage} from './student-status.js';
 ﻿import {auth,db} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {collection,getDocs,query,where} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
-import {resolveStudentJourney,renderStudentJourney} from './student-journey.js';
+import {journeyProgressDetails,resolveStudentJourney,renderStudentJourney} from './student-journey.js';
 import {buildJourneyPath} from './journey-path.js';
 import {missionTopicStates} from './mission-review.js';
 import {reviewQuestionSnapshot} from './review-question-catalog.js';
@@ -11,7 +11,8 @@ import {instructionalSnapshot} from './instructional-snapshot.js';
 import {passportEntries,renderPassport} from './lakbay-passport.js';
 import {learningCommunityState,renderLearningCommunity} from './learning-community.js';
 
-const page=document.getElementById('journeyPageContent'),status=document.getElementById('journeyPageStatus'),refresh=document.getElementById('refreshJourney');
+const page=document.getElementById('journeyPageContent'),status=document.getElementById('journeyPageStatus');
+const stats = document.getElementById('journeyStats');
 let generation=0;
 function text(tag,value,className) {const node=document.createElement(tag);node.textContent=value;if(className)node.className=className;return node;}
 function pathLink(label,url) {const node=text('a',label,'text-button');node.href=url;return node;}
@@ -54,35 +55,70 @@ function renderPath(groups,state) {
         if(era.id)eraHeading.append(pathLink('View Era','era.html?'+new URLSearchParams({era:era.id})));
         section.append(eraHeading);
         if(!era.accessible)section.append(text('p',era.unlockMessage||'Complete the required chapters in the previous era to unlock new lessons. Completed lessons remain available for review.','journey-era-requirement'));
-        for(const chapter of era.chapters) {
+        for(const [chapterIndex, chapter] of era.chapters.entries()) {
             const currentChapter=chapter.id===state.chapter?.id;
-            const details=document.createElement('details');details.className='journey-chapter';details.dataset.state=chapter.completed?'complete':!chapter.accessible?'locked':currentChapter?'current':'available';details.open=chapter.id===(state.chapter?.id||state.completion?.latestChapter?.id);
+            const details=document.createElement('details');details.className='journey-chapter';details.dataset.state=!chapter.ready?'preparing':chapter.completed?'complete':!chapter.accessible?'locked':currentChapter?'current':'available';details.open=chapter.id===(state.chapter?.id||state.completion?.latestChapter?.id);
             const summary=document.createElement('summary');
             const heading=text('span',chapter.title||'Historical chapter','journey-chapter-name');
             const label=!chapter.ready?'Preparing':chapter.completed?'Completed':!chapter.accessible?'Locked':chapter.id===state.chapter?.id?'Current chapter':'Available';
             const chapterState=chapter.completed?'is-complete':!chapter.accessible?'is-locked':currentChapter?'is-current':'is-available';
-            summary.append(heading,text('span',label,'journey-state '+chapterState));
+            const progress = chapter.missions.length
+                ? `${chapter.completedMissions} of ${chapter.missions.length} missions finished` : '';
+            const summaryCopy = text('span', '', 'journey-chapter-summary-copy');
+            summaryCopy.append(heading);
+            if (chapter.ready && !chapter.accessible) {
+                const prerequisite = era.accessible && era.chapters.slice(0, chapterIndex)
+                    .find(previous => previous.ready && previous.requiredForProgression !== false && !previous.completed);
+                const requirement = prerequisite?.title ? `To unlock, finish “${prerequisite.title}”.`
+                    : era.accessible ? 'To unlock, finish the required earlier chapters.'
+                    : 'To unlock, finish the requirements for this era.';
+                summaryCopy.append(text('small', requirement, 'journey-chapter-count journey-chapter-lock-hint'));
+            } else if (progress) {
+                const meter = document.createElement('progress');
+                meter.className = 'journey-chapter-progress-meter';
+                meter.max = chapter.missions.length;
+                meter.value = chapter.completedMissions;
+                meter.setAttribute('aria-hidden', 'true');
+                summaryCopy.append(text('small',progress,'journey-chapter-count'), meter);
+            }
+            const artwork = createChapterBadgeArtwork(chapter.id);
+            artwork.querySelector('img').loading = 'lazy';
+            const stateBadge = text('span', label, 'journey-state journey-chapter-state ' + chapterState);
+            if (label === 'Locked') {
+                const lockIcon = text('span', '', 'interface-icon interface-icon--lock');
+                lockIcon.setAttribute('aria-hidden', 'true');
+                stateBadge.prepend(lockIcon);
+            }
+            summary.append(artwork, summaryCopy, stateBadge);
             details.append(summary);
             const body=document.createElement('div');body.className='journey-chapter-body';
-            body.append(text('p',chapter.completedMissions+' / '+chapter.missions.length+' missions completed','journey-chapter-progress'));
             if(!chapter.ready)body.append(text('p','This chapter is being prepared.'));
-            else if(!chapter.accessible)body.append(text('p',era.accessible?'Complete the previous chapters in this era to unlock this chapter.':era.unlockMessage||'Complete the required chapters in the previous era to unlock this chapter.'));
             const list=document.createElement('ol');list.className='journey-missions';
-            for(const mission of chapter.missions) {
+            for(const [index, mission] of chapter.missions.entries()) {
                 const item=document.createElement('li');const current=mission.id===state.mission?.id;item.dataset.state=mission.completed?'complete':!mission.accessible?'locked':current?'current':'available';
                 const copy=document.createElement('div');copy.append(text('h4',mission.title||'Historical mission'));
-                copy.append(text('span',mission.completed?'Completed':!mission.accessible?'Locked':current?'Current mission':'Available','journey-mission-status'));
+                copy.append(text('span',mission.completed?'Finished':!mission.accessible?'Locked':current?(state.draft || state.attempt ? 'In progress' : 'Up next'):'Available','journey-mission-status'));
+                if (!mission.accessible && chapter.accessible) {
+                    const prerequisite = chapter.missions.slice(0,index).find(previous => !previous.completed);
+                    if (prerequisite) copy.append(text('small', `Finish ${prerequisite.title || 'the earlier mission'} first.`, 'journey-chapter-count'));
+                }
                 item.append(copy);
-                if(mission.accessible)item.append(pathLink(mission.completed?'Review Lesson':'Open Lesson','story.html?'+new URLSearchParams({chapter:chapter.id,mission:mission.id})));
+                if (mission.accessible) {
+                    const label = mission.completed ? 'Review Story'
+                        : current ? state.storyDraft ? 'Resume Story' : 'Read Mission Story'
+                        : 'Open Story';
+                    item.append(pathLink(label, 'story.html?' + new URLSearchParams({chapter:chapter.id,mission:mission.id})));
+                }
                 list.append(item);
             }
             body.append(list);
-            if(chapter.ready&&chapter.accessible&&chapter.missions.some(mission=>!mission.accessible)){
-                body.append(text('p','Complete earlier missions in this chapter to unlock the remaining lessons.','journey-lock-note'));
-            }
             if(!chapter.missions.length&&chapter.ready)body.append(text('p','Missions for this chapter are being prepared.'));
             const challenge=document.createElement('div');challenge.className='journey-challenge';
-            challenge.append(text('strong','Chapter Challenge'));
+            const challengeHeading = text('strong', '', 'journey-challenge-heading');
+            const trophy = text('span', '', 'interface-icon interface-icon--trophy');
+            trophy.setAttribute('aria-hidden', 'true');
+            challengeHeading.append(trophy, 'Chapter challenge');
+            challenge.append(challengeHeading);
             if(chapter.challengeAccessible)challenge.append(pathLink(chapter.completed?'Replay Challenge':'Open Challenge','chapter-challenge.html?'+new URLSearchParams({chapter:chapter.id})));
             else challenge.append(text('span',!chapter.challenge?'Challenge being prepared.':!chapter.accessible?'Unlock this chapter before taking its challenge.':'Complete all missions in this chapter to unlock.'));
             body.append(challenge);details.append(body);section.append(details);
@@ -91,45 +127,110 @@ function renderPath(groups,state) {
     }
 }
 // Visual enrichment only; all access and next-action routes come from the existing state.
-function decorateExplorerJournal(groups,state,user){
+function decorateExplorerJournal(state,user){
  const message=document.querySelector('.journey-page-heading .adventure-tagline');
  if(message)message.textContent=user.displayName?user.displayName.split(' ')[0]+', continue your discoveries.':'Your next adventure awaits.';
  const host=document.getElementById('journeyNextAction');
 
- if(state.chapter){const image=document.createElement('img');image.className='journal-next-art';image.alt='';image.src=chapterArtworkFor(state.chapter.id)?.src || '../assets/atlas/archive.svg';image.addEventListener('error',()=>{image.src='../assets/atlas/archive.svg';},{once:true});host.prepend(image);}
- const passport=document.getElementById('passportStamps');
- const available=text('div','','passport-destinations');
- const upcoming=text('div','','passport-destinations');
- for(const chapter of groups.flatMap(g=>g.chapters).filter(c=>!c.completed)){
-  const isAvailable=chapter.ready&&chapter.accessible;
-  const pending=text('article','','passport-pending');
-  pending.dataset.state=isAvailable?'available':chapter.ready?'locked':'preparing';
-  pending.append(text('span',isAvailable?'AVAILABLE NOW':chapter.ready?'LOCKED':'PREPARING'),
-   text('h3',chapter.title||'Historical chapter'),
-   text('small',isAvailable?'Available in your learning path':chapter.ready?'Complete earlier chapters first':'Content being prepared'));
-  (isAvailable?available:upcoming).append(pending);
+ if (state.chapter) {
+  const artwork = text('div', '', 'journal-next-art');
+  artwork.setAttribute('aria-hidden', 'true');
+  const image = document.createElement('img');
+  image.alt = '';
+  const fallback = '../assets/atlas/archive.svg';
+  image.src = chapterArtworkFor(state.chapter.id)?.src || fallback;
+  image.addEventListener('error', () => { image.src = fallback; }, {once: true});
+  const compass = text('span', '', 'journal-next-compass');
+  compass.append(text('span', '', 'interface-icon interface-icon--compass'));
+  artwork.append(image, compass);
+  host.append(artwork);
  }
- if(available.childElementCount){
-  const section=text('section','','passport-available');
-  section.append(text('h3','Available destinations'),available);
-  passport.append(section);
- }
- if(upcoming.childElementCount){
-  const details=text('details','','passport-upcoming');
-  details.append(text('summary','Upcoming chapters ('+upcoming.childElementCount+')'),upcoming);
-  passport.append(details);
- }
- const goal=document.querySelector('.journey-finale-entry');goal?.querySelector('.journal-goal-progress')?.remove();
- const chapters=groups.flatMap(g=>g.chapters).filter(c=>c.ready),done=chapters.filter(c=>c.completed).length;
- if(goal&&chapters.length){const box=text('div','','journal-goal-progress'),meter=document.createElement('progress');meter.max=chapters.length;meter.value=done;meter.setAttribute('aria-label','Published chapters completed');box.append(text('small',done+' / '+chapters.length+' published chapters completed'),meter);goal.firstElementChild.append(box);}
 }
+function renderProgressStop(countId, meterId, percentId, label, finished, total) {
+    const count = document.getElementById(countId);
+    const meter = document.getElementById(meterId);
+    count.textContent = total ? `${finished} of ${total} ${label} done` : 'Coming soon';
+    meter.hidden = total === 0;
+    meter.max = total || 1;
+    meter.value = finished;
+    document.getElementById(percentId).textContent = total ? `${Math.floor(finished / total * 100)}%` : '';
+}
+
+function renderOverallProgress(groups, state, missionHref) {
+    const published = groups.flatMap(era => era.chapters.filter(chapter => chapter.ready));
+    const missions = published.flatMap(chapter => chapter.missions);
+    const missionsDone = missions.filter(mission => mission.completed).length;
+    renderProgressStop('journeyMissionCount', 'journeyOverallMeter', 'journeyMissionPercent', 'missions',
+        missionsDone, missions.length);
+    const overall = document.getElementById('journeyOverallPercent');
+    const percent = missions.length ? Math.floor(missionsDone / missions.length * 100) : 0;
+    overall.textContent = missions.length ? `${percent}%` : '—';
+    overall.parentElement.style.setProperty('--journey-score-fill', `${percent}%`);
+
+    const done = published.filter(chapter => chapter.completed).length;
+    renderProgressStop('journeyChapterCount', 'journeyChapterTotalMeter', 'journeyChapterPercent', 'chapters', done, published.length);
+
+    const details = document.getElementById('journeyProgressDetails');
+    details.replaceChildren();
+    const era = groups.find(group => group.chapters.some(chapter => chapter.id === state.chapter?.id && chapter.ready));
+    const chapter = era?.chapters.find(item => item.id === state.chapter?.id);
+    document.getElementById('journeyProgressDetailSection').hidden = !chapter;
+    if (!chapter) return;
+
+    function addDetail(label, iconName, title, summary, meter, percentLabel = '', href) {
+        const row = text('div', '', 'journey-progress-detail');
+        const term = text('dt', '');
+        const icon = text('span', '', 'interface-icon interface-icon--' + iconName);
+        icon.setAttribute('aria-hidden', 'true');
+        term.append(icon, label);
+        const value = text('dd', '');
+        const heading = text('strong', title);
+        if (href) {
+            const link = text('a', title, 'journey-current-mission-link');
+            link.href = href;
+            heading.replaceChildren(link);
+        }
+        value.append(heading, text('span', summary));
+        if (meter?.max) {
+            const percent = Math.floor(meter.value / meter.max * 100);
+            value.classList.add('journey-detail-with-meter');
+            value.append(text('span', `${percent}%${percentLabel ? ' ' + percentLabel : ''}`, 'journey-detail-percent'));
+            const bar = document.createElement('progress');
+            bar.max = meter.max;
+            bar.value = meter.value;
+            bar.setAttribute('aria-hidden', 'true');
+            value.append(bar);
+        }
+        row.append(term, value);
+        details.append(row);
+    }
+    const chapters = era.chapters.filter(item => item.ready);
+    const finished = chapters.filter(item => item.completed).length;
+    addDetail('Current era', 'compass', era.title || era.name || 'Learning chapters',
+        `${finished} of ${chapters.length} chapters done`, {value: finished, max: chapters.length});
+
+    const total = chapter.missions.length;
+    const completed = chapter.completedMissions;
+    const missionCount = total ? `${completed} of ${total} missions done` : 'Missions are coming soon';
+    const chapterProgress = total && completed === total && chapter.challengeAccessible
+        ? `${missionCount}. Chapter challenge ready.` : missionCount;
+    addDetail('Current chapter', 'landmark', chapter.title || 'Historical chapter', chapterProgress, {value: completed, max: total});
+
+    if (state.mission) {
+        const progress = journeyProgressDetails(state);
+        addDetail('Current mission', 'book-open', state.mission.title || 'Historical mission',
+            progress.meter ? [progress.position, progress.pageLabel].filter(Boolean).join(' · ') : progress.position,
+            progress.meter, 'of story', missionHref);
+    }
+}
+
 async function loadJourneyPage() {
     const user=auth.currentUser,request=++generation;const current=()=>request===generation&&auth.currentUser?.uid===user?.uid;
-    page.hidden=true;refresh.disabled=true;status.textContent=user?'Loading your saved journey...':'Sign in to view your journey.';
+    page.hidden=true;stats.hidden=true;status.textContent=user?'Loading your saved journey...':'Sign in to view your journey.';
     const nextAction=document.getElementById('journeyNextAction');
     nextAction.replaceChildren(text('p',user?'Finding your next activity from your saved progress...':'Sign in to see your next activity.'));
     nextAction.setAttribute('aria-busy',String(Boolean(user)));
-    if(!user){refresh.disabled=false;return;}
+    if(!user)return;
     try {
         const names=['chapters','eras','missions','chapterChallenges','studentChapterProgress','studentProgress','studentQuizAttempts','studentLearningDrafts','studentPracticeProgress','practiceQuestions','studentReviewEvents'];
         const results=await Promise.allSettled(names.map(name=>name==='practiceQuestions'?Promise.resolve({docs:[]}):name.startsWith('student')
@@ -153,26 +254,30 @@ async function loadJourneyPage() {
         const topicStates=reviewAvailable?missionTopicStates(attempts.filter(a=>a.userId===user.uid),practiceSessions.filter(p=>p.userId===user.uid),questions,reviewEvents).filter(topic=>accessible.has(topic.missionId)):undefined;
         const review=topicStates?.filter(topic=>topic.state!=='practice-goal-reached');
         const state=resolveStudentJourney({...data,reviewTopics:review});state.optionalGuidanceUnavailable=results.slice(7).some(r=>r.status==='rejected');
-        renderStudentJourney(document.getElementById('journeyNextAction'),state,loadJourneyPage);
+        state.storyProgressUnavailable = results[7].status === 'rejected';
+        renderStudentJourney(nextAction,state,loadJourneyPage,{showProgress:true});
         renderPath(groups,state);
         renderPassport(document.getElementById('passportStamps'),passportEntries(groups,chapterProgress,user.uid),createChapterBadgeArtwork);
-        renderLearningCommunity(document.getElementById('learningCommunity'),learningCommunityState(groups,missionProgress,user.uid));
-        decorateExplorerJournal(groups,state,user);
-        document.getElementById('journeyMissionCount').textContent=missionRows.filter(m=>m.completed).length+' / '+missionRows.length;
-        document.getElementById('journeyChapterCount').textContent=chapterRows.filter(c=>c.completed&&c.ready).length+' / '+chapterRows.filter(c=>c.ready).length;
-        document.getElementById('journeyReviewCount').textContent=reviewAvailable?String(review.length):'Unavailable';
+        renderLearningCommunity(
+            document.getElementById('learningCommunity'),
+            learningCommunityState(groups,missionProgress,user.uid),
+            state,
+            nextAction.querySelector('a.journey-action-button')
+        );
+        decorateExplorerJournal(state,user);
+        renderOverallProgress(groups, state, nextAction.querySelector('a.journey-action-button')?.getAttribute('href'));
         const reviewPanel=document.getElementById('journeyReviewTopics');
+        reviewPanel.closest('.journey-review').hidden = reviewAvailable && !review.length;
         if(reviewAvailable)renderTopicStatuses(reviewPanel,topicStates,accessible);
-        else {reviewPanel.replaceChildren(text('p','Your review evidence could not load. Use Refresh Progress to try again. You can still continue learning.'));}
-        status.textContent=state.optionalGuidanceUnavailable?'Your learning path is available. Some resume or review details could not load; use Refresh Progress to retry.':'Your progress is up to date.';
-        page.hidden=false;
+        else {reviewPanel.replaceChildren(text('p','We could not load your review topics. You can still continue your mission.'));}
+        status.textContent=state.optionalGuidanceUnavailable?'You can still open your chapters. Some progress or review details could not load.':'';
+        stats.hidden=false;page.hidden=false;
     } catch(error) {
         if(!current())return;
         console.warn('Journey page unavailable:',error);status.textContent=studentLoadMessage(error,'We could not load your journey. Use Refresh Progress to try again.');
         renderStudentJourney(nextAction,{kind:'error'},loadJourneyPage);
-    } finally {if(current()){refresh.disabled=false;nextAction.setAttribute('aria-busy','false');}}
+    } finally {if(current()){nextAction.setAttribute('aria-busy','false');}}
 }
-refresh.addEventListener('click',loadJourneyPage);
 onAuthStateChanged(auth,()=>{
     generation++;page.hidden=true;
     for(const id of ['journeyNextAction','journeyPath','journeyReviewTopics','passportStamps','learningCommunity'])document.getElementById(id)?.replaceChildren();

@@ -38,12 +38,12 @@ ${source('achievements.js')}
   check(!document.getElementById('badges').hidden&&!document.querySelector('.museum-requested-reward')&&document.getElementById('achievementStatus').textContent.includes('unavailable'),'An unowned route must not highlight another badge');
   result.textContent='PASS: unowned badge keeps the collection scoped';return;
  }
- document.getElementById('toggleArtifacts').click();await tick();
+ check(!document.getElementById('artifacts').hidden,'Artifacts should open by default');await tick();
  const placeholder = createArtifactArtwork({id:'unknown-museum-item',name:'New keepsake'},'achievement-artifact-icon');
  check(placeholder.dataset.artworkState==='unavailable'&&!placeholder.querySelector('.artifact-image-status').hidden&&!placeholder.querySelector('img'),'Unknown artwork should get a stable labelled fallback');
  await new Promise(r=>setTimeout(r,350));
  check(document.getElementById('artifactCount').textContent==='3','Artifact count changed');
- document.getElementById('toggleBadges').click();await tick();check(!document.getElementById('badges').hidden&&document.querySelector('.achievement-badge-card'),'Badge selector failed');document.getElementById('toggleBadges').click();await tick();check(document.getElementById('badges').hidden,'Collection collapse failed');document.getElementById('toggleArtifacts').click();await tick();
+ document.getElementById('toggleBadges').click();await tick();check(!document.getElementById('badges').hidden&&document.querySelector('.achievement-badge-card'),'Badge selector failed');document.getElementById('toggleBadges').click();await tick();check(!document.getElementById('badges').hidden,'Active collection should stay open');document.getElementById('toggleArtifacts').click();await tick();
  const cards=[...document.querySelectorAll('.artifact-card')];check(cards.length===3,'Owned gallery missing');for(const card of cards){check(card.querySelectorAll('button').length===2&&!card.querySelector('details')&&!card.querySelector('a'),'Repeated card controls remain');check([...card.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44),'Small action target');}
  const artFrame=cards[0].querySelector('.achievement-artifact-icon');
  const artImage=artFrame.querySelector('img');

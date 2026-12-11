@@ -73,7 +73,7 @@ async function main(){
   server=createStudentWebServer(folder);const fallback=server.listeners('request')[0];server.removeAllListeners('request');
   server.on('request',(request,response)=>{
    const url=new URL(request.url,'http://127.0.0.1');
-   if(url.pathname==='/js/firebase-environment.js'){response.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});response.end('export const firebaseEnvironment = {mode:"emulator",projectId:"demo-lakbay-local"};');return;}
+   if(url.pathname==='/js/firebase-environment.js'){response.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});response.end('export const firebaseEnvironment = '+JSON.stringify({mode:'emulator',projectId:project,studentAccess:secured})+';');return;}
    const original=response.writeHead.bind(response);response.writeHead=(code,headers)=>{if(headers?.['Content-Security-Policy'])headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8180 http://127.0.0.1:5001 ws://127.0.0.1:8180");return original(code,headers);};
    fallback(request,response);
   });

@@ -94,20 +94,6 @@ if (artwork && chapterArtwork) {
  artwork.src = chapterArtwork.src;
 }
 
-const missionArtworkFrame = document.getElementById('selectedMissionArtwork');
-const missionImage = missionArtworkFrame?.querySelector('img');
-if (artwork && missionImage) {
- const markSharedArtwork = () => {
-  missionArtworkFrame.toggleAttribute('data-shared-artwork',
-   artwork.complete && artwork.naturalWidth > 0 && missionImage.src === artwork.src);
- };
- const observer = new MutationObserver(markSharedArtwork);
- for (const image of [artwork, missionImage]) {
-  observer.observe(image, {attributes:true, attributeFilter:['src']});
- }
- artwork.addEventListener('load', markSharedArtwork);
- markSharedArtwork();
-}
 // mission.js replaces this progress element after every saved-progress reload.
 const header = document.querySelector('.mission-chapter-header');
 const copy = header?.querySelector('.chapter-header-copy');
@@ -117,7 +103,8 @@ if (header && copy) {
   const prompt = document.createElement('p');
   prompt.className = 'chapter-investigation-question';
   prompt.textContent = question;
-  copy.querySelector('h1')?.after(prompt);
+  const about = copy.querySelector('.chapter-about');
+  about?.querySelector('summary')?.after(prompt);
  }
  const placeProgress = () => {
   const progress = header.querySelector(':scope > #chapterExpeditionProgress');

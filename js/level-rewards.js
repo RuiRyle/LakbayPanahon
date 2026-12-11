@@ -49,7 +49,7 @@ function updateSummary(){
   }else preview.textContent='Level rewards will appear when your saved level is available.';
  }
  const identity=document.querySelector('.profile-identity-copy');
- if(identity){let title=document.getElementById('profileExplorerTitle');if(!title){title=text('p','','explorer-earned-title');title.id='profileExplorerTitle';identity.append(title);}title.textContent=state?state.title+' · Level '+state.level:'';}
+ if(identity){let title=document.getElementById('profileExplorerTitle');if(!title){title=text('p','','explorer-earned-title');title.id='profileExplorerTitle';identity.append(title);}title.textContent=state?state.title:'';}
 }
 const categories=new Map([
  ['frame','Avatar frames'],['journal','Journal covers'],['banner','Profile banners'],
@@ -73,7 +73,7 @@ function renderCollection(){
  const equippedReward=explorerRewards.find(reward=>reward.frameId===equippedFrame);
  const header=text('header','','level-rewards-heading');
  const intro=text('div','');
- intro.append(text('span','EXPLORER REWARDS','eyebrow'),text('h2','Explorer reward track'),text('p','Choose a reward to personalize your explorer.'));
+ intro.append(text('h2','Level rewards'),text('p','Choose an avatar frame or another unlocked reward.'));
  header.append(intro);
  const summary=text('dl','','level-rewards-summary');
  if(equippedFrame!==null)summary.append(text('dt','Wearing now'),text('dd',equippedReward?.frameName||'No frame'));

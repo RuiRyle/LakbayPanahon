@@ -1,33 +1,38 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawnSync}=require('node:child_process'),{createHash}=require('node:crypto');const root=path.resolve(__dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'lakbay-unified-setup-'));const read=f=>fs.readFileSync(path.join(root,f),'utf8'),strip=f=>read(f).replace(/import[\s\S]*?from\s*['"][^'"]+['"];?/g,'').replace(/export /g,'');
 let mocks=read('tests/teacher-workspace-browser.cjs').match(/const mocks = `([\s\S]*?)`;/)[1];mocks=mocks.replace("const setDoc = async(ref,data)=>{records.set(ref.name+'/'+ref.id,data);};","const setDoc = async(ref,data)=>{if(ref.name==='users'&&ref.id==='new-teacher'&&holdProfile)await new Promise(r=>releaseProfile=r);records.set(ref.name+'/'+ref.id,data);};");
-mocks+=`\nauth.currentUser=null;let holdProfile=true,releaseProfile,verified=false,creations=0;const browserSessionPersistence={},browserLocalPersistence={},setPersistence=async()=>{},reload=async u=>{u.emailVerified=verified;},getIdToken=async()=>{},sendEmailVerification=async()=>{},sendPasswordResetEmail=async()=>{},deleteDoc=async ref=>records.delete(ref.name+'/'+ref.id);const createUserWithEmailAndPassword=async(_,email)=>{creations++;auth.currentUser={uid:'new-teacher',email,emailVerified:false};for(const f of listeners)await f(auth.currentUser);return{user:auth.currentUser};};window.confirm=()=>true;\n`;
+mocks+=`\nauth.currentUser=null;let holdProfile=true,releaseProfile,verified=false,creations=0,emailLinks=0;const onSnapshot=()=>()=>{};const browserSessionPersistence={},browserLocalPersistence={},setPersistence=async()=>{},reload=async u=>{u.emailVerified=verified;},getIdToken=async()=>{},sendEmailVerification=async()=>{emailLinks++;},sendPasswordResetEmail=async()=>{},deleteDoc=async ref=>records.delete(ref.name+'/'+ref.id);const createUserWithEmailAndPassword=async(_,email)=>{creations++;auth.currentUser={uid:'new-teacher',email,emailVerified:false};for(const f of listeners)await f(auth.currentUser);return{user:auth.currentUser};};window.confirm=()=>true;\n`;
 const exercise=`
-const checks=[],check=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);},waitFor=async(fn,label)=>{for(let i=0;i<150;i++){if(fn())return;await new Promise(r=>setTimeout(r,5));}throw Error('Timed out '+label+' '+document.getElementById('applicationMessage').textContent);};
+const checks=[],check=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
+const waitFor=async(fn,label)=>{for(let i=0;i<200;i++){if(fn())return;await new Promise(r=>setTimeout(r,5));}throw Error('Timed out '+label+' '+document.getElementById('applicationMessage').textContent+' '+JSON.stringify({errors:window.fixtureErrors,phase:document.body.dataset.setupPhase,registering,busy,emailLinks,authReady:fallback(),feedback:document.getElementById('teacherRegisterMessage').textContent}));};
+const fallback=()=>document.getElementById('teacherApplicationForm').dataset.creating;
 (async()=>{
- await waitFor(()=>document.body.dataset.setupPhase==='account'&&!document.getElementById('teacherRegisterForm').querySelector('button[type=submit]').disabled,'registration ready');const original=location.href;
- check(!document.getElementById('teacherSetupAccount').hidden&&document.getElementById('applicationWorkspace').hidden,'signed-out teacher starts with account creation in the unified page');
- for(const[id,value]of Object.entries({teacherFirstName:'Ana',teacherMiddleName:'',teacherLastName:'Teacher',teacherEmail:'new.teacher@example.com',teacherPassword:'SafeTest123!',teacherConfirmPassword:'SafeTest123!'}))document.getElementById(id).value=value;document.getElementById('teacherTerms').checked=true;
- document.getElementById('teacherRegisterForm').requestSubmit();await waitFor(()=>!!releaseProfile,'profile save pending');
- check(document.body.dataset.setupPhase==='account'&&!document.getElementById('teacherSetupAccount').hidden,'auth callback waits for the teacher profile before advancing');
- holdProfile=false;releaseProfile();await waitFor(()=>document.body.dataset.setupPhase==='email'&&!busy,'email step');
- check(location.href===original&&creations===1,'account creation advances without navigating or creating another account');
- check(document.getElementById('teacherNextStepTitle').textContent==='Verify your email','created teacher sees the exact next step without interpreting account statuses');
-
- check(document.getElementById('teacherSetupAccount').hidden&&document.getElementById('teacherEmailStatus').textContent.includes('new.teacher@example.com'),'verification continues in the same setup page');
- check(document.getElementById('teacherPassword').value===''&&document.getElementById('teacherConfirmPassword').value==='','passwords are cleared after successful account creation');
- check(document.getElementById('teacherApplicationForm').elements.legalName.value==='Ana Teacher','teaching details reuse the registered name');
- check(getComputedStyle(document.querySelector('.application-form-card')).display==='none','email step focuses on verification instead of showing another form');
- verified=true;document.getElementById('refreshTeacherEmail').click();await waitFor(()=>document.body.dataset.setupPhase==='details'&&!busy,'details step');
- check(location.href===original&&getComputedStyle(document.querySelector('.application-form-card')).display!=='none','verified email advances to teaching details on the same page');
- check(document.getElementById('teacherNextAction').textContent==='Complete my details'&&getComputedStyle(document.querySelector('.application-email-card')).display==='none','verified setup focuses on the form and removes repeated email instructions');
- document.getElementById('teacherNextAction').click();check(document.activeElement===document.getElementById('teacherApplicationForm').elements.institution,'next action focuses the first missing teaching detail');
-
- const f=document.getElementById('teacherApplicationForm');f.elements.institution.value='Example School';f.elements.roleTitle.value='Grade 5 teacher';document.getElementById('teacherQualificationAcknowledged').checked=true;f.requestSubmit();await waitFor(()=>document.body.dataset.setupPhase==='review'&&!busy,'review step');
- check(records.get('teacherApplications/new-teacher').status==='submitted'&&!document.getElementById('teacherSetupDetails').open,'minimal teaching details submit and show review status');
- check(records.get('teacherApplications/new-teacher').prcNumber===''&&creations===1,'school-affiliation setup needs no extra account or PRC details');
- records.set('teacherApplications/new-teacher',{...records.get('teacherApplications/new-teacher'),status:'approved'});records.set('users/new-teacher',{...records.get('users/new-teacher'),status:'active',teacherVerifiedRevision:1});document.getElementById('reloadApplication').click();await waitFor(()=>!busy&&!document.getElementById('openApprovedWorkspace').hidden,'approval');
- check(document.getElementById('openApprovedWorkspace').getAttribute('href')==='teacher-dashboard.html','approved setup offers classroom workspace access');
- check(location.href===original&&document.documentElement.scrollWidth<=innerWidth+1,'all setup stages stay on one page without horizontal overflow');
+ const get=id=>document.getElementById(id),f=get('teacherApplicationForm'),original=location.href;
+ await waitFor(()=>document.body.dataset.setupPhase==='account'&&!f.querySelector('button[type=submit]').disabled,'registration ready');
+ check(!get('teacherSetupAccount').hidden&&get('teacherSupportingDetails').hidden,'sign-up shows account fields only');
+ for(const[id,value]of Object.entries({teacherFirstName:'Ana',teacherLastName:'Teacher',teacherEmail:'new.teacher@example.com',teacherPassword:'SafeTest123!',teacherConfirmPassword:'SafeTest123!'})){get(id).value=value;get(id).dispatchEvent(new Event('input',{bubbles:true}));}
+ check(get('teacherSignupBar').value===2,'matching passwords and name complete sign-up progress');
+ f.requestSubmit();await waitFor(()=>!!releaseProfile,'profile save pending');
+ check(document.body.dataset.setupPhase==='account','registration waits for the profile to save');
+ holdProfile=false;releaseProfile();await waitFor(()=>document.body.dataset.setupPhase==='email'&&!busy&&emailLinks===1,'email step');
+ check(location.href===original&&creations===1,'one account was created and one verification was sent');
+ check(get('teacherEmailStatus').textContent.includes('new.teacher@example.com')&&getComputedStyle(get('teacherSetupDetails')).display==='none','email step shows the correct address and hides the form');
+ check(get('teacherPassword').value===''&&get('teacherConfirmPassword').value==='','passwords clear after sign-up');
+ verified=true;get('refreshTeacherEmail').click();await waitFor(()=>document.body.dataset.setupPhase==='details'&&!busy,'application step');
+ check(!get('teacherSupportingDetails').hidden&&f.elements.legalName.value==='Ana Teacher','verification opens the general application with the name reused');
+ check(f.elements.applicantType.value==='general_teacher'&&!f.elements.institution,'general application has no required school field');
+ const appKey='teacherApplications/new-teacher',userKey='users/new-teacher';
+ get('teacherQualificationAcknowledged').checked=true;f.requestSubmit();
+ check(!records.has(appKey)&&get('applicationMessage').textContent.includes('Attach proof of teaching'),'application cannot be submitted without proof');
+ const attachProof=()=>{const files=new DataTransfer();files.items.add(new File(['%PDF-1.7'],'certificate.pdf',{type:'application/pdf'}));const input=get('teacherEvidenceFile');input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));};
+ attachProof();f.requestSubmit();await waitFor(()=>document.body.dataset.setupPhase==='review'&&!busy,'review step');
+ check(records.get(appKey).status==='submitted'&&get('openApprovedWorkspace').hidden,'pending teacher sees status and cannot open the dashboard');
+ records.set(appKey,{...records.get(appKey),status:'needs_changes',decisionReason:'Please add proof of teaching.',evidenceRevision:0,evidenceName:'',evidenceUploadedAt:null});records.delete('teacherEvidence/new-teacher');get('reloadApplication').click();await waitFor(()=>!busy&&document.body.dataset.setupPhase==='details','changes requested');
+ check(get('teacherDecisionReason').textContent==='Please add proof of teaching.','review feedback appears with the editable form');
+ get('teacherQualificationAcknowledged').checked=true;attachProof();f.requestSubmit();await waitFor(()=>document.body.dataset.setupPhase==='review'&&!busy,'resubmission');
+ const latest=records.get(appKey);check(latest.revision===2&&latest.status==='submitted','revised application has a new revision');
+ records.set(appKey,{...latest,status:'approved'});records.set(userKey,{...records.get(userKey),status:'active',teacherVerifiedRevision:latest.revision});get('reloadApplication').click();await waitFor(()=>!busy&&!get('openApprovedWorkspace').hidden,'approval');
+ check(get('openApprovedWorkspace').getAttribute('href')==='teacher-dashboard.html','approved teacher receives a dashboard link');
+ check(location.href===original&&document.documentElement.scrollWidth<=innerWidth+1&&!window.fixtureErrors.length,'all setup stages fit the screen without runtime errors');
  parent.postMessage({state:'PASS',width:innerWidth,checks},'*');
 })().catch(e=>parent.postMessage({state:'FAIL',width:innerWidth,error:e.stack},'*'));
 `;

@@ -99,8 +99,7 @@ const submit=id=>document.getElementById(id).dispatchEvent(new Event('submit',{b
   if(name==='classes')check(document.getElementById('teacher-classes').contains(classPicker)&&classPicker.open,'My Classes exposes class creation before a class exists');
  }
  document.querySelector('#createClassForm').closest('details').open=true;
- document.getElementById('newClassName').value='Grade 5 - Sampaguita';
- document.getElementById('newClassDescription').value='Explore Philippine history together.';
+ document.getElementById('newClassName').value='Sampaguita';
  submit('createClassForm');await idle();
  check(selected&&document.getElementById('selectedClassTitle').textContent==='Grade 5 - Sampaguita','create class and select it');
  const firstClassId=selected;

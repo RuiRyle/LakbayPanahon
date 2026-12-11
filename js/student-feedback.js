@@ -2,8 +2,8 @@ import {appConfirm} from './app-dialog.js';
 import {reviewLearningStages} from './teacher-class-policy.js';
 import {auth,db} from './firebase-config.js';
 import {loadAvatarCatalog,renderAvatarPortrait} from './student-profile.js';
-import {shareClassmateAppearance} from './classmate-appearance.js';
-import {collection,doc,query,where,orderBy,documentId,startAfter,limit,getDocsFromServer,getDocFromServer,deleteDoc,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
+import {leaderboardWeek,syncLeaderboardEntry,weeklyRankingStride} from './classmate-appearance.js';
+import {collection,doc,query,where,orderBy,documentId,startAfter,startAt,endAt,limit,getDocsFromServer,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 
 function feedbackElement(tag,value,parent,className) {
     const element=document.createElement(tag);
@@ -43,6 +43,7 @@ export async function renderStudentFeedback(parent,classroom,path,isCurrent,targ
             messages.sort((a,b)=>(b.updatedAt?.toMillis?.()||0)-(a.updatedAt?.toMillis?.()||0));
             notice.textContent=messages.length ? 'Your teacher’s latest guidance for each mission. Marking feedback as read does not complete the mission.' : 'No feedback yet. Your teacher’s guidance will appear here.';
             section.dataset.unread=String(messages.filter(item=>!item.readAt).length);
+            section.dataset.empty=String(!messages.length && !targetUnavailable);
             if(targetUnavailable)feedbackElement('p','This notification’s message could not open. You can refresh Class to try again.',content,'class-feedback-status');
             if(snapshot.docs.length===100)feedbackElement('p','Showing a page of mission feedback and any message opened from notifications.',content,'class-feedback-status');
             for(const message of messages){
@@ -204,12 +205,77 @@ function renderUnderstanding(parent,reference,request,current,reload){
  const actions=node('div','',panel,'class-feedback-actions');
  for(const [value,label] of [['understood','I understand'],['needs-help','I still need help']]){const button=node('button',label,actions,'text-button');button.type='button';button.setAttribute('aria-pressed',String(request.understanding===value));button.addEventListener('click',async()=>{if(!current())return;actions.querySelectorAll('button').forEach(b=>b.disabled=true);notice.textContent='Saving your response...';try{await runTransaction(db,async tx=>{const snapshot=await tx.get(reference);if(!current()||!snapshot.exists()||snapshot.data().revision!==request.revision||snapshot.data().answeredAt?.toMillis?.()!==request.answeredAt?.toMillis?.())throw Error('changed');tx.update(reference,{understanding:value,understandingAt:serverTimestamp()});});if(current()){parent.closest('.student-class-card')?.dispatchEvent(new CustomEvent('class-help-changed'));await reload();}}catch{if(current()){notice.textContent='Could not save your response. Refresh the request if your teacher replied again.';actions.querySelectorAll('button').forEach(b=>b.disabled=false);}}});}
 }
-export function renderClassReplyIndicator(card,classroom,isCurrent){
- const user=auth.currentUser;if(!user)return;
- const strip=node('section','',card,'class-reply-indicator');strip.setAttribute('aria-label','Teacher reply updates');strip.hidden=true;card.querySelector('.class-section-nav')?.after(strip);
- let loading=false;
- const load=async()=>{if(loading)return;loading=true;try{const snapshot=await getDocsFromServer(query(collection(db,'classHelpRequests'),where('classId','==',classroom.id),where('userId','==',user.uid),orderBy(documentId()),limit(100)));if(!isCurrent()||auth.currentUser!==user||!card.isConnected)return;const requests=snapshot.docs.map(d=>d.data());for(const item of card.querySelectorAll('.class-assignment')){const request=requests.find(row=>row.assignmentId===item.dataset.assignmentId);item.dataset.waiting=String(request?.status==='open'||request?.understanding==='needs-help');}card.dispatchEvent(new CustomEvent('class-help-state'));const replies=requests.filter(row=>row.status==='answered'&&!row.understanding);strip.replaceChildren();strip.hidden=!replies.length;if(replies.length){node('strong',replies.length+' teacher '+(replies.length===1?'reply needs':'replies need')+' your attention',strip);node('p','Open the matching assignment below, read the reply, and tell your teacher if it helped.',strip);for(const reply of replies){const item=[...card.querySelectorAll('.class-assignment')].find(el=>el.dataset.assignmentId===reply.assignmentId);if(!item)continue;const button=node('button','Read reply: '+(item.querySelector('h4')?.textContent||'Assigned mission'),strip,'text-button');button.type='button';button.addEventListener('click',()=>{card.dispatchEvent(new Event('class-open-activities'));const filter=card.querySelector('.class-activity-filter select');if(filter){filter.value='all';filter.dispatchEvent(new Event('change'));}const completed=item.closest('.class-completed-history,.class-ended-history');if(completed)completed.open=true;const help=item.querySelector('.mission-help');if(help){help.open=true;help.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});help.querySelector('summary')?.focus();}});}}}catch{if(isCurrent()&&card.isConnected){strip.hidden=false;strip.replaceChildren();node('p','Reply updates could not load. You can still open an assignment to check its help request.',strip);}}finally{loading=false;}};
- card.addEventListener('class-help-changed',load);queueMicrotask(load);
+export function renderClassReplyIndicator(card, classroom, isCurrent) {
+ const user = auth.currentUser;
+ const overview = card.querySelector('.class-overview-view');
+ if (!user || !overview) return;
+
+ const strip = node('section', '', overview, 'class-reply-indicator');
+ overview.prepend(strip);
+ strip.setAttribute('aria-label', 'Replies from your teacher');
+ strip.hidden = true;
+ let loading = false;
+ const current = () => isCurrent() && auth.currentUser === user && card.isConnected;
+
+ const load = async () => {
+  if (loading) return;
+  loading = true;
+  try {
+   const snapshot = await getDocsFromServer(query(collection(db, 'classHelpRequests'),
+    where('classId', '==', classroom.id), where('userId', '==', user.uid), orderBy(documentId()), limit(100)));
+   if (!current()) return;
+   const requests = new Map(snapshot.docs.map(doc => {
+    const request = doc.data();
+    return [request.assignmentId, request];
+   }));
+   const replies = [];
+   const waiting = [];
+   for (const item of card.querySelectorAll('.class-assignment')) {
+    const request = requests.get(item.dataset.assignmentId);
+    item.dataset.waiting = String(request?.status === 'open' || request?.understanding === 'needs-help');
+    if (request?.status === 'answered' && !request.understanding &&
+        item.querySelector('.mission-help:not(.review-reflection)')) replies.push(item);
+    if (item.dataset.ended !== 'true' &&
+        (request?.status === 'open' || request?.understanding === 'needs-help')) waiting.push(item);
+   }
+   card.dispatchEvent(new CustomEvent('class-help-state'));
+   strip.replaceChildren();
+   strip.hidden = !replies.length && !waiting.length;
+   if (strip.hidden) return;
+   strip.dataset.state = replies.length ? 'reply' : 'waiting';
+   node('h3', replies.length
+    ? replies.length === 1 ? 'Your teacher replied' : `${replies.length} replies from your teacher`
+    : 'Waiting for your teacher', strip);
+   const list = node('ul', '', strip, 'class-reply-list');
+   for (const item of [...replies, ...waiting]) {
+    const hasReply = replies.includes(item);
+    const row = node('li', '', list);
+    const title = item.querySelector('h4')?.textContent || 'Assigned activity';
+    node('strong', title, row);
+    const button = node('button', hasReply ? 'Read reply' : 'View request', row, 'text-button');
+    button.type = 'button';
+    button.setAttribute('aria-label', `${hasReply ? 'Read teacher’s reply' : 'View help request'} for ${title}`);
+    if (!hasReply) node('small', 'Waiting for a reply', row, 'class-reply-status');
+    button.addEventListener('click', () => {
+     if (!current()) return;
+     card.dispatchEvent(new CustomEvent('class-open-activities', {
+      detail: {assignmentId: item.dataset.assignmentId, activityType: item.dataset.assignmentType, help: true}
+     }));
+    });
+   }
+  } catch {
+   if (current()) {
+    strip.hidden = false;
+    strip.dataset.state = 'unavailable';
+    strip.replaceChildren();
+    node('p', 'Teacher replies could not load. Open an activity to check its help request.', strip);
+   }
+  } finally {
+   loading = false;
+  }
+ };
+ card.addEventListener('class-help-changed', load);
+ queueMicrotask(load);
 }
 export function renderMissionHelp(parent,classroom,assignment,isCurrent){
  const user=auth.currentUser;if(!user||classroom.status!=='active')return;
@@ -319,40 +385,38 @@ export function renderClassmates(parent, classroom, isCurrent) {
     const user = auth.currentUser;
     if (!user) return;
 
-    const section = node('section', '', parent, 'classmates-panel');
+    const section = node('section', '', parent, 'classmates-panel class-leaderboard');
     const header = node('header', '', section, 'classmates-intro');
-    const intro = node('div', '', header);
-    const title = node('h3', 'Class directory', intro);
+    const heading = node('div', '', header, 'leaderboard-heading');
+    const trophy = node('span', '', heading, 'interface-icon interface-icon--trophy leaderboard-trophy');
+    trophy.setAttribute('aria-hidden', 'true');
+    const intro = node('div', '', heading);
+    const title = node('h3', 'Class leaderboard', intro);
     title.id = 'class-directory-' + encodeURIComponent(classroom.id);
     section.setAttribute('aria-labelledby', title.id);
-    node('p', 'Find the names, avatars, and frames that students choose to share with this class.', intro);
-    const headerActions = node('div', '', header, 'classmates-intro-actions');
-    const refresh = node('button', 'Refresh classmates', headerActions, 'text-button');
-    refresh.type = 'button';
-    const editProfile = node('button', 'My classroom profile', headerActions, 'text-button classmates-profile-shortcut');
-    editProfile.type = 'button';
-    editProfile.hidden = true;
-
-    const layout = node('div', '', section, 'classmates-layout');
+    const period = node('p', '', intro, 'leaderboard-period');
+    const dateFormat = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
+    function showWeek(week) {
+        period.textContent = 'This week: ' + dateFormat.formatRange(week.start, week.end - 1);
+    }
+    showWeek(leaderboardWeek());
+    node('p', 'The most new missions finished this week earns first place.', intro, 'leaderboard-description');
+    const layout = node('div', '', section, 'classmates-layout leaderboard-layout');
     const directory = node('div', '', layout, 'classmates-directory');
     const status = node('p', '', directory, 'classmates-status');
     status.setAttribute('role', 'status');
-    const toolbar = node('div', '', directory, 'classmates-roster-toolbar');
-    toolbar.hidden = true;
-    const count = node('p', '', toolbar, 'classmates-count');
-    const searchLabel = node('label', 'Find by name', toolbar, 'classmates-search');
-    const search = node('input', '', searchLabel);
-    search.type = 'search';
-    search.placeholder = 'Enter a name';
-    search.autocomplete = 'off';
-    const results = node('p', '', directory, 'classmates-results');
-    results.setAttribute('role', 'status');
+    const refresh = node('button', 'Try again', directory, 'text-button');
+    refresh.type = 'button';
+    refresh.hidden = true;
     const empty = node('div', '', directory, 'classmates-empty');
     empty.hidden = true;
-    node('strong', 'No shared profiles yet', empty);
-    node('p', 'Names will appear here when students choose to share a classroom profile.', empty);
-    const list = node('ul', '', directory, 'classmates-list');
-    list.setAttribute('aria-label', 'Shared classroom profiles');
+    node('strong', 'No classmates on the board yet', empty);
+    const standingsLabels = node('div', '', directory, 'leaderboard-labels');
+    standingsLabels.setAttribute('aria-hidden', 'true');
+    for (const label of ['Rank', 'Classmate', 'Missions finished']) node('span', label, standingsLabels);
+    standingsLabels.hidden = true;
+    const list = node('ul', '', directory, 'classmates-list leaderboard-standings');
+    list.setAttribute('aria-label', 'Leaderboard rankings');
     list.setAttribute('role', 'list');
     const pager = node('div', '', directory, 'classmates-pager');
     pager.hidden = true;
@@ -364,57 +428,60 @@ export function renderClassmates(parent, classroom, isCurrent) {
     next.type = 'button';
     const cap = node('p', '', directory, 'classmates-limit');
 
-    const sidebar = node('aside', '', layout, 'classmates-sharing');
-    node('h4', 'Your classroom profile', sidebar);
-    const sharingState = node('p', '', sidebar, 'classmates-sharing-state');
-    node('p', 'Share a first name or nickname and the look you use on My Profile. Your quiz scores and teacher feedback stay private.', sidebar);
-    const profile = node('details', '', sidebar, 'classmates-name-settings');
-    profile.hidden = true;
-    const profileSummary = node('summary', 'Set up my classroom profile', profile);
-    const form = node('form', '', profile, 'classmates-profile');
-    const label = node('label', 'Classroom name', form);
-    const input = node('input', '', label);
-    input.maxLength = 60;
-    input.required = true;
-    input.placeholder = 'For example, Ana M.';
-    input.autocomplete = 'off';
-    const save = node('button', 'Share with my class', form, 'text-button');
-    save.type = 'submit';
-    const remove = node('button', 'Hide my classroom profile', form, 'text-button');
-    remove.type = 'button';
-    remove.hidden = true;
-    const profileStatus = node('p', '', form, 'classmates-profile-status');
-    profileStatus.setAttribute('role', 'status');
-
+    const sidebar = node('section', '', layout, 'classmates-sharing leaderboard-summary');
+    layout.prepend(sidebar);
+    node('h4', 'Your progress this week', sidebar);
+    const metrics = node('div', '', sidebar, 'leaderboard-metrics');
+    const rankMetric = node('div', '', metrics, 'leaderboard-metric');
+    rankMetric.hidden = true;
+    const sharingState = node('strong', '', rankMetric);
+    node('span', 'Class rank', rankMetric);
+    const missionMetric = node('div', '', metrics, 'leaderboard-metric');
+    const personalProgress = node('strong', '', missionMetric);
+    node('span', 'New missions this week', missionMetric);
+    const nextStep = node('p', '', sidebar, 'leaderboard-next-step');
+    nextStep.hidden = true;
+    const journey = node('a', 'Go to My Journey', sidebar, 'lp-button lp-button-primary leaderboard-journey');
+    journey.href = 'my-journey.html';
+    journey.hidden = true;
+    const findMe = node('button', 'Find my row', sidebar, 'text-button');
+    findMe.type = 'button';
+    findMe.hidden = true;
+    node('p', 'The count starts over Monday at midnight, Philippine time. Finish the same number of missions? You share a rank.', directory, 'leaderboard-rules');
     const pageSize = 12, readLimit = 100;
-    let entries = [], avatars = new Map(), page = 0, loaded = false, busy = false;
+    const names = new Intl.Collator('en-PH', { sensitivity: 'base' });
+    let entries = [], avatars = new Map(), page = 0, loadedWeek = null, busy = false;
     const current = () => isCurrent() && auth.currentUser === user && section.isConnected;
 
     function render() {
-        const term = search.value.trim().toLocaleLowerCase();
-        const visible = term ? entries.filter(row => row.displayName.toLocaleLowerCase().includes(term)) : entries;
-        const pages = Math.max(1, Math.ceil(visible.length / pageSize));
+        const pages = Math.max(1, Math.ceil(entries.length / pageSize));
         page = Math.min(page, pages - 1);
         const start = page * pageSize;
-        count.textContent = entries.length + (entries.length === 1 ? ' shared profile' : ' shared profiles');
-        toolbar.hidden = entries.length === 0;
         empty.hidden = entries.length > 0;
-        results.textContent = term ? (visible.length === 0 ? 'No names match your search.' :
-            visible.length + (visible.length === 1 ? ' matching profile' : ' matching profiles')) : '';
-
+        standingsLabels.hidden = entries.length === 0;
         list.replaceChildren();
-        for (const row of visible.slice(start, start + pageSize)) {
+        for (const row of entries.slice(start, start + pageSize)) {
             const item = node('li', '', list);
+            item.dataset.rank = String(row.rank);
+            const rankCell = node('div', '', item, 'leaderboard-rank-cell');
+            node('strong', '#' + row.rank, rankCell, 'classmate-rank');
+            if (row.tied) node('small', 'Tied', rankCell, 'leaderboard-tie');
             const own = row.id === user.uid;
             if (own) item.classList.add('is-current-student');
-            const avatar = node('span', '', item, 'classmate-avatar');
+            const learner = node('div', '', item, 'leaderboard-learner');
+            const avatar = node('span', '', learner, 'classmate-avatar');
             avatar.setAttribute('aria-hidden', 'true');
             renderAvatarPortrait(avatar, avatars.get(row.avatarId), Array.from(row.displayName)[0].toLocaleUpperCase());
             if (['none','bamboo','sunburst','guardian','compass','navigator'].includes(row.frameId)) {
                 avatar.dataset.levelFrame = row.frameId;
             }
-            node('strong', row.displayName, item);
-            if (own) node('span', 'You', item, 'classmate-membership');
+            const identity = node('div', '', learner, 'leaderboard-identity');
+            const name = node('div', '', identity, 'leaderboard-name');
+            node('strong', row.displayName, name);
+            if (own) node('span', 'You', name, 'classmate-membership');
+            if (Number.isSafeInteger(row.level) && row.level > 0) node('span', 'Level ' + row.level, identity, 'leaderboard-level');
+            const score = node('span', String(row.finishedMissions), item, 'classmate-mission-total');
+            score.setAttribute('aria-label', row.finishedMissions + (row.finishedMissions === 1 ? ' mission finished this week' : ' missions finished this week'));
         }
         previous.disabled = page === 0;
         next.disabled = page >= pages - 1;
@@ -422,33 +489,42 @@ export function renderClassmates(parent, classroom, isCurrent) {
         pager.hidden = pages === 1;
     }
 
-    async function load({ refreshCatalog = false, change } = {}) {
+    async function load({ refreshCatalog = false } = {}) {
         if (!current() || busy) return;
         busy = true;
-        refresh.disabled = save.disabled = remove.disabled = input.disabled = true;
-        const notice = change ? profileStatus : status;
-        notice.textContent = change?.pending || 'Loading classmates…';
-        let changed = false;
+        refresh.disabled = true;
+        refresh.hidden = true;
+        status.textContent = 'Loading leaderboard...';
         try {
-            if (change) {
-                await change.write();
-                changed = true;
-                if (!current()) return;
+            const week = leaderboardWeek();
+            showWeek(week);
+            if (loadedWeek !== week.key) {
+                entries = [];
+                page = 0;
+                empty.hidden = true;
+                list.replaceChildren();
+                standingsLabels.hidden = pager.hidden = true;
+                sharingState.textContent = personalProgress.textContent = '';
+                findMe.hidden = rankMetric.hidden = nextStep.hidden = journey.hidden = true;
             }
+            const state = await syncLeaderboardEntry(classroom.id, user.uid, week, classroom.status === 'active');
+            if (!current()) return;
             const roster = collection(db, 'classes', classroom.id, 'classmates');
-            const {docs} = await getDocsFromServer(query(roster, orderBy(documentId()), limit(readLimit + 1)));
+            const {docs} = await getDocsFromServer(query(roster, orderBy('verifiedRankingKey', 'desc'), startAt(week.key + weeklyRankingStride - 1), endAt(week.key), limit(readLimit + 1)));
             if (!current()) return;
             const capped = docs.length > readLimit;
             const readEntry = snapshot => {
-                const {displayName, avatarId, frameId} = snapshot.data();
-                return {id: snapshot.id, displayName: String(displayName || '').trim() || 'Classmate', avatarId, frameId};
+                const {displayName, avatarId, frameId, verifiedRankingKey, level} = snapshot.data();
+                return {id: snapshot.id, displayName: String(displayName || '').trim() || 'Classmate', avatarId, frameId, level, finishedMissions: verifiedRankingKey - week.key};
             };
-            const rows = docs.slice(0, readLimit).map(readEntry);
+            const rows = docs.map(readEntry).sort((a, b) =>
+                b.finishedMissions - a.finishedMissions || names.compare(a.displayName, b.displayName) || a.id.localeCompare(b.id));
             let own = rows.find(row => row.id === user.uid);
-            if (capped && !own) {
+            if (!own) {
                 const ownEntry = await getDocFromServer(doc(db, 'classes', classroom.id, 'classmates', user.uid));
                 if (!current()) return;
-                if (ownEntry.exists()) own = {...readEntry(ownEntry), id: user.uid};
+                const ownKey = ownEntry.data()?.verifiedRankingKey;
+                if (ownKey >= week.key && ownKey < week.key + weeklyRankingStride) own = readEntry(ownEntry);
             }
             if (rows.some(row => row.avatarId)) {
                 const catalog = await loadAvatarCatalog(refreshCatalog).catch(() => []);
@@ -456,51 +532,52 @@ export function renderClassmates(parent, classroom, isCurrent) {
                 avatars = new Map(catalog.map(avatar => [avatar.id, avatar]));
             }
 
-            loaded = true;
-            entries = rows.sort((a, b) => a.displayName.localeCompare(b.displayName) || a.id.localeCompare(b.id));
-            if (!entries.length) search.value = '';
-            input.value = own?.displayName || '';
-            sharingState.textContent = own ? 'Visible to your class' : 'Profile hidden';
-            sharingState.dataset.shared = String(Boolean(own));
-            profileSummary.textContent = own ? 'Manage my classroom profile' : 'Set up my classroom profile';
-            save.textContent = own && own.avatarId !== undefined ? 'Save classroom profile' : 'Share with my class';
-            profile.hidden = false;
-            editProfile.hidden = false;
-            remove.hidden = !own;
-            cap.textContent = capped ? 'Search covers the 100 shared profiles shown here.' : '';
+            loadedWeek = week.key;
+            let rank = 0;
+            entries = rows.slice(0, readLimit).map((row, index) => {
+                const tiedAbove = row.finishedMissions === rows[index - 1]?.finishedMissions;
+                if (!tiedAbove) rank = index + 1;
+                const tied = tiedAbove || row.finishedMissions === rows[index + 1]?.finishedMissions;
+                return { ...row, rank, tied };
+            });
+            const ranked = entries.find(row => row.id === user.uid);
+            const hasPublicRank = Boolean(ranked);
+            rankMetric.hidden = !hasPublicRank;
+            sharingState.textContent = hasPublicRank ? '#' + ranked.rank + (ranked.tied ? ' (tied)' : '') : '';
+            nextStep.hidden = hasPublicRank;
+            nextStep.textContent = state.total === 0
+                ? 'Finish one new mission this week to get your first rank.'
+                : own ? 'The board shows the top 100 classmates.' : 'Your rank will appear after your mission total is saved.';
+            journey.hidden = state.total !== 0;
+            personalProgress.textContent = String(state.total);
+            findMe.hidden = !hasPublicRank;
+            cap.textContent = capped ? 'Showing the top 100 entries.' : '';
             status.textContent = '';
-            notice.textContent = change?.success || '';
             render();
         } catch {
-            if (current()) notice.textContent = changed ? change.success + ' Refresh classmates to update the directory.' :
-                change?.failure || 'Classmates could not load. Select Refresh classmates to try again.';
+            if (current()) {
+                status.textContent = 'The leaderboard could not load.';
+                refresh.hidden = false;
+            }
         } finally {
             busy = false;
-            if (current()) refresh.disabled = save.disabled = remove.disabled = input.disabled = false;
+            if (current()) refresh.disabled = false;
         }
     }
 
-    search.addEventListener('input', () => { page = 0; render(); });
+    findMe.addEventListener('click', () => {
+        const ownIndex = entries.findIndex(row => row.id === user.uid);
+        if (ownIndex < 0) return;
+        page = Math.floor(ownIndex / pageSize);
+        render();
+        const ownRow = list.querySelector('.is-current-student');
+        if (ownRow) {
+            ownRow.tabIndex = -1;
+            ownRow.focus();
+        }
+    });
     previous.addEventListener('click', () => { page--; render(); if (previous.disabled) next.focus(); });
     next.addEventListener('click', () => { page++; render(); if (next.disabled) previous.focus(); });
     refresh.addEventListener('click', () => load({refreshCatalog: true}));
-    editProfile.addEventListener('click', () => { profile.open = true; profileSummary.focus(); });
-    section.addEventListener('classmates:open', () => { if (!loaded) load(); });
-    form.addEventListener('submit', event => {
-        event.preventDefault();
-        const name = input.value.trim();
-        if (!name) { input.focus(); return; }
-        load({change: {
-            write: () => shareClassmateAppearance(classroom.id, user.uid, name.slice(0, 60)),
-            pending: 'Saving your classroom profile…',
-            success: 'Your classroom profile is shared.',
-            failure: 'Your classroom profile could not be saved. Try again.'
-        }});
-    });
-    remove.addEventListener('click', () => load({change: {
-        write: () => deleteDoc(doc(db, 'classes', classroom.id, 'classmates', user.uid)),
-        pending: 'Hiding your classroom profile…',
-        success: 'Your classroom profile is hidden.',
-        failure: 'Your classroom profile could not be hidden. Try again.'
-    }}));
+    section.addEventListener('classmates:open', () => { void load(); });
 }

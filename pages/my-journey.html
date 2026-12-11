@@ -236,9 +236,10 @@
                         <h1>My Journey</h1>
                         <p>See your progress across chapters and find your next lesson.</p>
                         <nav class="student-section-shortcuts journey-page-shortcuts" aria-label="Journey shortcuts">
+                            <a class="student-quick-link" href="#journeyOverallTitle">My progress</a>
                             <a class="student-quick-link" href="#nextStepTitle">Next step</a>
                             <a class="student-quick-link" href="#evidenceJournal">Evidence Journal</a>
-                            <a class="student-quick-link" href="chapters.html">Chapter Map</a>
+                            <a class="student-quick-link" href="#learningPathTitle">All my chapters</a>
                         </nav>
                     </div>
                     <figure id="journeyCover" class="journal-hero-art">
@@ -246,19 +247,103 @@
                         <figcaption>Illustration of boatbuilding in Butuan</figcaption>
                     </figure>
                 </header>
-                <div class="journey-load-status journal-overview-bar">
-                    <div>
-                        <h2>My Expedition Overview</h2>
-                        <p id="journeyPageStatus" role="status" aria-live="polite" aria-atomic="true">Loading your saved journey...</p>
+                <p id="journeyPageStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+                <section id="journeyStats" class="journey-overall" hidden aria-labelledby="journeyOverallTitle">
+                    <h2 id="journeyOverallTitle">
+                        <span class="journey-overall-emblem" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>
+                        Your progress
+                    </h2>
+                    <div class="journey-progress-sheet">
+                        <div class="journey-progress-dashboard">
+                            <div class="journey-overall-score">
+                                <div class="journey-score-ring">
+                                    <strong id="journeyOverallPercent"></strong>
+                                </div>
+                                <div class="journey-score-caption">
+                                    <strong>Overall progress</strong>
+                                    <small>Based on missions finished</small>
+                                </div>
+                            </div>
+                            <dl class="journey-progress-details journey-progress-totals">
+                            <div class="journey-progress-detail">
+                                <dt>Missions finished</dt>
+                                <dd><strong id="journeyMissionCount"></strong><span id="journeyMissionPercent" class="journey-detail-percent"></span><progress id="journeyOverallMeter" max="1" value="0" aria-hidden="true" hidden></progress></dd>
+                            </div>
+                            <div class="journey-progress-detail">
+                                <dt>Chapters finished</dt>
+                                <dd><strong id="journeyChapterCount"></strong><span id="journeyChapterPercent" class="journey-detail-percent"></span><progress id="journeyChapterTotalMeter" max="1" value="0" aria-hidden="true" hidden></progress></dd>
+                            </div>
+                            </dl>
+                        </div>
+                        <section id="journeyProgressDetailSection" class="journey-current-progress" aria-labelledby="journeyCurrentProgressTitle" hidden>
+                            <h3 id="journeyCurrentProgressTitle">Your era, chapter, and mission</h3>
+                            <dl id="journeyProgressDetails" class="journey-progress-details"></dl>
+                        </section>
                     </div>
-                    <button id="refreshJourney" class="text-button lp-button lp-button-secondary" type="button">Refresh Progress</button>
+                </section>
+                <section class="journey-next journey-panel" aria-labelledby="nextStepTitle">
+                    <h2 id="nextStepTitle"><span class="journey-heading-compass" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>Where you are</h2>
+                    <div id="journeyNextAction" aria-live="polite" aria-atomic="false"><p>Finding your next step...</p></div>
+                </section>
+                <div id="journeyPageContent" hidden>
+                    <div class="journey-body-grid">
+                        <section class="journey-panel journal-learning-path" aria-labelledby="learningPathTitle">
+                            <div class="journey-section-heading">
+                                <span class="journal-notebook-emblem" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>
+                                <div><h2 id="learningPathTitle">All my chapters</h2><p>Open a chapter to see its missions and what to finish next.</p></div>
+                            </div>
+                            <div id="journeyPath"></div>
+                        </section>
+                        <section class="journey-panel journey-review" aria-labelledby="journeyReviewTitle">
+                            <div class="journey-section-heading journal-review-heading">
+                                <span class="journal-notebook-emblem" aria-hidden="true"><span class="interface-icon interface-icon--search"></span></span>
+                                <div><h2 id="journeyReviewTitle">Topics to review</h2><p>Pick a topic to practice or read again.</p></div>
+                            </div>
+                            <div id="journeyReviewTopics" class="journey-topic-list"></div>
+                        </section>
+                    </div>
+                    <section class="lakbay-passport" aria-labelledby="passportTitle">
+                        <div class="passport-heading">
+                            <div>
+                                <h2 id="passportTitle">Your Lakbay Passport</h2>
+                                <p>Each stamp marks a chapter you finished. Use <strong>Review chapter</strong> to go back to it anytime.</p>
+                            </div>
+                            <img class="passport-seal" src="../assets/brand/lakbay-sun.svg" alt="" width="56" height="56">
+                        </div>
+                        <div id="passportStamps" class="passport-stamps"></div>
+                    </section>
+
+                    <section class="discovery-panel history-village" id="learningCommunityPanel" aria-labelledby="historyVillageTitle">
+                        <header class="history-village-heading">
+                            <span class="history-village-emblem" aria-hidden="true"><span class="interface-icon interface-icon--house"></span></span>
+                            <div><h2 id="historyVillageTitle">Your History Village</h2><p>Places unlock automatically as you finish missions. Each place has its own mission goal.</p></div>
+                        </header>
+                        <div id="learningCommunity"></div>
+                    </section>
+
+                    <section class="journey-finale-entry" aria-labelledby="journeyFinaleTitle">
+                        <div class="journal-finale-copy">
+                            <h2 id="journeyFinaleTitle">Journey Finale</h2>
+                            <p>Finish the required missions and pass their chapter challenges to unlock your celebration.</p>
+                            <a class="primary-button journal-finale-action" href="journey-finale.html">View finale requirements</a>
+                        </div>
+                        <figure class="journal-finale-preview">
+                            <img src="../assets/landing/journey-finale.webp" alt="" loading="lazy" decoding="async" width="1200" height="600">
+                            <figcaption>
+                                <span class="journal-finale-seal" aria-hidden="true">✦</span>
+                                <span><strong>Philippine History Explorer</strong><small>A badge and a reward you can download</small></span>
+                            </figcaption>
+                        </figure>
+                    </section>
                 </div>
-                <section class="journey-next journey-panel" aria-labelledby="nextStepTitle"><h2 id="nextStepTitle">Your next step</h2><div id="journeyNextAction" aria-live="polite" aria-atomic="false"><p>Finding your next activity from your saved progress...</p></div></section>
                 <section id="evidenceJournal" tabindex="-1" class="journey-panel evidence-journal" aria-labelledby="evidenceJournalTitle">
                     <div id="journalCover" class="evidence-journal-heading">
                         <span class="journal-stat-emblem journal-notebook-emblem" aria-hidden="true"><span class="interface-icon interface-icon--book-open"></span></span>
-                        <div><h2 id="evidenceJournalTitle">Evidence Journal</h2><p>Revisit clues you saved from your lessons.</p><a class="journal-cover-link" href="my-profile.html#reward-level-2">Journal cover rewards</a></div>
-                        <button type="button" class="text-button lp-button lp-button-secondary" id="refreshEvidenceJournal">Refresh Journal</button>
+                        <div><h2 id="evidenceJournalTitle">Evidence Journal</h2><p>Save clues from your lessons so you can review them later.</p></div>
+                        <div class="journal-utilities">
+                            <button type="button" class="text-button" id="refreshEvidenceJournal">Refresh journal</button>
+                            <a class="journal-cover-link" href="my-profile.html#reward-level-2">Journal covers</a>
+                        </div>
                         <figure class="journal-equipped-cover" hidden>
                             <img alt="" width="960" height="540">
                             <figcaption></figcaption>
@@ -278,46 +363,6 @@
                     <p id="evidenceJournalStatus" class="lp-status-panel" data-state="loading" role="status" aria-live="polite" aria-atomic="true">Loading your saved clues...</p>
                     <div id="evidenceJournalEntries" class="evidence-journal-grid"></div>
                 </section>
-                <div id="journeyPageContent" hidden>
-                    <section class="journey-stats" aria-label="Your progress">
-                        <article class="journal-stat journal-stat--missions">
-                            <span class="journal-stat-emblem" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>
-                            <div><span class="journal-stat-label">Missions completed</span><strong id="journeyMissionCount">&mdash;</strong></div>
-                        </article>
-                        <article class="journal-stat journal-stat--chapters">
-                            <span class="journal-stat-emblem" aria-hidden="true"><span class="interface-icon interface-icon--book-open"></span></span>
-                            <div><span class="journal-stat-label">Chapters completed</span><strong id="journeyChapterCount">&mdash;</strong></div>
-                        </article>
-                        <article class="journal-stat journal-stat--review">
-                            <span class="journal-stat-emblem" aria-hidden="true"><span class="interface-icon interface-icon--search"></span></span>
-                            <div><span class="journal-stat-label">Topics to review</span><strong id="journeyReviewCount">&mdash;</strong></div>
-                        </article>
-                    </section>
-                    <section class="lakbay-passport" aria-labelledby="passportTitle">
-                        <div class="passport-heading"><div><span class="passport-kicker">LAKBAYPANAHON · EXPLORER RECORD</span><h2 id="passportTitle">Your Lakbay Passport</h2><p>Your chapter progress, stamped one discovery at a time.</p></div><img class="passport-seal" src="../assets/brand/lakbay-sun.svg" alt="" width="56" height="56"></div>
-                        <div id="passportStamps" class="passport-stamps"></div>
-                    </section>
-
-                    <details class="discovery-panel" id="learningCommunityPanel"><summary>Build Your Learning Community</summary><p>Your completed missions reveal places to explore. Open this when you want to see your progress grow.</p><div id="learningCommunity"></div></details>
-
-                    <div class="journey-body-grid">
-                        <section class="journey-panel journal-learning-path" aria-labelledby="learningPathTitle">
-                            <div class="journey-section-heading">
-                                <span class="journal-notebook-emblem" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>
-                                <div><h2 id="learningPathTitle">Your Learning Path</h2><p>Finish the missions in a chapter, then take its Chapter Challenge.</p></div>
-                            </div>
-                            <div id="journeyPath"></div>
-                        </section>
-                        <section class="journey-panel journey-review" aria-labelledby="journeyReviewTitle">
-                            <div class="journey-section-heading journal-review-heading">
-                                <span class="journal-notebook-emblem" aria-hidden="true"><span class="interface-icon interface-icon--search"></span></span>
-                                <div><h2 id="journeyReviewTitle">Topics to Revisit</h2><p>Use your saved quiz and practice results to pick what to review next.</p></div>
-                            </div>
-                            <div id="journeyReviewTopics" class="journey-topic-list"></div>
-                        </section>
-                    </div>
-                    <section class="journey-finale-entry" aria-label="Your journey finish line"><div><span class="eyebrow">YOUR FINISH LINE</span><h2>Every discovery leads somewhere</h2><p>Finish the required chapters to earn your Journey Complete badge and a personal keepsake.</p></div><a class="text-button" href="journey-finale.html">View My Journey Goal &rarr;</a></section>
-                </div>
             </div>
 
         </main>

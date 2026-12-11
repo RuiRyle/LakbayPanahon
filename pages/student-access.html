@@ -35,24 +35,11 @@
                         <button class="secondary-button" id="studentAccessRetry" type="button" hidden>Check again</button>
                     </div>
                 </div>
+                <div id="studentRecoveryProgress" hidden>
+                    <label for="studentRecoveryStepBar" id="studentRecoveryStepLabel" aria-live="polite">Step 1 of 3 · Username</label>
+                    <progress id="studentRecoveryStepBar" max="3" value="1"></progress>
+                </div>
                 <form id="studentAccessForm" class="auth-form" method="post" inert>
-                    <fieldset id="studentAccessNames" class="auth-name-fields" disabled hidden>
-                        <legend>Your name</legend>
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="studentAccessFirstName">First name</label>
-                                <div class="input-wrapper"><input id="studentAccessFirstName" name="firstName" autocomplete="given-name" maxlength="100" required></div>
-                            </div>
-                            <div class="form-group">
-                                <label for="studentAccessLastName">Last name</label>
-                                <div class="input-wrapper"><input id="studentAccessLastName" name="lastName" autocomplete="family-name" maxlength="100" required></div>
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label for="studentAccessMiddleName">Middle name (optional)</label>
-                            <div class="input-wrapper"><input id="studentAccessMiddleName" name="middleName" autocomplete="additional-name" maxlength="100"></div>
-                        </div>
-                    </fieldset>
                     <div class="form-group" id="studentAccessId">
                         <label id="studentAccessNameLabel" for="studentAccessUsername">Username</label>
                         <div class="input-wrapper">
@@ -61,15 +48,23 @@
                         </div>
                     </div>
                     <div class="form-group">
+                        <label for="studentAccessQuestion" hidden>Choose your recovery question</label>
+                        <select id="studentAccessQuestion" name="question" hidden disabled>
+                            <option value="" disabled selected>Pick the question you chose</option>
+                            <option value="mother">What is your mother’s first name?</option>
+                            <option value="pet">What is your favorite pet name?</option>
+                            <option value="food">What is your favorite food?</option>
+                        </select>
                         <label id="studentAccessCodeLabel" for="studentAccessCodeInput">Setup code</label>
+                        <p id="studentRecoveryPrompt" hidden></p>
                         <div class="input-wrapper"><input id="studentAccessCodeInput" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="40" required></div>
                     </div>
                     <div class="form-group">
-                        <label for="studentAccessPassphrase">New passphrase</label>
+                        <label for="studentAccessPassphrase">New password</label>
                         <div class="input-wrapper password-field">
                             <span class="input-icon" aria-hidden="true"><span class="interface-icon interface-icon--lock"></span></span>
-                            <input id="studentAccessPassphrase" name="passphrase" type="password" placeholder="Choose a new passphrase" autocomplete="new-password" minlength="15" maxlength="600" aria-describedby="studentAccessPasswordHint" required>
-                            <button class="password-toggle" type="button" aria-controls="studentAccessPassphrase" aria-label="Show new passphrase" data-password-label="new passphrase">
+                            <input id="studentAccessPassphrase" name="passphrase" type="password" placeholder="Choose a new password" autocomplete="new-password" minlength="8" maxlength="600" aria-describedby="studentAccessPasswordHint" required>
+                            <button class="password-toggle" type="button" aria-controls="studentAccessPassphrase" aria-label="Show new password" data-password-label="new password">
                                 <svg class="password-eye" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                                     <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/>
                                     <circle cx="12" cy="12" r="2.5"/>
@@ -77,14 +72,14 @@
                                 </svg>
                             </button>
                         </div>
-                        <small class="input-help" id="studentAccessPasswordHint">Use at least 15 characters. A few words you can remember work well.</small>
+                        <small class="input-help" id="studentAccessPasswordHint">Use at least 8 characters. A few words you can remember work well.</small>
                     </div>
                     <div class="form-group">
-                        <label for="studentAccessConfirmPassphrase">Confirm new passphrase</label>
+                        <label for="studentAccessConfirmPassphrase">Confirm new password</label>
                         <div class="input-wrapper password-field">
                             <span class="input-icon" aria-hidden="true"><span class="interface-icon interface-icon--lock"></span></span>
-                            <input id="studentAccessConfirmPassphrase" type="password" autocomplete="new-password" placeholder="Enter your new passphrase again" minlength="15" maxlength="600" required>
-                            <button class="password-toggle" type="button" aria-controls="studentAccessConfirmPassphrase" aria-label="Show passphrase confirmation" data-password-label="passphrase confirmation">
+                            <input id="studentAccessConfirmPassphrase" type="password" autocomplete="new-password" placeholder="Enter your new password again" minlength="8" maxlength="600" required>
+                            <button class="password-toggle" type="button" aria-controls="studentAccessConfirmPassphrase" aria-label="Show password confirmation" data-password-label="password confirmation">
                                 <svg class="password-eye" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                                     <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="password-eye-slash" d="m4 4 16 16"/>
                                 </svg>
@@ -93,28 +88,32 @@
                     </div>
                     <p id="studentAccessStatus" class="form-message" role="status"></p>
                     <button class="auth-button" type="submit" disabled>Continue</button>
+                    <button class="secondary-button" id="changeRecoveryUsername" type="button" hidden>Change username</button>
                 </form>
                 <noscript><p class="reset-preview-note">Enable JavaScript to use your student account.</p></noscript>
                 <section id="studentAccessReceipt" class="student-access-help" hidden aria-labelledby="studentAccessReceiptTitle">
                     <h2 id="studentAccessReceiptTitle" tabindex="-1">Save your backup key</h2>
-                    <p>Keep the key somewhere private. It lets you reset your passphrase without email.</p>
+                    <p>Keep the key somewhere private. It lets you reset your password without email.</p>
                     <dl class="student-access-key">
-                        <div><dt id="studentAccessReceiptLabel">Username</dt><dd><code id="studentAccessReceiptId"></code></dd></div>
+                        <div><dt>Username</dt><dd><code id="studentAccessReceiptId"></code></dd></div>
                         <div><dt>Backup key</dt><dd><code id="studentAccessReceiptKey"></code></dd></div>
                     </dl>
                     <p>Save this key in place of any previous one.</p>
                     <a class="auth-button" href="student-shell.html" id="studentAccessContinue">Continue to my dashboard</a>
                 </section>
-                <div id="studentAccessHelp">
-                    <section class="login-account-help" aria-labelledby="studentAccessHelpTitle">
-                        <h2 id="studentAccessHelpTitle">Other ways to recover your account</h2>
-                        <div class="auth-help-links" id="studentAccessModes">
-                            <a data-student-access-mode="backup" href="student-access.html?mode=backup">Use a backup key</a>
-                            <a data-student-access-mode="reset" href="student-access.html?mode=reset">Use a teacher’s reset code</a>
-                        </div>
-                    </section>
-                    <p class="auth-practice-link"><a href="story-playground.html">Try a lesson without an account</a></p>
-                </div>
+                <section id="studentSelfRecoverySuccess" class="student-access-help" aria-labelledby="studentSelfRecoveryTitle" hidden>
+                    <h2 id="studentSelfRecoveryTitle" tabindex="-1">Password changed</h2>
+                    <p>Use your new password to log in.</p>
+                    <a class="auth-button" href="login.html">Back to Log In</a>
+                </section>
+                <section id="studentAccessHelp" class="recovery-alternative" aria-labelledby="studentAccessHelpTitle">
+                    <h2 id="studentAccessHelpTitle">Another way to reset your password</h2>
+                    <a class="recovery-alternative-link" href="login.html?view=email-reset">
+                        <span class="interface-icon interface-icon--mail" aria-hidden="true"></span>
+                        <span><strong>Use email</strong><small>Send a password reset link.</small></span>
+                        <span aria-hidden="true">→</span>
+                    </a>
+                </section>
             </div>
         </section>
     </main>

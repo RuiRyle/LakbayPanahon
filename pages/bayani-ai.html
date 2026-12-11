@@ -228,13 +228,12 @@
                 <header class="bayani-heading">
                     <div class="bayani-hero-copy">
                         <h1>Ask <span>Bayani AI</span></h1>
-                        <p>Ask about Philippine history, get a hint, or understand a lesson.</p>
                     </div>
                     <div class="bayani-hero-portrait" aria-hidden="true">
                         <img src="../assets/brand/bayani-explorer-still.svg" alt="" width="120" height="125">
                     </div>
                 </header>
-                <section id="bayaniReviewPanel" class="bayani-review-panel" hidden aria-labelledby="reviewPanelTitle"><span class="eyebrow">ONE QUESTION AT A TIME</span><h2 id="reviewPanelTitle">Practise with Bayani</h2><p id="reviewTopicLabel">Review a history topic</p><p id="reviewQuestionStatus" role="status" aria-live="polite">Choose a review topic in My Journey.</p><button id="retryReviewLesson" class="text-button" type="button" hidden disabled>Retry lesson</button> <a href="my-journey.html" class="text-button">Choose a topic in My Journey</a> <a href="bayani-ai.html" class="text-button">Ask Bayani a Question</a> <a id="reviewSourceLesson" class="text-button" hidden>Revisit the source lesson</a><p><button id="generateReviewQuestion" type="button" disabled>Generate a Review Question</button></p><div id="generatedReviewQuestion" hidden><h3 id="reviewQuestionText" tabindex="-1"></h3><div id="reviewQuestionOptions" class="bayani-review-options" role="group" aria-label="Choose an answer"></div><button id="checkReviewAnswer" type="button" disabled>Check My Answer</button><p id="reviewAnswerFeedback" role="status" aria-live="polite"></p></div><p>Optional review practice awards no XP or mission completion.</p></section>
+                <section id="bayaniReviewPanel" class="bayani-review-panel" hidden aria-labelledby="reviewPanelTitle"><span class="eyebrow">ONE QUESTION AT A TIME</span><h2 id="reviewPanelTitle">Practice with Bayani</h2><p id="reviewTopicLabel">Review a history topic</p><p id="reviewQuestionStatus" role="status" aria-live="polite">Choose a review topic in My Journey.</p><button id="retryReviewLesson" class="text-button" type="button" hidden disabled>Retry lesson</button> <a href="my-journey.html" class="text-button">Choose a topic in My Journey</a> <a href="bayani-ai.html" class="text-button">Ask Bayani a Question</a> <a id="reviewSourceLesson" class="text-button" hidden>Revisit the source lesson</a><p><button id="generateReviewQuestion" type="button" disabled>Get a practice question</button></p><div id="generatedReviewQuestion" hidden><h3 id="reviewQuestionText" tabindex="-1"></h3><div id="reviewQuestionOptions" class="bayani-review-options" role="group" aria-label="Choose an answer"></div><button id="checkReviewAnswer" type="button" disabled>Check My Answer</button><p id="reviewAnswerFeedback" role="status" aria-live="polite"></p></div><p>Practice is optional and does not count toward finishing a mission or earning XP.</p></section>
                 <section class="bayani-workspace" aria-labelledby="chatTitle">
                     <header class="bayani-chat-heading">
                         <div class="bayani-chat-identity">
@@ -252,10 +251,10 @@
                     </header>
                     <dialog id="bayaniRecentChats" class="bayani-recent-chats" aria-labelledby="bayaniHistoryTitle">
                         <header class="bayani-history-heading">
-                            <h3 id="bayaniHistoryTitle">Conversation history</h3>
+                            <h3 id="bayaniHistoryTitle">Past chats</h3>
                             <form method="dialog"><button type="submit" autofocus>Close</button></form>
                         </header>
-                        <p>Your last 10 conversations are saved in this browser for your account. Open or delete them here.</p>
+                        <p>You can open or delete your last 10 chats on this browser.</p>
                         <ul></ul>
                         <p class="bayani-history-status" role="status"></p>
                     </dialog>
@@ -263,22 +262,23 @@
                         <div id="bayaniEmpty" class="bayani-empty">
                             <span class="bayani-discovery-mark" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>
                             <div>
-                                <h3>What would you like to explore?</h3>
-                                <p>Choose a starter or write your own question.</p>
+                                <h3>Need help with a history lesson?</h3>
+                                <p>Type a question or pick a starter to help you write one.</p>
                             </div>
                         </div>
                         <section id="bayaniMessages" class="bayani-messages" role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false" aria-label="Conversation with Bayani AI"></section>
                     </div>
                     <div class="bayani-writing-area">
-                        <div class="bayani-prompt-kit" role="group" aria-label="Question starters">
-                            <button type="button" class="bayani-prompt" disabled data-bayani-prompt="Help me understand this idea from my history lesson: "><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Explain an idea</button>
-                            <button type="button" class="bayani-prompt" disabled data-bayani-prompt="Give me a hint without revealing the answer. My question is: "><span class="interface-icon interface-icon--lightbulb" aria-hidden="true"></span> Give me a hint</button>
-                            <button type="button" class="bayani-prompt" disabled data-bayani-prompt="Help me think about what this historical clue tells us: "><span class="interface-icon interface-icon--search" aria-hidden="true"></span> Explore a clue</button>
+                        <p class="bayani-starter-label" id="bayaniStarterLabel">Question starters</p>
+                        <div class="bayani-prompt-kit" role="group" aria-labelledby="bayaniStarterLabel">
+                            <button type="button" class="bayani-prompt" disabled data-bayani-prompt="Why did early Philippine communities trade?"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Why did early Philippine communities trade?</button>
+                            <button type="button" class="bayani-prompt" disabled data-bayani-prompt="Can you give me a hint about why people built villages near rivers?"><span class="interface-icon interface-icon--lightbulb" aria-hidden="true"></span> Can you give me a hint about why people built villages near rivers?</button>
+                            <button type="button" class="bayani-prompt" disabled data-bayani-prompt="What can an old map tell us about the past?"><span class="interface-icon interface-icon--search" aria-hidden="true"></span> What can an old map tell us about the past?</button>
                         </div>
                         <form id="bayaniForm" class="bayani-composer">
                             <label for="bayaniInput">Your question</label>
                             <div class="bayani-compose-controls">
-                                <textarea id="bayaniInput" aria-describedby="bayaniPrivacyNote bayaniAccuracyNote" rows="2" placeholder="Ask about a person, event, or lesson..." required disabled></textarea>
+                                <textarea id="bayaniInput" aria-describedby="bayaniPrivacyNote bayaniAccuracyNote" rows="2" placeholder="Example: Why did early communities trade?" required disabled></textarea>
                                 <button id="sendBayani" type="submit" disabled>Send <span aria-hidden="true">&rarr;</span></button>
                             </div>
                             <p id="bayaniPrivacyNote"><span class="interface-icon interface-icon--lock" aria-hidden="true"></span> Keep personal details out of chat.</p>
@@ -289,7 +289,7 @@
                 <nav class="bayani-guide-links" aria-label="Explore LakbayPanahon">
                     <a href="my-journey.html"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> My Journey</a>
                     <a href="chapters.html"><span class="interface-icon interface-icon--compass" aria-hidden="true"></span> Explore chapters</a>
-                    <a href="achievements.html"><span class="interface-icon interface-icon--trophy" aria-hidden="true"></span> My collections</a>
+                    <a href="achievements.html"><span class="interface-icon interface-icon--trophy" aria-hidden="true"></span> Discovery Museum</a>
                 </nav>
             </div>
 

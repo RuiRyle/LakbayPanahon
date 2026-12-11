@@ -298,16 +298,10 @@
 
                     <!-- PROGRESS -->
 
-                    <div class="lesson-toolbar">
+                    <div class="lesson-toolbar lesson-trail-toolbar">
                     <section class="story-progress">
 
-                        <ol id="storySceneTrail" class="story-scene-trail" aria-label="Scene position"></ol>
-
                         <div class="story-progress-info">
-
-                            <span>
-                                Lesson progress
-                            </span>
 
                             <strong id="sceneProgressText">
                                 Scene 1 of 1
@@ -316,59 +310,15 @@
                         </div>
 
 
-                        <div class="story-progress-track">
-
-                            <div
-                                class="story-progress-fill"
-                                id="storyProgressFill"
-                            ></div>
-
+                        <div class="story-meter-lane">
+                            <progress id="storyProgress" class="story-position-meter" aria-labelledby="sceneProgressText" max="1" value="1"></progress>
+                            <span class="story-meter-finish" aria-hidden="true">&#10022;</span>
                         </div>
+                        <div id="storyCheckpointStatus" class="story-checkpoint-status"></div>
 
                     </section>
 
-                    <section class="lesson-toolkit" aria-label="Lesson settings">
-                        <details class="lesson-audio-mixer" name="story-lesson-settings">
-                            <summary>Quick audio</summary>
-                            <div class="lesson-toolkit-panel lesson-audio-mixer-controls">
-                                <label class="lesson-volume-row">
-                                    <span>Music</span><span data-volume-output aria-hidden="true">80%</span>
-                                    <input type="range" min="0" max="100" step="5" value="80" data-volume-control="music">
-                                </label>
-                                <label class="lesson-volume-row">
-                                    <span>Game effects</span><span data-volume-output aria-hidden="true">85%</span>
-                                    <input type="range" min="0" max="100" step="5" value="85" data-volume-control="sounds">
-                                </label>
-                                <label class="lesson-volume-row" data-quick-voice hidden>
-                                    <span>Bayani’s voice</span><span data-quick-voice-level aria-hidden="true">80%</span>
-                                    <input type="range" min="0" max="100" step="5" value="80">
-                                </label>
-                                <div class="lesson-toolkit-actions">
-                                    <button type="button" class="text-button" role="switch" aria-checked="true" aria-label="Game sounds" data-preference-switch="sounds">Game sounds <span data-switch-state>On</span></button>
-                                    <button type="button" class="text-button" data-sound-preview="countdown">Try countdown sound</button>
-                                    <button type="button" class="text-button" data-quick-voice-preview hidden>Try Bayani’s voice</button>
-                                </div>
-                                <p role="status" data-sound-status></p>
-                                <p data-quick-voice-status role="status"></p>
-                                <details class="lesson-audio-settings" id="lessonAudioSettings">
-                                    <summary>Voice and lesson sound settings</summary>
-                                </details>
-                            </div>
-                        </details>
-                        <details class="lesson-options" name="story-lesson-settings">
-                            <summary>Lesson options</summary>
-                            <div class="lesson-toolkit-panel">
-                                <div class="lesson-option-group">
-                                    <h3>Reading appearance</h3>
-                                    <button id="readingSurfaceToggle" class="reading-surface-toggle" type="button" aria-pressed="false">Soft navy reading: off</button>
-                                </div>
-                                <div class="lesson-option-group">
-                                    <h3>Lesson progress</h3>
-                                    <div id="storyProgressActions" class="story-progress-actions"></div>
-                                </div>
-                            </div>
-                        </details>
-                    </section>
+
                     </div>
 
 
@@ -386,7 +336,6 @@
                         aria-labelledby="sceneTitle"
                     >
                         <header class="lesson-scene-header">
-                            <span class="story-scene-label" id="sceneLabel">Scene 1</span>
                             <h2 id="sceneTitle">Your Journey Begins</h2>
                             <div id="storySceneContext" class="story-scene-context" aria-label="Historical setting" hidden></div>
                         </header>

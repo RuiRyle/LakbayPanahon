@@ -13,6 +13,21 @@ const { getFirestore } = require(
 
 initializeApp();
 
+const { onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { getAuth } = require('firebase-admin/auth');
+const { queueTeacherApprovalEmail } = require('./teacher-approval-email');
+
+exports.notifyTeacherApproval = onDocumentUpdated(
+    {document: 'users/{uid}', region: 'asia-southeast1', retry: true},
+    event => queueTeacherApprovalEmail({
+        db: getFirestore(),
+        auth: getAuth(),
+        uid: event.params.uid,
+        before: event.data?.before.data(),
+        after: event.data?.after.data()
+    })
+);
+
 const {FieldValue}=require('firebase-admin/firestore');
 const {assessmentHandlers}=require('./assessment-callables');
 const assessment=assessmentHandlers(getFirestore(),()=>FieldValue.serverTimestamp());

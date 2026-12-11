@@ -6,7 +6,9 @@ test('fresh students start an available lesson without classroom membership',()=
 });
 test('saved completions advance to the next mission, then the chapter challenge',()=>{
  const progress=[{userId:'alice',missionId:'m1',completed:true}];
- assert.equal(resolve({missionProgress:progress}).mission.id,'m2');
+ const nextMission=resolve({missionProgress:progress});
+ assert.equal(nextMission.mission.id,'m2');
+ assert.equal(nextMission.missionNumber,2);
  const state=resolve({missionProgress:[...progress,{userId:'alice',missionId:'m2',completed:true}]});assert.equal(state.kind,'challenge');assert.equal(state.chapter.id,'c1');
  assert.equal(resolve({chapterProgress:[{userId:'alice',chapterId:'c1',completed:true}]}).mission.id,'m3');
 });
@@ -32,6 +34,32 @@ test('dashboard resumes owned eligible drafts and ignores submitted quiz drafts'
  assert.equal(resolve({drafts:[{...draft,userId:'bob'}]}).draft,null);
  assert.equal(resolve({drafts:[{...draft,missionId:'m2'}]}).draft,null);
  assert.equal(resolve({drafts:[draft],attempts:[{userId:'alice',attemptId:'in-progress',missionId:'m1',chapterId:'c1',completedAt:{toMillis:()=>101}}]}).draft,null);
+});
+
+test('My Journey distinguishes the saved story position, furthest scene, and quiz activity',()=>{
+ const checkpoint={current:{number:2,title:'Choosing the wood'},furthest:{number:4},total:5,part:2,parts:3};
+ const story={id:'story',userId:'alice',chapterId:'c1',missionId:'m1',kind:'story',state:{checkpoint},updatedAt:{toMillis:()=>200}};
+ const attempt={id:'attempt',userId:'alice',chapterId:'c1',missionId:'m1',score:60,passed:false,completedAt:{toMillis:()=>100}};
+ const state=resolve({drafts:[story],attempts:[attempt,{...attempt,userId:'bob',score:99}]});
+ const progress=context.journeyProgressDetails(state);
+ assert.equal(progress.position,'Scene 2 of 5');
+ assert.equal(progress.meter.value,2);
+ assert.equal(progress.sceneDetail,'Choosing the wood · Reading part 2 of 3');
+ assert.equal(context.journeyProgressDetails({...state, storyDraft:{...story,state:{checkpoint,
+  scenePage:{sceneId:'scene-two',section:'lessonUnderstanding',number:5,total:8}}}}).sceneDetail,'Choosing the wood · Page 5 of 8');
+ assert.equal(new Map(progress.metrics).get('Furthest scene reached'),'Scene 4 of 5');
+ assert.equal(new Map(progress.metrics).get('Quiz for this mission'),'Submitted once');
+ assert.equal(new Map(progress.metrics).get('Latest score on this quiz'),'60%');
+ assert.equal(new Map(context.journeyProgressDetails({...state,attemptCount:2}).metrics).get('Quiz for this mission'),'Submitted 2 times');
+ const freshQuiz=new Map(context.journeyProgressDetails(resolve()).metrics);
+ assert.equal(freshQuiz.get('Quiz for this mission'),'Not taken yet');
+ assert.equal(freshQuiz.has('Latest score on this quiz'),false);
+ const quiz={...story,id:'quiz',kind:'quiz',updatedAt:{toMillis:()=>300},state:{attemptId:'new',index:1,questionIds:['a','b','c']}};
+ const resumedQuiz=context.journeyProgressDetails(resolve({drafts:[quiz,story]}));
+ assert.equal(resumedQuiz.position,'Mission quiz · Question 2 of 3');
+ assert.equal(resumedQuiz.meter,null);
+ assert.equal(new Map(resumedQuiz.metrics).get('Quiz for this mission'),'Started. No submission yet.');
+ assert.match(resumedQuiz.currentStory,/Scene 2 of 5/);
 });
 
 test('inactive or missing eras cannot supply journey recommendations',()=>{

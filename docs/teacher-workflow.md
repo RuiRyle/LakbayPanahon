@@ -161,3 +161,11 @@ My Classes includes a class overview with description, joined-student count, pub
 Removal deletes only classMembers/{userId}_{classId}. It does not delete the account, learning progress, attempts, XP, rewards, feedback or private follow-up records. Membership-based reads are revoked immediately on the server. Existing records can become accessible again if the student rejoins. A current invitation allows rejoining; teachers can rotate or revoke codes in My Classes. Removal is not an account suspension or permanent ban.
 
 Validation: 122 local emulator checks pass, including owner/other-teacher/archive permissions, access revocation, retained progress and rejoining. Desktop/mobile tests cover canceled and confirmed removal, roster/report cleanup and preservation of account/learning records. The revised membership-delete rules and website remain local and are not deployed.
+
+## Teacher approval email
+
+Deploy the `notifyTeacherApproval` function and the Firestore rules. Configure the Firebase Trigger Email extension with an SMTP sender and set its email documents collection to `teacherApprovalMail`. Keep the SMTP credentials in the extension configuration.
+
+The function queues a message when an approved teacher account becomes active and the current verified email matches the application. The `teacherApprovalEmailReceipts` collection records which decisions already queued a message, including after the extension cleans up delivered mail. Firebase clients have no access to either collection.
+
+Verify delivery after setup by approving a fresh test teacher account and checking that exactly one message arrives at its verified address.

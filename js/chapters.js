@@ -1,4 +1,4 @@
-import { instructionalSnapshot } from "./instructional-content.js";
+import { instructionalSnapshot } from "./instructional-snapshot.js";
 import { navigatePage } from "./route-navigation.js";
 
 
@@ -791,6 +791,50 @@ import {
  // START
  // ==========================================
 
+const chapterToggle = document.getElementById('toggleEraChapters');
+const chapterDisclosure = document.getElementById('eraChapterDisclosure');
+let chapterDisclosureMotion;
+function showEraChapters(expanded, animate = false) {
+    if (!chapterToggle || !chapterDisclosure) return;
+    const from = chapterDisclosure.hidden ? 0 : chapterDisclosure.getBoundingClientRect().height;
+    chapterDisclosureMotion?.cancel();
+    chapterDisclosureMotion = null;
+    chapterDisclosure.removeAttribute('data-chapters-entering');
+    chapterToggle.setAttribute('aria-expanded', String(expanded));
+    chapterToggle.querySelector('.era-chapter-toggle-label').textContent = expanded ? 'Hide Chapters' : 'See All Chapters';
+    chapterDisclosure.inert = !expanded;
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.body.classList.contains('lakbay-reduce-motion');
+    const revealList = () => {
+        if (!expanded || !animate || chapterDisclosure.hidden) return;
+        (chapterSection?.hidden ? chapterDisclosure : chapterSection || chapterDisclosure)
+            .scrollIntoView({block: 'start', behavior: reduceMotion ? 'instant' : 'smooth'});
+    };
+    if (!animate || typeof chapterDisclosure.animate !== 'function' || reduceMotion) {
+        chapterDisclosure.hidden = !expanded;
+        revealList();
+        return;
+    }
+    chapterDisclosure.hidden = false;
+    if (expanded) {
+        chapterDisclosure.setAttribute('data-chapters-entering', '');
+        revealList();
+        return;
+    }
+    const motion = chapterDisclosure.animate([
+        { height: from + 'px', opacity: from ? 1 : 0, marginBottom: from ? '24px' : '0px', overflow: 'clip' },
+        { height: '0px', opacity: 0, marginBottom: '0px', overflow: 'clip' }
+    ], {duration: 230, easing: 'cubic-bezier(.18,.76,.25,1)', fill: 'both'});
+    chapterDisclosureMotion = motion;
+    motion.finished.then(() => {
+        if (chapterDisclosureMotion !== motion) return;
+        chapterDisclosure.hidden = true;
+        motion.cancel();
+        chapterDisclosureMotion = null;
+    }).catch(() => {});
+}
+chapterToggle?.addEventListener('click', () => showEraChapters(chapterToggle.getAttribute('aria-expanded') !== 'true', true));
+
  onAuthStateChanged(
      auth,
      (user) => {
@@ -842,6 +886,7 @@ function appendMapRetry(container,label,retry) {
 }
 
 function resetEraOverview() {
+    showEraChapters(false);
     for (const id of ['eraOverview','eraDiscoveries','eraProgressPanel','eraArrival']) {
         const element=document.getElementById(id); if(element)element.hidden=true;
     }

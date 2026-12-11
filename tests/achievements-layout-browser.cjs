@@ -17,6 +17,8 @@ async function main(){for(const width of [1440,390])for(const modal of [false,tr
  ${source('discovery-pins.js')}
  ${source('discovery-cases.js')}
  const loadDiscoveryCase=async()=>null;
+ ${source('artifact-lesson-art.js')}
+ ${source('chapter-artwork.js')}
  ${source('museum-exhibits.js')}
  ${source('achievements.js')}
  (async()=>{

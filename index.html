@@ -25,23 +25,20 @@
             </a>
             <div class="landing-mobile-actions">
                 <a href="pages/login.html" class="landing-mobile-login">Log in</a>
-                <a href="pages/register.html" class="landing-button landing-button--gold">Start learning</a>
+                <a href="pages/register.html" class="landing-button landing-button--gold">Sign up</a>
             </div>
             <button class="landing-menu-button" id="menuButton" type="button" aria-label="Open menu" aria-controls="navLinks" aria-expanded="false">
                 <span aria-hidden="true"></span>
             </button>
             <nav class="landing-nav" id="navLinks" aria-label="Main navigation">
                 <div class="landing-nav-links">
-                    <a href="#how-it-works">Missions</a>
-                    <a href="#history-topics">History topics</a>
-                    <a href="#museum">Museum</a>
-                    <a href="#student-tools" class="landing-mobile-section-link">Student tools</a>
-                    <a href="#about">For teachers</a>
-                    <a href="#questions" class="landing-mobile-section-link">FAQs</a>
+                    <a href="#how-it-works">How It Works</a>
+                    <a href="#history-topics">Topics</a>
+                    <a href="#about">For Teachers</a>
                 </div>
                 <div class="landing-nav-actions">
                     <a href="pages/login.html" class="landing-desktop-login">Log in</a>
-                    <a href="pages/register.html" class="landing-button landing-button--gold">Start learning</a>
+                    <a href="pages/register.html" class="landing-button landing-button--gold">Sign up</a>
                 </div>
             </nav>
         </div>
@@ -51,19 +48,9 @@
         <section class="landing-hero" id="home" aria-labelledby="landingTitle" tabindex="-1">
             <div class="landing-container landing-hero-inner">
                 <div class="landing-intro">
-                    <p class="landing-kicker">Grade 5 learning</p>
+                    <p class="landing-kicker">A learning game for Grade 5</p>
                     <h1 id="landingTitle">Explore <em>Philippine history.</em></h1>
-                    <p class="landing-hero-copy">Follow illustrated stories, investigate clues, and discover what artifacts tell us about life in the Philippines long ago.</p>
-                    <div class="landing-actions">
-                        <a href="pages/register.html" class="landing-button landing-button--gold"><span class="landing-button-icon interface-icon interface-icon--compass" aria-hidden="true"></span>Start learning</a>
-                        <a href="#try-a-clue" class="landing-button landing-button--outline"><span class="landing-button-icon interface-icon interface-icon--search" aria-hidden="true"></span>Try a clue</a>
-                    </div>
-                    <div class="landing-hero-support">
-                        <a href="pages/teacher.html" class="landing-access-link landing-access-link--teacher">
-                            <span class="landing-access-icon" aria-hidden="true"><span class="interface-icon interface-icon--landmark"></span></span>
-                            <span>I’m a teacher</span>
-                        </a>
-                    </div>
+                    <p class="landing-hero-copy">Explore the islands with Bayani, uncover clues in story missions, and put what you learn to the test in the Mission Quiz.</p>
                     <button class="landing-music-control" type="button" data-landing-music hidden>
                         <svg class="interface-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="16" rx="3" ry="2"/></svg>
                         <span>Play music</span>
@@ -75,88 +62,67 @@
                     <img src="assets/landing/hero-coastal-dawn.webp" width="1600" height="900" fetchpriority="high" alt="">
                 </picture>
             </div>
-        </section>
-
-        <nav class="landing-quick-guide" aria-label="Explore LakbayPanahon">
-            <div class="landing-container landing-guide-links">
-                <a href="#how-it-works">
-                    <span class="landing-guide-mark" aria-hidden="true"><span class="landing-guide-icon interface-icon interface-icon--compass"></span></span>
-                    <span><strong>Story missions</strong><span>Read a story and investigate its clues.</span></span>
-                </a>
-                <a href="#museum">
-                    <span class="landing-guide-mark" aria-hidden="true"><span class="landing-guide-icon interface-icon interface-icon--amphora"></span></span>
-                    <span><strong>Discovery Museum</strong><span>Look closely at historical objects.</span></span>
-                </a>
-                <a href="#student-tools">
-                    <span class="landing-guide-mark" aria-hidden="true"><span class="landing-guide-icon interface-icon interface-icon--book-open"></span></span>
-                    <span><strong>Student tools</strong><span>Save clues and track your progress.</span></span>
-                </a>
+            <div class="landing-container landing-entry-grid">
+                <div class="landing-entry-card">
+                    <div class="landing-entry-heading">
+                        <span class="landing-entry-icon interface-icon interface-icon--book-open" aria-hidden="true"></span>
+                        <h2>Try the first mission</h2>
+                    </div>
+                    <p>Play the story and a five-question quiz. Your progress isn?t saved.</p>
+                    <p class="landing-entry-requirement">No account or class code needed</p>
+                    <a href="pages/guest-preview.html" class="landing-button landing-button--gold">Explore as a guest <span aria-hidden="true">→</span></a>
+                </div>
+                <div class="landing-entry-card">
+                    <div class="landing-entry-heading">
+                        <span class="landing-entry-icon interface-icon interface-icon--compass" aria-hidden="true"></span>
+                        <h2>Play with your class</h2>
+                    </div>
+                    <p>Log in to join your class and save your progress.</p>
+                    <p class="landing-entry-requirement">Enter your class code and wait for your teacher to let you in.</p>
+                    <a href="pages/register.html" class="landing-button landing-button--outline">Create a student account</a>
+                </div>
+                <div class="landing-entry-card">
+                    <div class="landing-entry-heading">
+                        <span class="landing-entry-icon interface-icon interface-icon--landmark" aria-hidden="true"></span>
+                        <h2>For teachers</h2>
+                    </div>
+                    <p>Manage your class, assign missions, and review student progress.</p>
+                    <a href="pages/teacher.html" class="landing-button landing-button--outline">Open Teacher portal</a>
+                </div>
             </div>
-        </nav>
+        </section>
 
         <section class="landing-section landing-mission" id="how-it-works" aria-labelledby="landingDemoTitle" tabindex="-1">
             <div class="landing-container landing-mission-grid">
                 <div class="landing-section-heading">
-                    <h2 id="landingDemoTitle">Inside a history mission</h2>
-                    <p>Read a story, use the evidence to answer a question, and connect what you learned to an artifact in the Discovery Museum.</p>
-                    <a href="pages/story-playground.html" class="landing-button landing-button--outline"><span class="landing-button-icon interface-icon interface-icon--book-open" aria-hidden="true"></span>Preview a lesson</a>
+                    <h2 id="landingDemoTitle">How a mission works</h2>
+                    <ol class="landing-mission-steps">
+                        <li><strong>Pick a mission</strong><span>Open the Chapter Map and pick a mission you can play.</span></li>
+                        <li><strong>Explore the story</strong><span>Read or listen with Bayani and open clues.</span></li>
+                        <li><strong>Take the Mission Quiz</strong><span>Use the clues to answer questions and review your results.</span></li>
+                    </ol>
+                    <a href="pages/guest-preview.html" class="landing-button landing-button--gold">Try the mission</a>
                 </div>
                 <div class="landing-preview">
-                    <div class="landing-preview-controls" role="tablist" aria-label="Mission preview" hidden>
-                        <button type="button" role="tab" id="landingStoryTab" aria-selected="true" aria-controls="landingStoryPanel">
-                            <span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Story
-                        </button>
-                        <button type="button" role="tab" id="landingQuizTab" aria-selected="false" aria-controls="landingQuizPanel" tabindex="-1">
-                            <span class="interface-icon interface-icon--scroll-text" aria-hidden="true"></span> Quiz
-                        </button>
-                        <button type="button" role="tab" id="landingMuseumTab" aria-selected="false" aria-controls="landingMuseumPanel" tabindex="-1">
-                            <span class="interface-icon interface-icon--amphora" aria-hidden="true"></span> Museum
-                        </button>
+                    <p class="landing-preview-label">Screens from the guest mission</p>
+                    <div class="landing-preview-controls" role="tablist" aria-label="Guest mission screens" hidden>
+                        <button type="button" role="tab" id="landingMapTab" aria-selected="true" aria-controls="landingMapPanel"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Chapter Map</button>
+                        <button type="button" role="tab" id="landingStoryTab" aria-selected="false" aria-controls="landingStoryPanel" tabindex="-1"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Story lesson</button>
+                        <button type="button" role="tab" id="landingQuizTab" aria-selected="false" aria-controls="landingQuizPanel" tabindex="-1"><span class="interface-icon interface-icon--scroll-text" aria-hidden="true"></span> Mission Quiz</button>
                     </div>
-                    <div id="landingStoryPanel" role="tabpanel" aria-labelledby="landingStoryTab" tabindex="0">
-                        <div class="landing-preview-artwork"><img src="assets/landing/story-preview.webp" width="700" height="336" loading="lazy" decoding="async" alt="A story mission evidence note shows how the layer and surroundings of a find help explain it."></div>
-                        <div class="landing-preview-caption">
-                            <h3>Read the evidence</h3>
-                            <p>Open a field note to see how the place where an object was found helps tell its story.</p>
-                        </div>
+                    <div id="landingMapPanel" role="tabpanel" aria-labelledby="landingMapTab" tabindex="0">
+                        <div class="landing-preview-artwork"><img src="assets/landing/walkthrough-map.webp" width="511" height="455" alt="The first island on the Chapter Map with a Start mission button." loading="lazy" decoding="async"></div>
+                        <div class="landing-preview-caption"><h3>Pick a mission</h3><p>Choose Start mission on the first island.</p></div>
+                    </div>
+                    <div id="landingStoryPanel" role="tabpanel" aria-labelledby="landingStoryTab" tabindex="0" hidden>
+                        <div class="landing-preview-artwork"><img src="assets/landing/walkthrough-lesson.webp" width="1040" height="650" alt="The first story page with a map and a Listen with Bayani button." loading="lazy" decoding="async"></div>
+                        <div class="landing-preview-caption"><h3>Read or listen</h3><p>Find the Philippines on the map and listen to Bayani read the story.</p></div>
                     </div>
                     <div id="landingQuizPanel" role="tabpanel" aria-labelledby="landingQuizTab" tabindex="0" hidden>
-                        <div class="landing-preview-artwork"><img src="assets/landing/quiz-preview.webp" width="700" height="330" loading="lazy" decoding="async" alt="A quiz asks what you can conclude when a photo is available but its evidence notes are missing."></div>
-                        <div class="landing-preview-caption">
-                            <h3>Test your explanation</h3>
-                            <p>Choose the answer that fits the clues and get feedback on your reasoning.</p>
-                        </div>
-                    </div>
-                    <div id="landingMuseumPanel" role="tabpanel" aria-labelledby="landingMuseumTab" tabindex="0" hidden>
-                        <div class="landing-preview-artwork"><img src="assets/landing/artifacts-preview.webp" width="798" height="400" loading="lazy" decoding="async" alt="The Discovery Museum exhibit shows the Manunggul Jar and the small boat on its lid."></div>
-                        <div class="landing-preview-caption">
-                            <h3>Look closely at an artifact</h3>
-                            <p>Explore the Manunggul Jar and learn what the boat on its lid might tell us.</p>
-                        </div>
+                        <div class="landing-preview-artwork"><img src="assets/landing/walkthrough-quiz.webp" width="920" height="740" alt="A Mission Quiz question with four choices, three hearts, and a Bayani hint." loading="lazy" decoding="async"></div>
+                        <div class="landing-preview-caption"><h3>Try the quiz</h3><p>Pick an answer. If you get stuck, Bayani can cross out one wrong choice.</p></div>
                     </div>
                 </div>
-            </div>
-            <div class="landing-container">
-                <section class="landing-clue" id="try-a-clue" aria-labelledby="landingClueTitle" tabindex="-1">
-                    <div class="landing-clue-art">
-                        <img src="assets/artifacts/pottery.png" width="480" height="320" loading="lazy" decoding="async" alt="Illustration of an earthenware pot with a pattern around its rim.">
-                    </div>
-                    <div class="landing-clue-content">
-                        <p class="landing-kicker">Try a clue</p>
-                        <h2 id="landingClueTitle">Where was the pot found?</h2>
-                        <p>A museum has a photo of a clay pot. Which clue would tell you where it was found?</p>
-                        <form class="landing-clue-form" id="landingClueForm" hidden>
-                            <fieldset>
-                                <legend class="landing-visually-hidden">Choose the clue that records where the pot was found</legend>
-                                <label><input type="radio" name="clue" value="pattern" required> The pattern around the rim</label>
-                                <label><input type="radio" name="clue" value="field-note"> A field note with the find’s location</label>
-                                <label><input type="radio" name="clue" value="color"> The color of the clay in the photo</label>
-                            </fieldset>
-                            <button type="submit" class="landing-button landing-button--gold">Check your answer</button>
-                            <p class="landing-clue-feedback" id="landingClueFeedback" role="status" aria-atomic="true"></p>
-                        </form>
-                    </div>
-                </section>
             </div>
         </section>
 
@@ -180,7 +146,7 @@
                     <li>
                         <img src="assets/landing/atlas-encounters.webp" width="640" height="340" alt="" loading="lazy" decoding="async">
                         <div>
-                            <h3 id="topicVoyagesTitle">Voyages and encounters</h3>
+                            <h3 id="topicVoyagesTitle">Sea journeys and first meetings</h3>
                             <p>Magellan’s expedition, Lapulapu, and the Battle of Mactan.</p>
                             <button class="landing-topic-open" type="button" aria-haspopup="dialog" aria-labelledby="topicVoyagesAction topicVoyagesTitle" aria-controls="landingTopicDialog"
                                 data-topic-detail="Follow the expedition and think about the choices that different people faced during early encounters."
@@ -201,7 +167,7 @@
                         <img src="assets/landing/atlas-resistance.webp" width="640" height="340" alt="" loading="lazy" decoding="async">
                         <div>
                             <h3 id="topicReformTitle">Resistance and reform</h3>
-                            <p>Local resistance and how reformers used writing to call for change.</p>
+                            <p>See how people stood up to Spanish rule and wrote about changes they wanted.</p>
                             <button class="landing-topic-open" type="button" aria-haspopup="dialog" aria-labelledby="topicReformAction topicReformTitle" aria-controls="landingTopicDialog"
                                 data-topic-detail="Explore how communities resisted colonial rule and how reformers used writing to share their ideas."
                                 data-topic-question="What can a letter or newspaper tell you about the changes a writer wanted?" hidden><span id="topicReformAction">Preview topic</span></button>
@@ -215,8 +181,8 @@
             <div class="landing-container landing-museum-gallery" data-landing-gallery>
                 <div class="landing-section-heading">
                     <p class="landing-kicker">Inside the Discovery Museum</p>
-                    <h2 id="landingMuseumTitle">Read the clues in real artifacts.</h2>
-                    <p>Look closely at each object, then open its exhibit note to see what the details tell us.</p>
+                    <h2 id="landingMuseumTitle">Find clues in objects from the past.</h2>
+                    <p>Look closely at each object, then open its museum note to see what it tells us.</p>
                 </div>
                 <div class="landing-exhibit-picker" role="group" aria-label="Choose an artifact" hidden>
                     <button type="button" aria-pressed="true" aria-controls="landingExhibitJar" data-exhibit-choice="jar">
@@ -242,21 +208,21 @@
                         <figcaption>Manunggul Jar <span aria-hidden="true">·</span> Palawan</figcaption>
                     </figure>
                     <details class="landing-museum-note">
-                        <summary>Read the exhibit note</summary>
-                        <p>The Manunggul Jar is a burial vessel from Palawan. The boat on its lid is connected to ideas about a journey after death.</p>
+                        <summary>Read the museum note</summary>
+                        <p>The Manunggul Jar is a jar from Palawan used for burial. The boat on its lid is connected to ideas about a journey after death.</p>
                     </details>
                 </div>
                 <div class="landing-museum-grid" id="landingExhibitBoat" data-landing-exhibit="boat" hidden>
                     <div class="landing-exhibit-copy">
                         <h3>How did boatbuilders join the planks?</h3>
-                        <p>Look along the hull for the edges of the wooden planks. Their joins are clues to how the boat was built.</p>
+                        <p>Look along the side of the boat. The places where the wooden boards meet show how builders put it together.</p>
                     </div>
                     <figure class="landing-museum-display">
                         <img src="assets/artifacts/balangay.png" width="480" height="240" loading="lazy" decoding="async" alt="Illustration of a wooden boat with long planks forming its hull.">
                         <figcaption>Butuan Boat <span aria-hidden="true">·</span> Mindanao</figcaption>
                     </figure>
                     <details class="landing-museum-note">
-                        <summary>Read the exhibit note</summary>
+                        <summary>Read the museum note</summary>
                         <p>The surviving planks of the Butuan boats give historians clues to the skills early Philippine communities used to build boats and travel by sea.</p>
                     </details>
                 </div>
@@ -270,8 +236,8 @@
                         <figcaption>Laguna Copperplate Inscription</figcaption>
                     </figure>
                     <details class="landing-museum-note">
-                        <summary>Read the exhibit note</summary>
-                        <p>The inscription is a written record dated to 900 CE. Historians can study it alongside objects such as tools and pottery to learn about the past.</p>
+                        <summary>Read the museum note</summary>
+                        <p>The writing on the copperplate dates to the year 900. Historians study it along with tools and pots to learn about life long ago.</p>
                     </details>
                 </div>
             </div>
@@ -283,11 +249,7 @@
                     <div class="landing-section-heading">
                         <p class="landing-kicker">For students</p>
                         <h2 id="landingStudentsTitle">What’s inside your student account?</h2>
-                        <p>Resume a mission in My Journey, revisit a clue you saved, or practice a topic before your next lesson.</p>
-                    </div>
-                    <div class="landing-workspace-actions">
-                        <a href="pages/register.html" class="landing-button landing-button--gold">Create a student account</a>
-                        <a href="pages/login.html" class="landing-button landing-button--paper">Log in to your account</a>
+                        <p>Pick up where you left off in My Journey, read a clue you saved, or practice before your next lesson.</p>
                     </div>
                 </div>
                 <ul class="landing-tool-list landing-workspace-tools" role="list">
@@ -316,7 +278,7 @@
                         </div>
                         <div class="landing-workspace-tool-copy">
                             <h3>Practice Review</h3>
-                            <p>Use your saved quiz and practice results to find topics worth revisiting, even after a mission is complete.</p>
+                            <p>See which topics to practice again after a quiz or mission.</p>
                         </div>
                     </li>
                 </ul>
@@ -350,21 +312,17 @@
                 </div>
                 <div class="landing-questions">
                     <details>
-                        <summary>Do I need a student account?</summary>
-                        <p>Create a student account to access the learning journey and save your progress. You can also <a href="pages/story-playground.html">preview a lesson</a> without an account.</p>
+                        <summary>Can I try it without a class code?</summary>
+                        <p>Yes. <a href="pages/guest-preview.html">Explore as a guest</a> to try the first story mission and a five-question quiz. Your progress isn?t saved.</p>
                     </details>
                     <details>
                         <summary>How do I join my teacher’s class?</summary>
-                        <p>Log in to your student account, open <strong>My Class</strong>, and enter the class code your teacher gave you.</p>
+                        <p>Create a student account and log in. Enter the class code your teacher gave you, then send a request to join. You can enter the class after your teacher lets you in.</p>
                     </details>
                     <details>
-                        <summary>Can I play without an email address?</summary>
-                        <p>When username signup is available, choose <strong>Username</strong> on the student registration form. Use your username and passphrase to sign in.</p>
-                        <p><a href="pages/register.html">Open student registration</a></p>
-                    </details>
-                    <details>
-                        <summary>Can I listen to the sample lesson?</summary>
-                        <p>Yes. Use <strong>Listen</strong> in the sample mission to hear Bayani read the lesson. You can also follow along at your own pace.</p>
+                        <summary>What if I don’t have an email address?</summary>
+                        <p>Ask a parent or guardian to help you use an email address you can open. You can <a href="pages/guest-preview.html">play as a guest</a> without signing up.</p>
+                        <p><a href="pages/register.html">Create a student account</a></p>
                     </details>
                     <details>
                         <summary>What if I forget my password?</summary>
@@ -380,10 +338,10 @@
                     <img src="assets/landing/journey-finale.webp" width="1200" height="600" alt="" loading="lazy" decoding="async">
                     <div class="landing-start-content">
                         <h2 id="landingStartTitle">Start your journey.</h2>
-                        <p>Explore history with a student account or bring LakbayPanahon to your classroom.</p>
+                        <p>Try the first mission as a guest, or create a student account to join your class.</p>
                         <div class="landing-start-actions">
-                            <a href="pages/register.html" class="landing-button landing-button--gold"><span class="landing-button-icon interface-icon interface-icon--compass" aria-hidden="true"></span>Start learning</a>
-                            <a href="pages/teacher.html" class="landing-button landing-button--outline landing-button--teacher"><span class="landing-button-icon interface-icon interface-icon--landmark" aria-hidden="true"></span>I’m a teacher</a>
+                            <a href="pages/register.html" class="landing-button landing-button--gold"><span class="landing-button-icon interface-icon interface-icon--compass" aria-hidden="true"></span>Create a student account</a>
+                            <a href="pages/guest-preview.html" class="landing-button landing-button--outline">Explore as a guest</a>
                         </div>
                     </div>
                 </div>
@@ -430,10 +388,10 @@
             <h2 id="landingTopicDialogTitle"></h2>
             <p id="landingTopicDialogDetail"></p>
             <div class="landing-topic-question">
-                <h3>Question to investigate</h3>
+                <h3>A question to think about</h3>
                 <p id="landingTopicDialogQuestion"></p>
             </div>
-            <a href="pages/register.html" class="landing-button landing-button--gold">Start learning</a>
+            <a href="pages/register.html" class="landing-button landing-button--gold">Sign up</a>
         </div>
     </dialog>
 

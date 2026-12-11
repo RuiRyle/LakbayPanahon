@@ -87,7 +87,7 @@ function renderProfileLearningStats(profile) {
         fill.style.width = `${percent}%`;
         track.setAttribute("aria-valuenow", String(percent));
     } else if (label) {
-        label.textContent = "Your experience is building with every completed mission.";
+        label.textContent = "Finish missions to earn XP and level up.";
     }
 }
 
@@ -105,7 +105,7 @@ async function loadProfileLearningStats(uid, isCurrent = () => auth.currentUser?
     }
     if (latestIdentity) renderProfileLearningStats(latestIdentity);
     if (status) status.textContent = progressResult.status === "fulfilled"
-        ? "Your learning snapshot is up to date."
+        ? ""
         : "Your profile is available, but mission progress could not load right now.";
 }
 
@@ -215,7 +215,7 @@ const studentNavigationTargets = {
     "practice.html": "my-journey.html",
     "chapter-challenge.html": "chapters.html",
     "my-class.html": "my-class.html",
-    "history-timeline.html": "history-timeline.html",
+    "history-timeline.html": "my-journey.html",
     "achievements.html": "achievements.html",
     "my-profile.html": "my-profile.html",
     "bayani-ai.html": "bayani-ai.html",
@@ -416,9 +416,10 @@ function normalizeStudentNavigation() {
     const activeTarget = studentNavigationTargets[currentPage];
     const firstLayout = !sidebar.classList.contains("atlas-navigation");
     if (firstLayout) {
+        sidebar.querySelector('a[href="history-timeline.html"]')?.remove();
         sidebar.append(profileEntry);
         const groups = [
-            ["Explore History", ["student-dashboard.html", "chapters.html", "history-timeline.html", "my-journey.html"]],
+            ["Explore History", ["student-dashboard.html", "chapters.html", "my-journey.html"]],
             ["Learning Support", ["bayani-ai.html", "my-class.html"]],
             ["My Account", ["achievements.html", "my-profile.html", "settings.html"]]
         ];
@@ -533,7 +534,7 @@ export function mountStudentProfile(initialProfile) {
                 <div class="student-profile-preview" data-student-avatar aria-hidden="true"></div>
                 <figcaption>Avatar preview · My Profile and student menu</figcaption>
             </figure>
-            <p class="student-profile-intro">Choose your explorer and tell us what to call you.</p>
+            <p class="student-profile-intro">Change your name or pick an avatar.</p>
             <fieldset class="student-profile-fields">
                 <legend class="student-profile-sr-only">Profile details</legend>
                 <label>First name<input name="firstName" autocomplete="given-name" maxlength="100" required autofocus></label>

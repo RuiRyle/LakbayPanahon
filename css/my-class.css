@@ -331,3 +331,101 @@ body[data-role="student"].lakbay-theme .my-class-content button.class-overview-s
     .class-next-actions {display:grid; grid-template-columns:minmax(0,1fr)}
     .class-next-actions :is(a,button) {width:100%}
 }
+
+
+.class-leaderboard .classmates-intro {
+    align-items: center;
+    padding: clamp(.7rem, 1.7vw, 1.1rem);
+    background: linear-gradient(120deg, #1b4049, #132c40 72%);
+    border-color: #7b785a;
+}
+.leaderboard-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: clamp(.65rem, 2vw, 1.25rem);
+    min-width: 0;
+}
+.leaderboard-heading .leaderboard-trophy {
+    flex: none;
+    width: clamp(1.4rem, 4vw, 2.25rem);
+    height: clamp(1.4rem, 4vw, 2.25rem);
+    margin-top: .2rem;
+    color: #ffda81;
+}
+.class-leaderboard .leaderboard-period { color: #ffe5a7; font-weight: 750; line-height: 1.35; }
+.class-leaderboard .leaderboard-description { color: #e0edf2; line-height: 1.35; }
+.classmates-layout.leaderboard-layout { grid-template-columns: minmax(0, 1fr); gap: .55rem; margin-top: .55rem; }
+.class-leaderboard .leaderboard-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .4rem 1rem;
+    padding: .65rem clamp(.7rem, 1.7vw, 1.1rem);
+    background: #172f40;
+    border-top-color: #d1ac61;
+}
+.leaderboard-summary h4, .leaderboard-summary .leaderboard-note { grid-column: 1 / -1; margin: 0; }
+.leaderboard-summary .leaderboard-note { color: #c1d4dd; }
+.leaderboard-metrics { display: flex; flex-wrap: wrap; gap: .65rem clamp(1rem, 5vw, 3rem); }
+.leaderboard-metric { display: grid; gap: .2rem; color: #d0e1e8; }
+.leaderboard-metric strong { color: #ffe09a; font-size: clamp(1.25rem, 3vw, 1.75rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.leaderboard-labels, .classmates-list.leaderboard-standings li {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) 6.75rem;
+    align-items: center;
+    gap: .5rem;
+    padding-inline: .75rem;
+}
+.leaderboard-labels[hidden] { display: none; }
+.leaderboard-labels { color: #e1ecf3; font-weight: 750; font-size: .85rem; line-height: 1.25; }
+.leaderboard-labels :last-child, .classmate-mission-total { text-align: right; }
+body[data-role="student"].lakbay-theme .my-class-content .leaderboard-standings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+    margin: .45rem 0 1rem;
+}
+.leaderboard-standings li:focus-visible { outline: 2px solid #ffdc91; outline-offset: 2px; }
+.leaderboard-learner { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+.leaderboard-learner .classmate-avatar { flex: none; width: 38px; height: 38px; }
+.leaderboard-identity { display: grid; justify-items: start; gap: .2rem; min-width: 0; }
+.leaderboard-name strong { min-width: 0; color: #fffaff; overflow-wrap: anywhere; }
+.leaderboard-name { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .45rem; min-width: 0; }
+.leaderboard-standings .classmate-rank {
+    width: fit-content;
+    min-width: 2rem;
+    padding: .3rem .35rem;
+    border-radius: .5rem;
+    background: #102735;
+    color: #fff5dd;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.leaderboard-standings li[data-rank="1"] .classmate-rank { color: #ffda81; background: #42351e; }
+.leaderboard-standings li[data-rank="2"] .classmate-rank { color: #e1edf4; background: #334550; }
+.leaderboard-standings li[data-rank="3"] .classmate-rank { color: #ffc89f; background: #483323; }
+.classmate-mission-total { color: #ffe8a9; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.leaderboard-level { padding: .08rem .35rem; border: 1px solid #577481; border-radius: .35rem; color: #d7e9ef; font-size: .75rem; white-space: nowrap; }
+@media (max-width: 560px) {
+    .class-leaderboard .classmates-intro { align-items: flex-start; }
+    .class-leaderboard .leaderboard-summary { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+    .leaderboard-labels, .classmates-list.leaderboard-standings li {
+        grid-template-columns: 2.35rem minmax(0, 1fr) 4.8rem;
+        gap: .4rem;
+        padding-inline: .5rem;
+    }
+    .class-leaderboard .classmates-directory { padding-inline: .625rem; }
+    .leaderboard-metrics { gap: .55rem 1.1rem; }
+    .leaderboard-metric { font-size: .85rem; }
+    .leaderboard-learner { gap: .45rem; }
+    .leaderboard-learner .classmate-avatar { width: 30px; height: 30px; }
+}
+
+
+.leaderboard-rules { margin: .75rem 0 0; color: #c1d4dd; font-size: .85rem; }
+
+.leaderboard-metric[hidden], .leaderboard-journey[hidden] { display: none; }
+.leaderboard-next-step { grid-column: 1 / -1; margin: 0; color: #d0e1e8; }
+.leaderboard-journey { grid-column: 1 / -1; justify-self: start; }
+
+.leaderboard-rank-cell { display: grid; justify-items: start; gap: .12rem; }
+.leaderboard-tie { color: #d7e7ef; font-size: .7rem; font-weight: 700; padding-inline: .25rem; }

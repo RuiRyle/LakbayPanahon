@@ -14,9 +14,15 @@ test('another existing active membership blocks joining before any transaction w
 test('reservation blocks a different class even if the initial membership query was stale',async()=>{
  const r=setup();r.records.set('studentClassSlots/student',{classId:'old'});r.records.set('classMembers/student_old',{userId:'student',classId:'old',status:'active'});await assert.rejects(r.context.joinStudentClass('ABCDEFGHIJKL'),/only one class/);assert.equal(r.writes.length,0);
 });
-test('new membership and reservation save together; a duplicate join remains idempotent',async()=>{
- const r=setup();await r.context.joinStudentClass('ABCDEFGHIJKL');assert.equal(r.records.get('studentClassSlots/student').classId,'new');assert.equal(r.records.get('classMembers/student_new').status,'active');const result=await r.context.joinStudentClass('ABCDEFGHIJKL');assert.equal(result.alreadyJoined,true);assert.equal(r.writes.filter(ref=>ref==='classMembers/student_new').length,1);
+test('requesting access creates one pending request and no membership',async()=>{
+ const r=setup();assert.equal((await r.context.joinStudentClass('ABCDEFGHIJKL')).pending,true);
+ assert.equal(r.records.get('classJoinRequests/student').status,'pending');
+ assert.equal((await r.context.joinStudentClass('ABCDEFGHIJKL')).pending,true);
+ assert.deepEqual(r.writes,['classJoinRequests/student']);
 });
-test('leaving or teacher removal permits replacing a stale reservation without changing learning records',async()=>{
- const r=setup();r.records.set('studentClassSlots/student',{classId:'old'});await r.context.joinStudentClass('ABCDEFGHIJKL');assert.equal(r.records.get('studentClassSlots/student').classId,'new');assert.ok(r.writes.every(ref=>ref.startsWith('classMembers/')||ref.startsWith('studentClassSlots/')));
+test('a stale reservation does not block a new request after leaving',async()=>{
+ const r=setup();r.records.set('studentClassSlots/student',{classId:'old'});
+ assert.equal((await r.context.joinStudentClass('ABCDEFGHIJKL')).pending,true);
+ assert.equal(r.records.get('studentClassSlots/student').classId,'old');
+ assert.deepEqual(r.writes,['classJoinRequests/student']);
 });

@@ -85,10 +85,8 @@ body.story-web-page.simple-lesson.lakbay-theme .lesson-scene-header #storySceneC
     display: grid;
     gap: 8px;
     margin-block-start: 16px;
-    padding: .65rem .8rem;
-    border: 1px solid #617f7e;
-    border-radius: 11px;
-    background: #102b39;
+    width: 100%;
+    min-width: 0;
 }
 
 body.story-web-page.simple-lesson.lakbay-theme[data-role="student"] .lesson-scene-step .lesson-step-count {
@@ -103,31 +101,12 @@ body.story-web-page.simple-lesson.lakbay-theme[data-role="student"] .lesson-scen
     border: 0;
     background: transparent;
     color: #dfede5;
-    font-size: .875rem;
+    font-size: clamp(1rem, 2vw, 1.125rem);
     font-weight: 650;
 }
 
 .story-web-page .lesson-scene-step .lesson-step-count::before { content: none; }
 .story-web-page .lesson-scene-step .lesson-step-name { color: #fff0cc; font-weight: 700; }
-.story-web-page .lesson-scene-step .lesson-step-number {
-    color: #b9dad5;
-    font-size: .8125rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.lesson-scene-step-progress {
-    appearance: none;
-    inline-size: 100%;
-    block-size: 4px;
-    border: 0;
-    border-radius: 6px;
-    overflow: hidden;
-    background: #47666d;
-    color: #f6cc80;
-}
-.lesson-scene-step-progress::-webkit-progress-bar { background: #47666d; }
-.lesson-scene-step-progress::-webkit-progress-value { background: #f6cc80; border-radius: 6px; }
-.lesson-scene-step-progress::-moz-progress-bar { background: #f6cc80; border-radius: 6px; }
 
 body.story-web-page.simple-lesson.lakbay-theme[data-role="student"] .story-reading-card .story-visual {
     width: auto;
@@ -405,21 +384,6 @@ body.story-web-page.simple-lesson.lakbay-theme[data-role="student"] .lesson-expe
         align-self: center;
         margin: 0 auto 0 0;
     }
-    .story-web-page .lesson-scene-header:has(.lesson-scene-step:not([hidden])) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
-        column-gap: 2rem;
-        align-items: center;
-    }
-    .story-web-page .lesson-scene-header > :is(.story-scene-label, #sceneTitle, #storySceneContext) {
-        grid-column: 1;
-    }
-    .story-web-page .lesson-scene-step:not([hidden]) {
-        grid-column: 2;
-        grid-row: 1 / span 3;
-        margin: 0;
-        padding: .85rem 1rem;
-    }
 }
 
 @media (max-width: 460px) {
@@ -470,6 +434,214 @@ body.story-web-page.simple-lesson.lakbay-theme[data-role="student"] .lesson-expe
     body.story-web-page.lakbay-theme[data-role="student"] .topbar .profile-button { padding-inline: 6px; }
 }
 
+.story-position-meter {
+    flex: 1 0 100%;
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 10px;
+    accent-color: var(--lp-gold, #f6cc80);
+}
+
+.lesson-scene-step-progress {
+    display: block;
+    width: 100%;
+    height: 8px;
+    accent-color: #f6cc80;
+}
+
+.story-checkpoint-status {
+    display: flex;
+    flex: 1 0 100%;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    color: var(--lp-muted, #d7e5ef);
+    font-size: .875rem;
+}
+
+.story-checkpoint-status p { margin: 0; }
+.story-checkpoint-status :is(p:empty, [hidden]) { display: none; }
+
+/* Keep the story focused on reading, with a single way back. */
+body.story-web-page.lakbay-theme[data-role="student"] :is(.topbar, .sidebar, .story-navigation-bar .learning-navigation) {
+    display: none;
+}
+body.story-web-page.lakbay-theme[data-role="student"] #student-main {
+    margin-inline-start: 0;
+    width: 100%;
+}
+body.story-web-page.lakbay-theme[data-role="student"] .story-navigation-bar {
+    margin-block-end: 12px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+body.story-web-page.lakbay-theme[data-role="student"] .story-navigation-bar .story-back {
+    width: auto;
+}
+
+body.story-web-page.lakbay-theme[data-role="student"] .lesson-trail-toolbar {
+    display: block;
+}
+body.story-web-page.lakbay-theme[data-role="student"] .lesson-trail-toolbar .story-progress {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    gap: 10px;
+}
+body.story-web-page.lakbay-theme[data-role="student"] .lesson-trail-toolbar .story-progress > * {
+    grid-column: 1;
+}
+.lesson-trail-toolbar .story-position-meter {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    border: 1px solid #66859a;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #0a2031;
+    color: #edc575;
+}
+.lesson-trail-toolbar .story-position-meter::-webkit-progress-bar {
+    background: #0a2031;
+    box-shadow: inset 0 2px 4px #040f1a99;
+}
+.lesson-trail-toolbar .story-position-meter::-webkit-progress-value {
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe4ab, #dda64d);
+    box-shadow: inset 0 1px #fff1cd;
+}
+.lesson-trail-toolbar .story-position-meter::-moz-progress-bar {
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe4ab, #dda64d);
+    box-shadow: inset 0 1px #fff1cd;
+}
 @media (forced-colors: active) {
-    .lesson-scene-step-progress { appearance: auto; }
+    .lesson-trail-toolbar .story-position-meter { appearance: auto; }
+}
+
+.story-web-page .lesson-scene-step-progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 14px;
+    margin: 0;
+    border: 1px solid #6d899a;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #0a2031;
+}
+.story-web-page .lesson-scene-step-progress::-webkit-progress-bar { background: #0a2031; }
+.story-web-page .lesson-scene-step-progress::-webkit-progress-value {
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe6af, #d9a347);
+}
+.story-web-page .lesson-scene-step-progress::-moz-progress-bar {
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe6af, #d9a347);
+}
+@media (forced-colors: active) {
+    .story-web-page .lesson-scene-step-progress { appearance: auto; }
+}
+
+body.story-web-page.simple-lesson.lakbay-theme[data-role="student"] .lesson-trail-toolbar .story-progress {
+    padding: clamp(10px, 1.5vw, 16px);
+}
+.lesson-trail-toolbar .story-progress-info { justify-content: flex-start; margin: 0; }
+.story-meter-lane {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+.story-meter-lane progress { flex: 1; min-width: 0; }
+.story-meter-finish {
+    display: grid;
+    place-items: center;
+    flex: 0 0 32px;
+    height: 32px;
+    border: 1px solid #c5a369;
+    border-radius: 50%;
+    background: #132d43;
+    color: #ffe2a4;
+    box-shadow: inset 0 0 0 3px #0a2031;
+}
+
+body.story-web-page.lakbay-theme[data-role="student"] .lesson-trail-toolbar .story-progress-info {
+    display: flex;
+    width: 100%;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+}
+body.story-web-page.lakbay-theme[data-role="student"] .lesson-trail-toolbar #sceneProgressText {
+    color: #ffe2a4;
+    font-size: clamp(1.125rem, 2.5vw, 1.4rem);
+    font-weight: 750;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+.story-web-page .lesson-reading-help:not([hidden]) {
+    margin-block: 10px;
+}
+.story-web-page .lesson-reading-help summary {
+    min-height: 44px;
+    padding: 10px 12px;
+    color: #f2d293;
+    cursor: pointer;
+}
+body.story-web-page.simple-lesson.lakbay-theme .lesson-expedition .story-beat-toolbar {
+    margin-block: 12px 8px;
+}
+
+.story-web-page .lesson-locator-prompt:not([hidden]) {
+    grid-column: 1 / -1;
+    margin: var(--scene-margin) var(--scene-margin) 0;
+    color: #ffe2a4;
+    font-size: clamp(1rem, 2vw, 1.2rem);
+    font-weight: 700;
+}
+.story-web-page .lesson-island-map-frame:has(.lesson-locator-pin:not([hidden])) {
+    display: block;
+    position: relative;
+}
+body.story-web-page.simple-lesson.lakbay-theme .lesson-expedition
+.lesson-island-map-frame:has(.lesson-locator-pin:not([hidden])) .story-scene-image:not([hidden]) {
+    width: 100%;
+    height: auto;
+    max-height: none;
+}
+.story-web-page .lesson-island-map-frame button.lesson-locator-pin:not([hidden]) {
+    display: block;
+    position: absolute;
+    left: 52.7%;
+    top: 47.1%;
+    translate: -50% -50%;
+    width: max(44px, 18%);
+    height: max(44px, 35%);
+    border: 2px solid transparent;
+    border-radius: 45%;
+    background: transparent;
+    cursor: pointer;
+}
+.story-web-page .lesson-locator-pin::after { content: none; }
+.story-web-page .lesson-island-map-frame button.lesson-locator-pin.is-found {
+    border-color: #bc790d;
+    background: #ffce42a0;
+    box-shadow: 0 0 0 2px #fff1bc;
+}
+.story-web-page .lesson-locator-feedback:not(:empty):not([hidden]) {
+    margin: 0;
+    padding: 10px 14px;
+    color: #ffe2a4;
+    font-weight: 650;
 }

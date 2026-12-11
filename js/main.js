@@ -70,29 +70,6 @@ if (previewTabs) {
     previewTabs.hidden = false;
 }
 
-const landingClueForm = document.getElementById("landingClueForm");
-const landingClueFeedback = document.getElementById("landingClueFeedback");
-const clueExplanations = {
-    pattern: "The pattern describes how the pot looks. Try finding a clue that names the place.",
-    "field-note": "That’s right. A field note records the find’s location and connects the pot to its setting.",
-    color: "The photo shows the clay’s color. Look for a clue that records where the pot was found."
-};
-
-landingClueForm?.addEventListener("submit", event => {
-    event.preventDefault();
-    const answer = new FormData(landingClueForm).get("clue");
-    const outcome = answer === "field-note" ? "correct" : "hint";
-    landingClueForm.dataset.outcome = outcome;
-    landingClueFeedback.dataset.outcome = outcome;
-    landingClueFeedback.textContent = clueExplanations[answer];
-});
-landingClueForm?.addEventListener("change", () => {
-    delete landingClueForm.dataset.outcome;
-    delete landingClueFeedback.dataset.outcome;
-    landingClueFeedback.textContent = "";
-});
-if (landingClueForm) landingClueForm.hidden = false;
-
 const topicDialog = document.getElementById("landingTopicDialog");
 if (typeof topicDialog?.showModal === "function") {
     const title = document.getElementById("landingTopicDialogTitle");

@@ -25,7 +25,7 @@ async function main(){for(const width of [1440,1024,768,390,320]){
  assert(document.querySelector('.bayani-heading').getBoundingClientRect().height<180,'Oversized introduction');
  assert(send.getBoundingClientRect().top<input.getBoundingClientRect().bottom,'Send should sit beside the question box');
  assert(document.querySelector('.bayani-chat').getBoundingClientRect().height<=425,'Oversized conversation area');
- document.querySelector('.bayani-prompt').click();assert(input.value.includes('history lesson')&&calls===0,'Starter submitted or failed');
+ document.querySelector('.bayani-prompt').click();assert(input.value.trim()==='Why did early Philippine communities trade?'&&calls===0,'Starter must insert the complete question without sending it');
  form.requestSubmit();await tick();assert(calls===1&&log.querySelector('.user')&&log.querySelector('.assistant'),'Sending failed');
  assert(log.querySelector('.assistant ul')&&log.querySelector('.assistant .bayani-message-content strong'),'Formatting changed');
  assert(getComputedStyle(log.querySelector('.user')).backgroundColor!==getComputedStyle(log.querySelector('.assistant')).backgroundColor,'Messages indistinguishable');

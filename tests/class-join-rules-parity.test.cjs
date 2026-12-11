@@ -4,7 +4,7 @@ test('normal and secured local rules share the one-class reservation contract',(
  const sources=['firestore.rules','firestore.assessment.rules'].map(file=>normalize(fs.readFileSync(file,'utf8')));
  const scope=s=>{const start=s.indexOf('    // One reservation per Auth UID'),end=s.indexOf('    match /classMembers/{membershipId}',start);assert.ok(start>=0&&end>start,'Missing studentClassSlots rule scope');return s.slice(start,end);};
  assert.equal(scope(sources[0]),scope(sources[1]));
- const guard='getAfter(/databases/$(database)/documents/studentClassSlots/$(request.auth.uid)).data.classId == request.resource.data.classId';
+ const guard='getAfter(/databases/$(database)/documents/studentClassSlots/$(request.resource.data.userId)).data.classId == request.resource.data.classId';
  for(const source of sources){const start=source.indexOf('    match /classMembers/{membershipId}'),end=source.indexOf('    match /classAssignments/',start);assert.ok(source.slice(start,end).includes(guard),'Membership creation lacks paired reservation');}
 });
 test('local admin rule transformation preserves class join permissions',()=>{

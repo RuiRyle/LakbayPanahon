@@ -7,6 +7,25 @@ test('drafts permit incomplete data but reject unsafe website schemes and oversi
 test('approval requires identity, affiliation and route-specific recorded checks',()=>{const a={applicantType:'licensed_teacher',emailVerified:true},v={decision:'approved',reason:'Qualifications checked.',identity:true,affiliation:true,prc:true,affiliationReference:'Official school contact.',credentialReference:'PRC record checked.'};assert.equal(context.reviewFields(a,v).decision,'approved');assert.throws(()=>context.reviewFields(a,{...v,prc:false}));assert.throws(()=>context.reviewFields(a,{...v,affiliationReference:''}));assert.throws(()=>context.reviewFields({...a,emailVerified:false},v));});
 test('revision/decline reasons are required while additional evidence is sought',()=>{assert.equal(context.reviewFields({}, {decision:'needs_changes',reason:'Please update your institution details.'}).decision,'needs_changes');assert.throws(()=>context.reviewFields({}, {decision:'declined',reason:'No'}));});
 test('evidence is bounded to safe image types',()=>{assert.equal(context.safeEvidence({type:'image/png',size:100}),true);assert.throws(()=>context.safeEvidence({type:'text/html',size:100}));assert.throws(()=>context.safeEvidence({type:'image/jpeg',size:256001}));});
+test('evidence accepts PDF and DOCX within the document size limit', () => {
+ for (const type of ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']) {
+  assert.equal(context.safeEvidence({type,size:512000}),true);
+  assert.throws(()=>context.safeEvidence({type,size:512001}));
+ }
+ assert.throws(()=>context.safeEvidence({type:'application/vnd.ms-word.document.macroEnabled.12',size:100}));
+});
+test('general teacher applications need a name and acknowledgement without a school or local credential', () => {
+ const general={applicantType:'general_teacher',legalName:'Ana Teacher',acknowledged:true};
+ const application=context.applicationFields(general,true);
+ assert.equal(application.institution,'');
+ assert.equal(application.roleTitle,'');
+ assert.equal(application.prcNumber,'');
+ assert.throws(()=>context.applicationFields({...general,acknowledged:false},true));
+ const approval={decision:'approved',reason:'Teaching role verified.',identity:true,affiliation:true,affiliationReference:'Reviewed a teaching certificate.'};
+ assert.equal(context.reviewFields({...application,emailVerified:true},approval).decision,'approved');
+ assert.throws(()=>context.reviewFields({...application,emailVerified:false},approval));
+ assert.throws(()=>context.reviewFields({...application,emailVerified:true},{...approval,affiliation:false}));
+});
 
 test('school affiliation needs three core details and no PRC or endorsement',()=>{
  const values={applicantType:'school_teacher',legalName:'Ana Teacher',institution:'Example School',roleTitle:'Grade 5 teacher',acknowledged:true};const result=context.applicationFields(values,true);assert.equal(result.locality,'');assert.equal(result.statement,'');assert.equal(result.prcNumber,'');assert.equal(result.sponsorName,'');assert.throws(()=>context.applicationFields({...values,institution:''},true));assert.throws(()=>context.applicationFields({...values,acknowledged:false},true));

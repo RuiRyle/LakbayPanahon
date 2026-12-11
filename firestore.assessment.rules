@@ -50,7 +50,7 @@ service cloud.firestore {
           && data.emailVerified == request.auth.token.get('email_verified',false)
           && data.revision is int && data.revision == (resource == null ? 1 : resource.data.revision + 1)
           && data.status in ['draft','submitted'] && data.updatedAt == request.time
-          && data.applicantType in ['school_teacher','licensed_teacher','student_teacher','facilitator']
+          && data.applicantType in ['general_teacher','school_teacher','licensed_teacher','student_teacher','facilitator']
           && data.legalName is string && data.legalName.size() <= 100
           && data.institution is string && data.institution.size() <= 150
           && data.locality is string && data.locality.size() <= 100
@@ -70,10 +70,14 @@ service cloud.firestore {
               && getAfter(/databases/$(database)/documents/teacherEvidence/$(uid)).data.name == data.evidenceName
               && getAfter(/databases/$(database)/documents/teacherEvidence/$(uid)).data.uploadedAt == data.evidenceUploadedAt))
           && (data.status == 'draft' || (data.emailVerified && data.acknowledged
-            && data.legalName.size() > 0 && data.institution.size() > 0 && data.roleTitle.size() > 0
-            && (data.applicantType == 'school_teacher' || (data.applicantType == 'licensed_teacher'
-              ? data.prcNumber.matches('^[0-9]{4,12}$') && data.prcExpiresAt is timestamp && data.prcExpiresAt >= request.time
-              : data.sponsorName.size() > 0 && data.sponsorContact.size() > 0))));
+            && data.legalName.size() > 0
+            && (data.applicantType != 'general_teacher'
+              || (data.evidenceRevision > 0 && data.evidenceUploadedAt is timestamp
+                && data.evidenceUploadedAt + duration.value(30,'d') > request.time))
+            && (data.applicantType == 'general_teacher' || (data.institution.size() > 0 && data.roleTitle.size() > 0
+              && (data.applicantType == 'school_teacher' || (data.applicantType == 'licensed_teacher'
+                ? data.prcNumber.matches('^[0-9]{4,12}$') && data.prcExpiresAt is timestamp && data.prcExpiresAt >= request.time
+                : data.sponsorName.size() > 0 && data.sponsorContact.size() > 0))))));
       }
       allow create, update: if validApplicantData();
       allow update: if validTeacherDecision(uid,request.resource.data.reviewId)
@@ -81,6 +85,12 @@ service cloud.firestore {
         && request.resource.data.status in ['approved','needs_changes','declined'] && request.resource.data.updatedAt == request.time
         && request.resource.data.evidenceRevision == 0 && request.resource.data.evidenceName == '' && request.resource.data.evidenceUploadedAt == null;
       allow delete: if false;
+    }
+    match /teacherApprovalMail/{mailId} {
+      allow read, write: if false;
+    }
+    match /teacherApprovalEmailReceipts/{reviewId} {
+      allow read, write: if false;
     }
     match /teacherEvidence/{uid} {
       allow get: if (teacherApplicant(uid) || activeAdmin())
@@ -94,8 +104,10 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/teacherApplications/$(uid)).data.evidenceRevision == request.resource.data.revision
         && request.resource.data.uploadedAt == request.time
         && request.resource.data.name is string && request.resource.data.name.size() <= 100
-        && request.resource.data.mime in ['image/jpeg','image/png']
-        && request.resource.data.data is string && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 341336
+        && request.resource.data.data is string && request.resource.data.data.size() > 0
+        && ((request.resource.data.mime in ['image/jpeg','image/png'] && request.resource.data.data.size() <= 341336)
+          || (request.resource.data.mime in ['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+            && request.resource.data.data.size() <= 682668))
         && request.resource.data.data.matches('^[A-Za-z0-9+/]*={0,2}$');
       allow delete: if teacherApplicant(uid) || activeAdmin();
     }
@@ -113,7 +125,7 @@ service cloud.firestore {
         && (request.resource.data.decision != 'approved' || (request.resource.data.checks.identity && request.resource.data.checks.affiliation
           && request.resource.data.affiliationReference.size() >= 5
           && get(/databases/$(database)/documents/teacherApplications/$(request.resource.data.userId)).data.emailVerified == true
-          && (request.resource.data.applicantType == 'school_teacher' || (request.resource.data.credentialReference.size() >= 5 && (request.resource.data.applicantType == 'licensed_teacher'
+          && (request.resource.data.applicantType in ['school_teacher','general_teacher'] || (request.resource.data.credentialReference.size() >= 5 && (request.resource.data.applicantType == 'licensed_teacher'
             ? request.resource.data.checks.prc && get(/databases/$(database)/documents/teacherApplications/$(request.resource.data.userId)).data.prcExpiresAt >= request.time
             : request.resource.data.checks.endorsement)))));
       allow update, delete: if false;
@@ -233,46 +245,88 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/classJoinCodes/$(request.resource.data.currentJoinCode)).data.teacherId == request.auth.uid));
       allow delete: if false;
     }
+    match /studentLeaderboardScores/{studentId} {
+      allow get: if activeStudent() && request.auth.uid == studentId;
+      allow write: if false;
+    }
     match /classes/{classId}/classmates/{studentId} {
       allow read: if (activeStudent() && classMember(classId)) || ownsClass(classId);
       allow create, update: if activeStudent() && request.auth.uid == studentId && classMember(classId)
-        && request.resource.data.keys().hasOnly(['displayName'])
+        && request.resource.data.keys().hasOnly(['displayName', 'avatarId', 'frameId', 'level', 'verifiedRankingKey', 'finishedMissions', 'weeklyRankingKey'])
+        && (request.resource.data.get('weeklyRankingKey', null) == null || request.resource.data.get('weeklyRankingKey', null) == (resource == null ? null : resource.data.get('weeklyRankingKey', null)))
+        && (request.resource.data.get('finishedMissions', null) == null || request.resource.data.get('finishedMissions', null) == (resource == null ? null : resource.data.get('finishedMissions', null)))
+        && request.resource.data.get('avatarId', '') is string
+        && request.resource.data.get('frameId', 'none') is string
+        && request.resource.data.get('level', 1) is int
+        && request.resource.data.get('level', 1) >= 1
+        && request.resource.data.get('level', 1) <= 10000
         && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 60;
+        && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 60
+        && (!request.resource.data.keys().hasAny(['verifiedRankingKey'])
+          || (exists(/databases/$(database)/documents/studentLeaderboardScores/$(studentId))
+            && request.resource.data.verifiedRankingKey == get(/databases/$(database)/documents/studentLeaderboardScores/$(studentId)).data.verifiedRankingKey));
       allow delete: if (activeStudent() && request.auth.uid == studentId) || ownsClass(classId);
     }
-    // One reservation per Auth UID serializes concurrent joins to different classes.
-    // A removed/left membership releases its reservation without requiring a teacher profile write.
+    function reviewedClassJoin(studentId, classId) {
+      let review = /databases/$(database)/documents/classJoinRequests/$(studentId);
+      return get(review).data.userId == studentId && get(review).data.classId == classId
+        && get(review).data.status == 'pending' && getAfter(review).data.status == 'approved';
+    }
+    function validClassJoinRequest(studentId) {
+      let data = request.resource.data;
+      let invite = get(/databases/$(database)/documents/classJoinCodes/$(data.joinCode)).data;
+      let classroom = get(/databases/$(database)/documents/classes/$(data.classId)).data;
+      return activeStudent() && request.auth.uid == studentId
+        && data.keys().hasOnly(['userId','classId','joinCode','displayName','status','requestedAt'])
+        && data.userId == studentId && data.status == 'pending' && data.requestedAt == request.time
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 120
+        && data.joinCode is string && data.joinCode.matches('^[A-Z0-9]{12}$')
+        && invite.classId == data.classId && invite.status == 'active'
+        && invite.get('expiresAt', request.time + duration.value(1,'s')) > request.time
+        && classroom.status == 'active' && classroom.get('currentJoinCode', data.joinCode) == data.joinCode;
+    }
+    match /classJoinRequests/{studentId} {
+      allow get: if activeStudent() && request.auth.uid == studentId;
+      allow read: if ownsClass(resource.data.classId);
+      allow create: if validClassJoinRequest(studentId);
+      allow update: if (resource.data.status != 'pending' && validClassJoinRequest(studentId))
+        || (ownsClass(resource.data.classId) && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt'])
+          && request.resource.data.reviewedAt == request.time
+          && (request.resource.data.status == 'declined' || (request.resource.data.status == 'approved'
+            && getAfter(/databases/$(database)/documents/classMembers/$(studentId + '_' + resource.data.classId)).data.status == 'active'
+            && getAfter(/databases/$(database)/documents/studentClassSlots/$(studentId)).data.classId == resource.data.classId)));
+      allow delete: if activeStudent() && request.auth.uid == studentId && resource.data.status == 'pending';
+    }
+    // One reservation per Auth UID serializes approvals for different classes.
     match /studentClassSlots/{studentId} {
       allow get: if activeStudent() && request.auth.uid == studentId;
-      allow create, update: if activeStudent() && request.auth.uid == studentId
-        && request.resource.data.keys().hasOnly(['classId'])
+      allow create, update: if request.resource.data.keys().hasOnly(['classId'])
         && request.resource.data.classId is string
         && request.resource.data.classId.size() > 0
         && !request.resource.data.classId.matches('.*[/].*')
-        && (!exists(/databases/$(database)/documents/studentClassSlots/$(studentId))
-          || resource.data.classId == request.resource.data.classId
+        && (resource == null || resource.data.classId == request.resource.data.classId
           || !exists(/databases/$(database)/documents/classMembers/$(studentId + '_' + resource.data.classId)))
         && getAfter(/databases/$(database)/documents/classMembers/$(studentId + '_' + request.resource.data.classId)).data.userId == studentId
-        && getAfter(/databases/$(database)/documents/classMembers/$(studentId + '_' + request.resource.data.classId)).data.status == 'active';
+        && getAfter(/databases/$(database)/documents/classMembers/$(studentId + '_' + request.resource.data.classId)).data.status == 'active'
+        && ((activeStudent() && request.auth.uid == studentId)
+          || (ownsClass(request.resource.data.classId) && reviewedClassJoin(studentId, request.resource.data.classId)));
     }
     match /classMembers/{membershipId} {
       allow get: if activeStudent() && (!exists(/databases/$(database)/documents/classMembers/$(membershipId)) || ownRecord());
       allow list: if activeStudent() && ownRecord();
       allow read: if ownsClass(resource.data.classId);
-      allow create: if activeStudent()
-        && getAfter(/databases/$(database)/documents/studentClassSlots/$(request.auth.uid)).data.classId == request.resource.data.classId
+      allow create: if ownsClass(request.resource.data.classId)
         && request.resource.data.keys().hasOnly(['userId','classId','joinCode','status','joinedAt'])
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.classId is string && request.resource.data.joinCode is string
-        && request.resource.data.joinCode.matches('^[A-Z0-9]{12}$')
-        && membershipId == request.auth.uid + '_' + request.resource.data.classId
+        && request.resource.data.userId is string && request.resource.data.classId is string
+        && membershipId == request.resource.data.userId + '_' + request.resource.data.classId
         && request.resource.data.status == 'active' && request.resource.data.joinedAt == request.time
-        && get(/databases/$(database)/documents/classJoinCodes/$(request.resource.data.joinCode)).data.classId == request.resource.data.classId
-        && get(/databases/$(database)/documents/classJoinCodes/$(request.resource.data.joinCode)).data.status == 'active'
-        && get(/databases/$(database)/documents/classJoinCodes/$(request.resource.data.joinCode)).data.get('expiresAt', request.time + duration.value(1,'s')) > request.time
+        && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.role == 'student'
+        && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.status == 'active'
         && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.status == 'active'
-        && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.get('currentJoinCode', request.resource.data.joinCode) == request.resource.data.joinCode;
+        && reviewedClassJoin(request.resource.data.userId, request.resource.data.classId)
+        && request.resource.data.joinCode == get(/databases/$(database)/documents/classJoinRequests/$(request.resource.data.userId)).data.joinCode
+        && getAfter(/databases/$(database)/documents/studentClassSlots/$(request.resource.data.userId)).data.classId == request.resource.data.classId;
       allow delete: if !existsAfter(/databases/$(database)/documents/classes/$(resource.data.classId)/classmates/$(resource.data.userId)) && ((activeStudent() && ownRecord())
         || (activeOwnedMember(resource.data.classId,resource.data.userId)
           && membershipId == resource.data.userId + '_' + resource.data.classId));
@@ -567,6 +621,40 @@ service cloud.firestore {
       allow create: if activeStudent() && validDraft();
       allow update: if activeStudent() && ownRecord() && validDraft();
       allow delete: if activeStudent() && resource.data.userId == request.auth.uid;
+    }
+
+    match /classes/{classId}/storyCheckpoints/{studentId}/missions/{missionId} {
+      function membership() {
+        return get(/databases/$(database)/documents/classMembers/$(studentId + '_' + classId)).data;
+      }
+      function validPosition(position, total) {
+        return position is map && position.keys().hasOnly(['id','number','title'])
+          && position.id is string && position.id.size() > 0 && position.id.size() <= 256
+          && position.number is int && position.number >= 1 && position.number <= total
+          && position.title is string && position.title.size() <= 200;
+      }
+      function validCheckpoint() {
+        let record = request.resource.data;
+        let checkpoint = record.checkpoint;
+        let draft = get(/databases/$(database)/documents/studentLearningDrafts/$(studentId + '_story_' + missionId)).data;
+        return record.keys().hasOnly(['chapterId','checkpoint','updatedAt'])
+          && draft.userId == studentId && draft.missionId == missionId && draft.chapterId == record.chapterId
+          && draft.state.classId == classId && draft.state.checkpoint == checkpoint
+          && record.updatedAt == draft.updatedAt && record.updatedAt >= membership().joinedAt
+          && checkpoint.keys().hasOnly(['current','furthest','total','part','parts','completed'])
+          && checkpoint.total is int && checkpoint.total > 0
+          && validPosition(checkpoint.current, checkpoint.total)
+          && validPosition(checkpoint.furthest, checkpoint.total)
+          && checkpoint.current.number <= checkpoint.furthest.number
+          && checkpoint.parts is int && checkpoint.parts >= 0
+          && (checkpoint.part == null || (checkpoint.part is int && checkpoint.part >= 1 && checkpoint.part <= checkpoint.parts))
+          && checkpoint.completed is bool;
+      }
+      allow read: if activeOwnedMember(classId, studentId) && resource.data.updatedAt >= membership().joinedAt;
+      allow create, update: if activeStudent() && request.auth.uid == studentId
+        && classMember(classId)
+        && get(/databases/$(database)/documents/classes/$(classId)).data.status == 'active'
+        && validCheckpoint();
     }
 
     match /learningSettings/bayaniAI {

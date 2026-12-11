@@ -8,6 +8,14 @@ test('class details trim input and enforce content bounds',()=>{
     assert.throws(()=>context.classDetails('a'.repeat(101),''));
     assert.throws(()=>context.classDetails('A','b'.repeat(501)));
 });
+test('new classroom names use the fixed Grade 5 prefix and require only a section',()=>{
+    assert.equal(context.gradeFiveClassName(' Sampaguita '),'Grade 5 - Sampaguita');
+    assert.equal(context.gradeFiveSectionFromName('Grade 5 - Sampaguita'),'Sampaguita');
+    assert.equal(context.gradeFiveSectionFromName('Older classroom'),null);
+    assert.throws(()=>context.gradeFiveClassName('Grade 6 - Sampaguita'),/only the section name/);
+    assert.throws(()=>context.gradeFiveClassName(' '),/Enter a section name/);
+    assert.throws(()=>context.gradeFiveClassName('a'.repeat(91)));
+});
 test('invitation generation produces 12 random uppercase alphanumeric characters',()=>{
     const codes=Array.from({length:100},()=>context.invitationCode());
     codes.forEach(code=>assert.match(code,/^[A-Z0-9]{12}$/));

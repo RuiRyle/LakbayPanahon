@@ -1,15 +1,15 @@
 ﻿/* Explorer identity and personal portfolio. No profile or reward behavior changes. */
-body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-page-content{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-page-content{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(14px,2vw,24px)}
 body.explorer-profile-page.lakbay-theme[data-role="student"] #student-main .profile-page-heading{padding:0 0 14px;margin:0;border:0;border-bottom:1px solid #405d68;border-radius:0;background:transparent;box-shadow:none;min-height:0}
 body.explorer-profile-page.lakbay-theme[data-role="student"] #student-main .profile-page-heading::before,body.explorer-profile-page.lakbay-theme[data-role="student"] #student-main .profile-page-heading::after{display:none}
 body.explorer-profile-page.lakbay-theme[data-role="student"] #student-main .profile-page-heading h1{font-family:Georgia,serif;font-size:1.9rem;font-weight:500;color:#efe1c1;margin:6px 0 8px;line-height:1.2}
 body.explorer-profile-page.lakbay-theme[data-role="student"] #student-main .profile-page-heading p{font-size:var(--lp-type-body);line-height:1.6;color:#bfd0da;margin:0}
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-card {
-    grid-column:1; min-width:0; overflow:hidden; border:1px solid #8b7d55; border-radius:4px 20px 4px 20px;
-    background:linear-gradient(110deg,#193e43,#112b40); box-shadow:0 12px 35px #020c192d;
+    grid-column:1; min-width:0; overflow:hidden; border:1px solid #a48b5c; border-radius:18px;
+    background:#142f3f; box-shadow:0 12px 30px #07142155;
 }
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-banner {
-    height:auto; min-height:0; padding:10px clamp(16px,2.2vw,24px);
+    height:auto; min-height:0; padding:7px clamp(16px,2.2vw,24px);
     display:flex; gap:10px; justify-content:flex-start; align-items:center;
     background:repeating-linear-gradient(120deg,#c3a66d 0 2px,#756243 2px 5px) top / 100% 2px no-repeat,#112a39;
     border-bottom:1px solid #55674f; font-size:var(--lp-type-label); letter-spacing:.1em; color:#e8d2a0;
@@ -18,32 +18,19 @@ body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-b
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-banner::after{display:none}
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-body {
     position:relative; isolation:isolate; display:grid; grid-template-columns:110px minmax(0,1fr) auto;
-    align-items:center; gap:26px; padding:28px; text-align:left; min-height:0;
+    align-items:center; gap:clamp(15px,2.8vw,34px); padding:clamp(20px,3vw,36px); text-align:left; min-height:0;
 }
 .profile-identity-body::before {
-    content:''; position:absolute; z-index:-1; inset:0 0 0 33%; pointer-events:none;
-    background:var(--profile-cover,url('../assets/atlas/profile-history-journey.jpg')) center 58% / cover no-repeat;
-    mask-image:linear-gradient(90deg,transparent,#000 48%,#000a); opacity:.9;
-}
-.profile-identity-body[data-equipped-cover]::before {
-    inset:0;
+    content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
     background:
-        linear-gradient(90deg,#102b37 0%,#102b37ec 18%,#102b379c 38%,#102b3720 70%,#102b3748),
-        var(--profile-cover) center 48% / cover no-repeat,
-        url('../assets/atlas/profile-history-journey.jpg') center / cover no-repeat;
-    mask-image:none;
-    opacity:1;
+        linear-gradient(90deg,#102739 0%,#102739f2 24%,#1027398c 60%,#10273966 100%),
+        var(--profile-cover,url('../assets/atlas/profile-history-journey.jpg')) center 56% / cover no-repeat;
 }
-@media(max-width:640px){
-    .profile-identity-body::before {inset:0 0 0 18%;opacity:.65}
-    .profile-identity-body[data-equipped-cover]::before {
+@media (max-width: 700px) {
+    .profile-identity-body::before {
         background:
-            linear-gradient(0deg,#102b37 0%,#102b37d9 30%,#102b3720 66%,#102b3700),
-            var(--profile-cover) center 30% / cover no-repeat,
-            url('../assets/atlas/profile-history-journey.jpg') center / cover no-repeat;
-    }
-    body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-body[data-equipped-cover] {
-        padding-block-start: clamp(4.5rem, 23vw, 7rem);
+            linear-gradient(160deg,#102739f4 15%,#102739b8 66%,#102739f0 100%),
+            var(--profile-cover,url('../assets/atlas/profile-history-journey.jpg')) center / cover no-repeat;
     }
 }
 body.explorer-profile-page.lakbay-theme[data-role="student"] #profilePageName {
@@ -53,17 +40,17 @@ body.explorer-profile-page.lakbay-theme[data-role="student"] #profilePageName {
 }
 @media(min-width:701px){
     body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-body {
-        min-height:clamp(220px,23vw,320px);
+        min-height:clamp(180px,19vw,250px);
     }
 }
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-page-avatar{width:100px;height:100px;margin:0;border:4px solid #16343e;outline:1px solid #baa472;outline-offset:3px;flex-shrink:0;background:#1c4146;box-shadow:none;position:relative;font-size:2.7rem}
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-copy{min-width:0;padding:0}
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-role{font-size:var(--lp-type-label);letter-spacing:.12em;color:#b6cdbf}
-body.explorer-profile-page.lakbay-theme[data-role="student"] #profilePageName{font-size:clamp(1.6rem,2.6vw,2.2rem);line-height:1.2;margin:8px 0;color:#f1e7cf;overflow-wrap:anywhere}
+body.explorer-profile-page.lakbay-theme[data-role="student"] #profilePageName{font-size:clamp(1.7rem,3.1vw,2.65rem);line-height:1.2;margin:8px 0;color:#f1e7cf;overflow-wrap:anywhere}
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-copy>p{font-size:var(--lp-type-body);line-height:1.6;color:#bcd0d5;margin:7px 0}
 body.explorer-profile-page.lakbay-theme[data-role="student"] #profileExplorerTitle {
-    display:inline-block; max-width:100%; padding:4px 10px; border:1px solid #a99261; border-radius:4px 10px 4px 10px;
-    background:#10283d; font-size:.9rem; color:#ecd7a3; margin:4px 0 0; font-weight:650; overflow-wrap:anywhere;
+    display:inline-block; max-width:100%; padding:4px 10px; border:1px solid #7a918c; border-radius:999px;
+    background:#163343; font-size:.85rem; color:#e2eef2; margin:4px 0 0; font-weight:650; overflow-wrap:anywhere;
 }
 body.explorer-profile-page.lakbay-theme[data-role="student"] #profileExplorerTitle:empty { display:none; }
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-actions{display:flex;align-items:flex-end;flex-direction:column;gap:14px}
@@ -206,8 +193,8 @@ body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-stat-icon{
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-learning-stats .profile-learning-stat {
     --stat-accent:#edcd8c; --stat-wash:#4b4335;
     display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start;
-    gap:12px; padding:clamp(12px,1.65vw,22px); border-color:#587176; border-radius:4px 16px 4px 16px;
-    background:repeating-linear-gradient(120deg,var(--stat-accent) 0 2px,transparent 2px 5px) top / 100% 2px no-repeat,
+    gap:10px; padding:clamp(12px,1.65vw,20px); border-color:#587176; border-radius:13px;
+    background:linear-gradient(90deg,var(--stat-accent),transparent 75%) top / 100% 2px no-repeat,
         radial-gradient(ellipse at top right,var(--stat-wash),transparent 75%),#132f40;
 }
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-learning-stat:has(.profile-stat-icon--level) { --stat-accent:#b8d8ee; --stat-wash:#2d4d66; }
@@ -221,8 +208,18 @@ body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-learning-s
     color:var(--stat-accent); font-size:clamp(1.55rem,2.6vw,2.35rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
 }
 body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-learning-stats .profile-level-track { min-height:7px; margin-top:6px; }
-@media(max-width:420px) {
-    body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-learning-stats { grid-template-columns:minmax(0,1fr); }
+@media (max-width: 460px) {
+    body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-learning-stats { gap: 8px; }
+    body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-learning-stats .profile-learning-stat {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+        padding: 11px;
+    }
+    body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-learning-stats .profile-learning-stat .profile-stat-icon {
+        width: 27px;
+        height: 27px;
+    }
+    .profile-stat-icon .interface-icon { width: 15px; height: 15px; }
 }
 body.explorer-profile-page.lakbay-theme[data-role="student"] #discoveryWall{margin:0}
 @media(max-width:700px){body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-section-heading{align-items:flex-start;text-align:left}}
@@ -268,4 +265,32 @@ body.explorer-profile-page.lakbay-theme[data-role="student"] .student-profile-di
     height: 100%;
     min-height: 0;
     object-fit: contain;
+}
+
+body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-rewards-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: .8rem;
+    background: #132e3f;
+    border-color: #6e8b93;
+    color: #e9f4f7;
+}
+@media (max-width: 700px) {
+    body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-identity-actions {
+        justify-content: flex-start;
+        align-items: center;
+    }
+}
+
+.profile-identity-level {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .35rem;
+    padding: .2rem .6rem;
+    border: 1px solid #aa925e;
+    border-radius: 999px;
+    color: #ffe4a6;
+    background: #193b43;
+    font-weight: 700;
 }

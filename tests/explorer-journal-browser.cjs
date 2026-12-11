@@ -21,7 +21,7 @@ async function main(){for(const width of [1440,768,390].filter(w=>!process.argv[
  check(!page.hidden,'Journey did not load');check(document.documentElement.scrollWidth<=innerWidth+1,'Page overflow');
  check(document.getElementById('journeyMissionCount').textContent==='2 / 3','Mission calculation changed');
  check(document.getElementById('journeyChapterCount').textContent==='1 / 2','Chapter calculation changed');
- check(document.querySelector('.passport-stamp a').href.includes('chapter=c1'),'Stamp route missing');check(document.querySelector('.passport-stamp').textContent.includes('Nov'),'Completion date missing');check(document.querySelector('.passport-pending'),'Incomplete destination missing');
+ check(document.querySelector('.passport-stamp a').href.includes('chapter=c1'),'Stamp route missing');check(document.querySelector('.passport-stamp').textContent.includes('Nov'),'Completion date missing');check(!document.querySelector('.passport-pending'),'Incomplete chapters must stay in the learning path');
  check(journalHost.children.length===2,'Saved entries missing');
  journalSearch.value='responsibility';journalSearch.dispatchEvent(new Event('input'));check(journalHost.children.length===1,'Search failed');journalSearch.value='';journalSearch.dispatchEvent(new Event('input'));
  chapterFilter.value='c1';chapterFilter.dispatchEvent(new Event('change'));check(journalHost.children.length===2,'Chapter filter failed');

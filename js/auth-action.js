@@ -109,9 +109,19 @@ async function checkLink() {
                 await applyActionCode(auth, code);
                 code = null;
                 if (returnToTeacherSetup()) {
-                    render("done", "Email confirmed", "Return to your teacher application to check your review status.", {
-                        label: "Open teacher application", destination: "teacher-application.html"
-                    });
+                    await auth.authStateReady();
+                    const canContinue = auth.currentUser?.email?.toLowerCase() === result.data.email?.toLowerCase()
+                        && Boolean(auth.currentUser);
+                    page.dataset.flow = "teacher-confirmation";
+                    if (canContinue) {
+                        render("done", "Email Confirmed", "Next, attach proof of teaching and submit your application.", {
+                            label: "Continue to Your Application", destination: "teacher-application.html"
+                        });
+                    } else {
+                        render("done", "Email Confirmed", "Log in with the email you just confirmed. We’ll take you to your teacher application.", {
+                            label: "Log In to Continue", destination: "login.html"
+                        });
+                    }
                 } else {
                     render("done", "Email confirmed", "You can use your confirmed email address to log in to LakbayPanahon.");
                 }
@@ -132,8 +142,8 @@ async function checkLink() {
 form.addEventListener("submit", async event => {
     event.preventDefault();
     if (busy || !code || form.hidden) return;
-    if (Array.from(password.value).length < 15) {
-        showFeedback("Use at least 15 characters for your new password.");
+    if (Array.from(password.value).length < 8) {
+        showFeedback("Use at least 8 characters for your new password.");
         password.focus();
         return;
     }
@@ -156,7 +166,7 @@ form.addEventListener("submit", async event => {
     } catch (error) {
         if (["auth/invalid-action-code", "auth/expired-action-code", "auth/user-disabled", "auth/user-not-found"].includes(error.code)) unavailable();
         else if (["auth/weak-password", "auth/password-does-not-meet-requirements"].includes(error.code)) {
-            showFeedback("The password doesn’t meet the account requirements. Try a longer passphrase with different words.");
+            showFeedback("The password doesn’t meet the account requirements. Try a longer password with different words.");
         } else if (error.code === "auth/too-many-requests") {
             showFeedback("Too many attempts. Wait a few minutes before trying again.");
         } else {

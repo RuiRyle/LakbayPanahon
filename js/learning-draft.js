@@ -7,7 +7,7 @@ const canonicalDraft = value => Array.isArray(value) ? value.map(canonicalDraft)
 const draftSignature = state => JSON.stringify(canonicalDraft(state));
 
 // Drafts store activity UI state; awarded completions, grades and rewards use separate records.
-export function learningDraft(kind, chapterId, missionId, status) {
+export function learningDraft(kind, chapterId, missionId, status, {onSaved} = {}) {
     const uid = auth.currentUser?.uid;
     if (globalThis.__lakbayExplorationPreview===true) {
         const key='previewDraft:'+uid+':'+kind+':'+(missionId||chapterId);
@@ -28,8 +28,39 @@ export function learningDraft(kind, chapterId, missionId, status) {
     // immediately, including for activities which intentionally skip read().
     const version = snapshot => snapshot.exists() ? draftSignature(snapshot.data()) : null;
     let expectedVersion, stale = false;
+    const backupKey = kind === 'story' ? `lakbayStoryCheckpoint:${uid}:${missionId}` : null;
+    const backupOwner = Math.random().toString(36);
+    const stamp = snapshot => snapshot.exists() ? snapshot.data().updatedAt?.toMillis?.() ?? null : null;
+    let baselineStamp;
+    let latestCopy;
+    function getBackup() {
+        if (!backupKey) return null;
+        try { return JSON.parse(globalThis.localStorage.getItem(backupKey)); }
+        catch { return null; }
+    }
+    function writeBackup(state) {
+        if (!backupKey || !state?.checkpoint || baselineStamp === undefined) return false;
+        try {
+            const {checkpoint, sceneId, classId, classJoinedAt, reachedSceneIds, readingPosition, version} = state;
+            globalThis.localStorage.setItem(backupKey, JSON.stringify({
+                owner: backupOwner, baseline: baselineStamp, state: {checkpoint, sceneId, classId, classJoinedAt, reachedSceneIds, readingPosition, version}
+            }));
+            return true;
+        } catch { return false; }
+    }
+    function removeBackup() {
+        if (getBackup()?.owner !== backupOwner) return;
+        try { globalThis.localStorage.removeItem(backupKey); } catch {}
+    }
+    function reportSaved(snapshot) {
+        if (!onSaved || !snapshot.exists() || !current()) return;
+        Promise.resolve().then(() => {
+            if (current()) return onSaved(snapshot.data());
+        }).catch(() => {});
+    }
     const initial = getDocFromServer(reference).then(snapshot => {
         expectedVersion = version(snapshot);
+        baselineStamp = stamp(snapshot);
         return snapshot;
     }, () => {
         // Without an observed version, a later retry must not silently adopt
@@ -41,6 +72,7 @@ export function learningDraft(kind, chapterId, missionId, status) {
     const conflict = () => Object.assign(new Error('Draft changed in another session'), { code: 'draft-conflict' });
     const current = () => !closed && !stale && auth.currentUser?.uid === uid;
     let unsaved = false, saveFailed = false;
+    let backedUp = false;
     const warnBeforeLeaving = event => {
         if (!unsaved || !current()) return;
         event.preventDefault();
@@ -49,8 +81,13 @@ export function learningDraft(kind, chapterId, missionId, status) {
     const showConnectionStatus = () => {
         if (!unsaved || !current() || saveFailed) return;
         status.textContent = globalThis.navigator?.onLine === false
-            ? "You are offline. Your latest place has not been saved yet. Keep this page open; saving will resume when connected."
+            ? backedUp ? "Place saved on this device. It will sync when you’re back online."
+                : "You are offline. Your latest place has not been saved yet. Keep this page open; saving will resume when connected."
             : "Saving your place...";
+    };
+    const resumeSaving = () => {
+        if (backupKey && saveFailed && latestCopy && current()) api.save(latestCopy);
+        else showConnectionStatus();
     };
     const setUnsaved = value => {
         if (unsaved === value) return;
@@ -58,21 +95,30 @@ export function learningDraft(kind, chapterId, missionId, status) {
         if (value) {
             globalThis.addEventListener?.("beforeunload", warnBeforeLeaving);
             globalThis.addEventListener?.("offline", showConnectionStatus);
-            globalThis.addEventListener?.("online", showConnectionStatus);
+            globalThis.addEventListener?.("online", resumeSaving);
         } else {
             globalThis.removeEventListener?.("beforeunload", warnBeforeLeaving);
             globalThis.removeEventListener?.("offline", showConnectionStatus);
-            globalThis.removeEventListener?.("online", showConnectionStatus);
+            globalThis.removeEventListener?.("online", resumeSaving);
         }
     };
     const api = {
         async read() {
             await pending;
             const snapshot = revision ? await getDocFromServer(reference) : await initial;
-            if (!current() || !snapshot.exists()) return null;
-            const state = snapshot.data().state;
-            latestSignature = draftSignature(state);
-            status.textContent = "Your place is saved. You can return after refreshing.";
+            if (!current()) return null;
+            const state = snapshot.exists() ? snapshot.data().state : null;
+            latestSignature = state && draftSignature(state);
+            reportSaved(snapshot);
+            const backup = getBackup();
+            if (backup?.state?.checkpoint && backup.baseline === stamp(snapshot)) {
+                const {version: pendingVersion, ...position} = backup.state;
+                return {
+                    ...state, ...position, version: state?.version ?? pendingVersion, completed: position.checkpoint.completed === true,
+                    readingPosition: state && state.version !== pendingVersion ? null : position.readingPosition
+                };
+            }
+            if (state) status.textContent = backupKey ? "Place saved." : "Your place is saved. You can return after refreshing.";
             return state;
         },
         save(state) {
@@ -84,6 +130,8 @@ export function learningDraft(kind, chapterId, missionId, status) {
             setUnsaved(true);
             const savingRevision = ++revision;
             const copy = JSON.parse(JSON.stringify(state));
+            latestCopy = copy;
+            backedUp = writeBackup(copy);
             showConnectionStatus();
             if (status.retryButton) { status.retryButton.hidden = true; status.retryButton.disabled = true; }
             pending = pending.catch(() => {}).then(async () => {
@@ -105,9 +153,13 @@ export function learningDraft(kind, chapterId, missionId, status) {
                     const saved = await getDocFromServer(reference);
                     if (!saved.exists() || draftSignature(saved.data().state) !== signature) throw conflict();
                     expectedVersion = version(saved);
+                    baselineStamp = stamp(saved);
+                    if (getBackup()?.owner === backupOwner && savingRevision !== revision) backedUp = writeBackup(latestCopy);
                     if (current() && savingRevision === revision) {
+                        removeBackup();
                         setUnsaved(false);
-                        status.textContent = "Your place is saved. You can return after refreshing.";
+                        status.textContent = backupKey ? "Place saved." : "Your place is saved. You can return after refreshing.";
+                        reportSaved(saved);
                     }
                 } catch (error) {
                     if (error?.code === 'draft-baseline-unavailable') {
@@ -118,6 +170,7 @@ export function learningDraft(kind, chapterId, missionId, status) {
                     }
                     if (error?.code === 'draft-conflict') {
                         stale = true;
+                        removeBackup();
                         setUnsaved(false);
                         status.textContent = "This activity changed in another session. Reopen it to continue from the saved place. This page will not overwrite that work.";
                         if (status.retryButton) status.retryButton.hidden = true;
@@ -127,7 +180,9 @@ export function learningDraft(kind, chapterId, missionId, status) {
                         latestSignature = null;
                         saveFailed = true;
                         const limited = /resource-exhausted/.test(String(error?.code || "")) || /\b429\b/.test(String(error?.message || ""));
-                        status.textContent = limited
+                        status.textContent = backedUp
+                            ? "Place saved on this device. Try syncing again when connected."
+                            : limited
                             ? "Your latest place could not be saved because the learning service has reached its usage limit. Keep this page open and retry saving later."
                             : "Your latest place could not be saved. Keep this page open and retry saving.";
                         if (status.retryButton) {
@@ -141,6 +196,7 @@ export function learningDraft(kind, chapterId, missionId, status) {
         },
         async clear() {
             closed = true;
+            removeBackup();
             setUnsaved(false);
             if (status.retryButton) status.retryButton.hidden = true;
             await pending;

@@ -27,7 +27,8 @@ export function resolveStudentJourney({userId, chapters, eras = [], missions, ch
         const mission = chapterMissions.find(row=>!completedMissions.has(row.id));
         const completedCount = chapterMissions.filter(row=>completedMissions.has(row.id)).length;
         const challenge = ordered(challenges.filter(row=>row.chapterId===chapter.id&&row.status==="active"))[0];
-        const attempt = mission ? history.find(row=>row.missionId===mission.id&&row.chapterId===chapter.id) : null;
+        const missionAttempts = mission ? history.filter(row=>row.missionId===mission.id&&row.chapterId===chapter.id) : [];
+        const attempt = missionAttempts[0] ?? null;
         const savedDrafts = mission ? owned(drafts).filter(row => row.missionId === mission.id && row.chapterId === chapter.id &&
             row.state && ['story','quiz','practice'].includes(row.kind) && row.updatedAt?.toMillis?.() > 0 &&
             (row.kind !== 'practice' || (typeof row.state.sessionId === 'string' && !owned(practiceSessions).some(session=>session.id===row.state.sessionId))) &&
@@ -36,7 +37,8 @@ export function resolveStudentJourney({userId, chapters, eras = [], missions, ch
                 Number(b.kind==='quiz')-Number(a.kind==='quiz') || String(a.id).localeCompare(String(b.id))) : [];
         const draft=savedDrafts.find(row=>row.kind!=='story'||row.state.completed!==true)||savedDrafts[0]||null;
         const otherDraft=savedDrafts.find(row=>row.kind!==draft?.kind&&['quiz','practice'].includes(row.kind))||null;
-        candidates.push({draft,otherDraft,kind:mission?"mission":chapterMissions.length&&challenge?"challenge":"waiting",chapter,mission,attempt,eraTitle:era?.title||era?.name||'',eraTheme:era?.theme||'sea',
+        const storyDraft = savedDrafts.find(row => row.kind === 'story') ?? null;
+        candidates.push({draft,otherDraft,storyDraft,attemptCount:missionAttempts.length,kind:mission?"mission":chapterMissions.length&&challenge?"challenge":"waiting",chapter,mission,attempt,missionNumber:mission ? chapterMissions.indexOf(mission) + 1 : null,eraTitle:era?.title||era?.name||'',eraTheme:era?.theme||'sea',
             totalMissions:chapterMissions.length,completedCount,eraOrder:eraOrder.get(eraId)??Number.MAX_SAFE_INTEGER});
     }
     if (!candidates.length) {
@@ -72,10 +74,146 @@ export function missionRecoveryAction(state) {
         : {label: 'Review Missed Topic', page: 'story.html', params: {...params, ...(topic ? {reviewTopic: topic} : {})},
             message: 'First revisit the lesson for a missed topic. Then try practice and return to the mission quiz.'};
 }
-export function renderStudentJourney(container, state, retry) {
+export function journeyProgressDetails(state) {
+    const draft = state.draft;
+    const draftState = draft?.state;
+    const story = state.storyDraft?.state ?? (draft?.kind === 'story' ? draftState : null);
+    const checkpoint = story?.checkpoint;
+    const total = checkpoint?.total;
+    const sceneLabel = scene => Number.isInteger(total) && Number.isInteger(scene?.number) &&
+        scene.number >= 1 && scene.number <= total ? `Scene ${scene.number} of ${total}` : '';
+    const scene = sceneLabel(checkpoint?.current);
+    const furthest = sceneLabel(checkpoint?.furthest);
+    let position = state.kind === 'challenge' ? 'Ready for the chapter challenge'
+        : state.kind === 'waiting' ? 'More lessons are being prepared'
+        : state.storyProgressUnavailable ? 'Saved place unavailable' : 'Ready to start the story';
+    let meter = null;
+    if (draft?.kind === 'story') {
+        position = story.completed ? 'Story finished' : scene || 'Story in progress';
+        if (scene && !story.completed) meter = { value: checkpoint.current.number, max: total };
+    } else if (draft?.kind === 'quiz' || draft?.kind === 'practice' || draft?.kind === 'chapter') {
+        const name = {quiz:'Mission quiz', practice:'Practice', chapter:'Chapter challenge'}[draft.kind];
+        position = `${name} in progress`;
+        const index = draftState.index;
+        const count = draftState.questionIds?.length;
+        const hasPosition = draft.kind !== 'chapter' || draftState.partialQuestionId;
+        if (hasPosition && Number.isInteger(index) && index >= 0 && !draftState.adaptiveFollowupStarted) {
+            position = `${name} · Question ${index + 1}`;
+            if (draft.kind === 'quiz' && index < count) position += ` of ${count}`;
+        }
+    } else if (state.kind === 'mission' && state.attempt?.passed === false) {
+        position = state.reviewTopics?.length || state.reviewTopics === undefined && state.attempt.topicsForReview?.length
+            ? 'Review before retrying the quiz' : 'Ready to retry the quiz';
+    }
+
+    const partLabel = storyPageLabel(story);
+    const sceneTitle = typeof checkpoint?.current?.title === 'string' ? checkpoint.current.title : '';
+    const currentStory = scene ? [scene, sceneTitle, partLabel].filter(Boolean).join(' · ') : null;
+    const metrics = [];
+    if (state.totalMissions > 0) metrics.push(['Missions in this chapter', `${state.completedCount} of ${state.totalMissions} completed`]);
+    if (furthest) metrics.push(['Furthest scene reached', furthest]);
+    if (state.kind === 'mission') {
+        const score = state.attempt?.score;
+        const attemptCount = state.attemptCount ?? (state.attempt ? 1 : 0);
+        const quizInProgress = draft?.kind === 'quiz' || state.otherDraft?.kind === 'quiz';
+        const quizStatus = attemptCount > 1 ? `Submitted ${attemptCount} times`
+            : attemptCount === 1 ? 'Submitted once'
+            : quizInProgress ? 'Started. No submission yet.' : 'Not taken yet';
+        metrics.push(['Quiz for this mission', quizStatus]);
+        if (Number.isFinite(score) && score >= 0 && score <= 100) metrics.push(['Latest score on this quiz', `${score}%`]);
+    }
+    return { position, meter, currentStory, sceneTitle, pageLabel: partLabel, sceneDetail: [sceneTitle, partLabel].filter(Boolean).join(' · '), metrics };
+}
+
+function storyPageLabel(story) {
+    const page = story?.scenePage;
+    if (Number.isInteger(page?.number) && Number.isInteger(page.total) && page.number >= 1 && page.number <= page.total) {
+        return `Page ${page.number} of ${page.total}`;
+    }
+    const { part, parts } = story?.checkpoint ?? {};
+    return Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts && parts > 1
+        ? `Reading part ${part} of ${parts}` : '';
+}
+
+function renderChapterMissionTrail(completed, total) {
+    if (total > 8) {
+        const meter = document.createElement('progress');
+        meter.className = 'journey-mission-meter';
+        meter.max = total;
+        meter.value = completed;
+        meter.setAttribute('aria-hidden', 'true');
+        return meter;
+    }
+
+    const trail = document.createElement('span');
+    trail.className = 'journey-mission-trail';
+    trail.setAttribute('aria-hidden', 'true');
+    for (let index = 0; index < total; index++) {
+        const stop = document.createElement('span');
+        stop.className = 'journey-mission-stop';
+        if (index < completed) {
+            stop.classList.add('is-complete');
+            stop.textContent = '✓';
+        } else if (index === completed) {
+            stop.classList.add('is-next');
+            stop.textContent = '◆';
+        }
+        trail.append(stop);
+    }
+    return trail;
+}
+
+function renderJourneyProgress(details, state) {
+    const progress = journeyProgressDetails(state);
+    const summary = document.createElement('section');
+    summary.className = 'journey-position';
+    const label = document.createElement('h4');
+    label.textContent = progress.position;
+    summary.append(label);
+    const noteText = progress.meter ? progress.sceneTitle : progress.currentStory && `Saved story spot: ${progress.currentStory}`;
+    if (noteText) {
+        const note = document.createElement('p');
+        note.textContent = noteText;
+        summary.append(note);
+    }
+    if (progress.meter && progress.pageLabel) {
+        const page = document.createElement('span');
+        page.className = 'journey-saved-page';
+        page.textContent = progress.pageLabel;
+        summary.append(page);
+    }
+    if (progress.meter) {
+        const meter = document.createElement('progress');
+        meter.className = 'journey-scene-progress';
+        meter.max = progress.meter.max;
+        meter.value = progress.meter.value;
+        meter.setAttribute('aria-label', 'Saved story position');
+        summary.append(meter);
+    }
+    const stats = document.createElement('dl');
+    stats.className = 'journey-position-stats';
+    for (const [label, value] of progress.metrics) {
+        const item = document.createElement('div');
+        const term = document.createElement('dt');
+        const measurement = document.createElement('dd');
+        term.textContent = label;
+        measurement.textContent = value;
+        if (label === 'Missions in this chapter') {
+            item.className = 'journey-chapter-missions';
+            measurement.append(renderChapterMissionTrail(state.completedCount, state.totalMissions));
+        }
+        item.append(term, measurement);
+        stats.append(item);
+    }
+    details.append(summary);
+    return stats.childElementCount ? stats : null;
+}
+
+export function renderStudentJourney(container, state, retry, {showProgress = false} = {}) {
     container.replaceChildren();
     container.dataset.journeyState = state.kind;
     const details = document.createElement("div"); details.className="journey-details";
+    if (showProgress) details.classList.add('journey-checkpoint-card');
     if (state.kind === 'mission' && !state.started && !state.draft && !state.attempt) {
         details.dataset.firstJourneyStep = '';
     }
@@ -140,25 +278,41 @@ export function renderStudentJourney(container, state, retry) {
         link('Explore Your Collection','achievements.html',null,true);
         if(summary?.review||summary?.latestChapter?.eraId)link('Choose an Era','chapters.html',null,true);
     } else {
-        const journeyStatus = state.kind === 'challenge' ? 'FINAL CHALLENGE READY'
+        const journeyStatus = state.kind === 'challenge' ? (showProgress && state.draft ? 'CHALLENGE IN PROGRESS' : 'FINAL CHALLENGE READY')
             : state.kind === 'waiting' ? 'CONTENT PREPARING'
             : state.draft?.kind === 'quiz' ? 'QUIZ IN PROGRESS'
             : state.draft?.kind === 'practice' ? 'PRACTICE IN PROGRESS'
+            : showProgress && state.draft?.kind === 'story' ? 'YOUR CURRENT MISSION'
             : state.started ? 'YOUR NEXT MISSION' : 'YOUR FIRST MISSION';
-        text('span',journeyStatus,'journey-status');
-        text("span",state.chapter.title || "Historical Chapter","journey-chapter-label");
+        if (showProgress) {
+            const chapterLabel = text('p', '', 'journey-chapter-label');
+            const caption = document.createElement('span');
+            caption.textContent = 'Chapter';
+            chapterLabel.append(caption, ' ' + (state.chapter.title || 'Historical Chapter'));
+            const activityLabel = state.kind === 'mission'
+                ? state.missionNumber ? `Mission ${state.missionNumber} of ${state.totalMissions}` : 'Mission'
+                : state.kind === 'challenge' ? 'Chapter challenge' : 'Chapter update';
+            text('span', activityLabel, 'journey-status');
+        } else {
+            text('span',journeyStatus,'journey-status');
+            text("span",state.chapter.title || "Historical Chapter","journey-chapter-label");
+        }
         text("h3",state.mission?.title || (state.kind==="challenge"?"Chapter Challenge":"More lessons are being prepared."));
-        if(state.eraTitle)text('p',state.eraTitle,'journey-meta');
+        if(!showProgress && state.eraTitle)text('p',state.eraTitle,'journey-meta');
         const duration=Number(state.mission?.estimatedMinutes);
-        if(Number.isFinite(duration)&&duration>0&&duration<=180)text('p','About '+Math.ceil(duration)+' minutes','journey-meta');
-        if (state.mission?.introduction) text("p",state.mission.introduction);
-        text("p",state.completedCount+" / "+state.totalMissions+" missions completed","journey-progress-header");
-        const track=document.createElement("div"),fill=document.createElement("div");
-        const percent=state.totalMissions?Math.round(state.completedCount/state.totalMissions*100):0;
-        track.className="journey-progress-track";track.setAttribute("role","progressbar");
-        track.setAttribute("aria-label","Chapter mission completion");track.setAttribute("aria-valuemin","0");
-        track.setAttribute("aria-valuemax","100");track.setAttribute("aria-valuenow",String(percent));
-        fill.className="journey-progress-fill";fill.style.width=percent+"%";track.append(fill);details.append(track);
+        if(!showProgress&&Number.isFinite(duration)&&duration>0&&duration<=180)text('p','About '+Math.ceil(duration)+' minutes','journey-meta');
+        if (!showProgress && state.mission?.introduction) text("p",state.mission.introduction);
+        let progressStats;
+        if (showProgress) progressStats = renderJourneyProgress(details, state);
+        else {
+            text("p",state.completedCount+" / "+state.totalMissions+" missions completed","journey-progress-header");
+            const track=document.createElement("div"),fill=document.createElement("div");
+            const percent=state.totalMissions?Math.round(state.completedCount/state.totalMissions*100):0;
+            track.className="journey-progress-track";track.setAttribute("role","progressbar");
+            track.setAttribute("aria-label","Chapter mission completion");track.setAttribute("aria-valuemin","0");
+            track.setAttribute("aria-valuemax","100");track.setAttribute("aria-valuenow",String(percent));
+            fill.className="journey-progress-fill";fill.style.width=percent+"%";track.append(fill);details.append(track);
+        }
         if (state.kind === "mission") {
             const params={chapter:state.chapter.id,mission:state.mission.id};
             const remainingTopics = state.reviewTopics ?? state.attempt?.topicsForReview;
@@ -182,16 +336,22 @@ export function renderStudentJourney(container, state, retry) {
                 text("p", "Your saved review evidence currently shows no topics needing extra practice. Retry the main quiz when ready; practice alone does not complete the mission.");
                 link(state.draft?.kind === "story" ? "Resume Lesson" : "Review Lesson", "story.html", params, true);
             } else {
-                link(state.draft ? (state.draft.kind === "quiz" ? "Resume Quiz" : "Resume Lesson") : state.started?"Continue Mission":"Start your first mission", state.draft?.kind === "quiz" ? "quiz.html" : "story.html",params);
-                if (state.draft?.kind === 'quiz') {
+                const resumeLabel = state.draft?.kind === 'quiz' ? 'Resume Quiz'
+                    : showProgress && state.draft?.state.completed ? 'Open Story Recap'
+                    : showProgress ? 'Resume Story' : 'Resume Lesson';
+                link(state.draft ? resumeLabel : state.started?"Continue Mission":"Start your first mission", state.draft?.kind === "quiz" ? "quiz.html" : "story.html",params);
+                if (!showProgress && state.draft?.kind === 'quiz') {
                     const {index, questionIds, adaptiveFollowupStarted} = state.draft.state ?? {};
                     const count = Array.isArray(questionIds) ? questionIds.length : 0;
                     const position = !adaptiveFollowupStarted && Number.isInteger(index) && index >= 0 && index < count;
                     text('p', position ? `Saved at question ${index + 1} of ${count}.` : 'Open the quiz to pick up where you left off.');
-                } else if (state.draft?.kind === 'story') {
+                } else if (!showProgress && state.draft?.kind === 'story') {
+                    const checkpoint = state.draft.state?.checkpoint;
                     text('p', state.draft.state?.completed
                         ? 'Your lesson is complete. Open it to start the mission quiz.'
-                        : 'Open the lesson to return to your saved scene.');
+                        : checkpoint?.current
+                            ? `Saved at Scene ${checkpoint.current.number} of ${checkpoint.total} · ${checkpoint.current.title}${storyPageLabel(state.draft.state) ? ` · ${storyPageLabel(state.draft.state)}` : ''}.`
+                            : 'Open the lesson to return to your saved scene.');
                 }
                 if (state.attempt?.passed === false) {
                     if (needsPractice&&state.otherDraft?.kind!=='practice') link("Review Missed Topics", "practice.html", params, true);
@@ -202,6 +362,14 @@ export function renderStudentJourney(container, state, retry) {
             }
         } else if (state.kind === "challenge") link(state.draft ? "Resume Chapter Challenge" : "Take Chapter Challenge","chapter-challenge.html",{chapter:state.chapter.id});
         else link("Explore Other Chapters","chapters.html");
+        if (progressStats) {
+            const breakdown = document.createElement('section');
+            breakdown.className = 'journey-progress-breakdown';
+            const heading = document.createElement('h4');
+            heading.textContent = state.kind === 'mission' ? 'Your progress' : 'Chapter progress';
+            breakdown.append(heading, progressStats);
+            details.append(breakdown);
+        }
     }
     if (state.optionalGuidanceUnavailable) {
         const guidance = text("p", "Some saved resume or practice details are temporarily unavailable. Open your mission to check your saved work.", "lp-status-panel");

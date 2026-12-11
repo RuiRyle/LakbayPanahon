@@ -185,3 +185,75 @@ body.era-detail-page.lakbay-theme[data-role="student"] #chapterList .chapter-car
         border-radius: 7px;
     }
 }
+
+body.era-detail-page.lakbay-theme[data-role="student"] #chapterList .chapter-card.locked .era-chapter-visual {
+    filter: grayscale(1);
+}
+
+.era-chapter-disclosure {
+    margin-block: 0 24px;
+    border: 1px solid #547080;
+    border-radius: 14px;
+    background: #102a3e;
+}
+.era-chapter-disclosure[hidden] { display: none; }
+.era-overview-actions #toggleEraChapters {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 9px 14px;
+    border: 1px solid #8d8062;
+    border-radius: 10px;
+    background: #142f43;
+    color: #f7e4b9;
+    font-weight: 700;
+    cursor: pointer;
+}
+.era-overview-actions #toggleEraChapters:is(:hover,[aria-expanded="true"]) {
+    border-color: #ddbd7b;
+    background: #213e50;
+}
+.era-chapter-chevron {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    margin: 0 2px 3px;
+    border-block-end: 2px solid currentColor;
+    border-inline-end: 2px solid currentColor;
+    transform: rotate(45deg);
+}
+#toggleEraChapters[aria-expanded="true"] .era-chapter-chevron {
+    transform: translateY(3px) rotate(225deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+    body:not(.lakbay-reduce-motion) #toggleEraChapters {
+        transition: background-color 160ms, border-color 160ms, box-shadow 160ms, translate 160ms;
+    }
+    body:not(.lakbay-reduce-motion) #toggleEraChapters:hover { translate: 0 -2px; box-shadow: 0 4px 10px #05172766; }
+    body:not(.lakbay-reduce-motion) #toggleEraChapters:active { translate: 0 1px; }
+    body:not(.lakbay-reduce-motion) .era-chapter-chevron { transition: transform 280ms cubic-bezier(.25,.8,.25,1.12); }
+    body.era-detail-page.lakbay-theme[data-role="student"]:not(.lakbay-reduce-motion)
+        .era-chapter-disclosure[data-chapters-entering] #chapterList .chapter-card {
+        animation: era-chapter-card-arrive 330ms cubic-bezier(.2,.75,.3,1) backwards;
+        animation-delay: var(--chapter-arrival-delay, 40ms);
+    }
+    .era-chapter-disclosure .chapter-card:nth-child(2) { --chapter-arrival-delay: 90ms; }
+    .era-chapter-disclosure .chapter-card:nth-child(3) { --chapter-arrival-delay: 140ms; }
+    .era-chapter-disclosure .chapter-card:nth-child(4) { --chapter-arrival-delay: 190ms; }
+    .era-chapter-disclosure .chapter-card:nth-child(n+5) { --chapter-arrival-delay: 240ms; }
+}
+@keyframes era-chapter-card-arrive {
+    from { opacity: 0; translate: 0 14px; }
+    to { opacity: 1; translate: 0 0; }
+}
+.era-overview-actions #toggleEraChapters:focus-visible {
+    outline: 2px solid #ffe0a1;
+    outline-offset: 2px;
+    border-radius: 14px;
+}
+body.era-detail-page.lakbay-theme[data-role="student"] .era-chapter-disclosure #chapterSection {
+    margin: 0;
+    padding: clamp(12px, 3vw, 22px);
+}

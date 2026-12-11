@@ -220,11 +220,7 @@ body.simple-lesson .lesson-expedition .is-interactive-map img[src$="/prologue-is
 }
 .lesson-island-choices button[aria-pressed=true] { background:#e6c982; color:#10283a; }
 .lesson-island-pilot :is(button,summary):focus-visible { outline:3px solid #f8c96e; outline-offset:2px; }
-body.simple-lesson .lesson-expedition .story-beat-toolbar > span { display:block; }
-.lesson-expedition .story-beat-toolbar > span::after {
-    content:''; display:block; width:min(100%,190px); height:5px; margin-top:6px; border-radius:6px;
-    background:linear-gradient(90deg,#e6c781 var(--lesson-part-progress,0%),#476677 var(--lesson-part-progress,0%));
-}
+body.simple-lesson .lesson-expedition .story-beat-toolbar > span:not([hidden]) { display:block; }
 body.lakbay-theme .lesson-expedition .story-beat-toolbar > button.bayani-narration-button {
     min-height:48px; width:fit-content; max-width:100%; padding:6px 10px; gap:9px;
 }

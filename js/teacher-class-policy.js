@@ -6,6 +6,17 @@ export function textField(value, label, maximum, optional = false) {
 export function classDetails(name, description) {
     return {name: textField(name, 'Class name', 100), description: textField(description, 'Description', 500, true)};
 }
+const gradeFivePrefix = 'Grade 5 - ';
+export const gradeFiveSectionLimit = 100 - gradeFivePrefix.length;
+export function gradeFiveSectionFromName(name) {
+    return name.startsWith(gradeFivePrefix) ? name.slice(gradeFivePrefix.length) : null;
+}
+export function gradeFiveClassName(section) {
+    const name = String(section ?? '').trim();
+    if (!name) throw Error('Enter a section name.');
+    if (/^(?:grade|gr\.?)\s*\d+\b/i.test(name)) throw Error('Enter only the section name. Grade 5 is already set.');
+    return gradeFivePrefix + textField(name, 'Section name', gradeFiveSectionLimit);
+}
 export function invitationCode(random = crypto) {
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     let result = '';

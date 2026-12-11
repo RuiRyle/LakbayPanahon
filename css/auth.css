@@ -776,7 +776,8 @@ input {
 }
 
 
-.input-wrapper input {
+.input-wrapper input,
+:is(#studentSignupUsername, #studentRecoveryQuestion, #studentRecoveryAnswer, #studentAccessQuestion) {
     width: 100%;
     height: 49px;
 
@@ -805,6 +806,33 @@ input {
 
 .input-wrapper input::placeholder {
     color: #a4a9b2;
+}
+
+:is(#studentSignupUsername, #studentRecoveryQuestion, #studentRecoveryAnswer, #studentAccessQuestion) {
+    font-size: 1rem;
+}
+
+:is(#studentSignupUsername, #studentRecoveryQuestion, #studentRecoveryAnswer, #studentAccessQuestion):focus-visible {
+    outline: 2px solid var(--lp-gold, #e8c77e);
+    outline-offset: 2px;
+}
+
+body.lakbay-theme .auth-page :is(#studentSignupUsername, #studentRecoveryAnswer, #studentRecoveryQuestion, #studentAccessQuestion) {
+    color-scheme: dark;
+    background-color: #0b2036;
+    color: #f3f6fc;
+    border-color: #476184;
+}
+
+body.lakbay-theme .auth-page :is(#studentRecoveryQuestion, #studentAccessQuestion) option {
+    background-color: #0b2036;
+    color: #f3f6fc;
+}
+
+body.lakbay-theme .auth-page :is(#studentRegisterForm, #studentAccessForm, #loginForm) input:-webkit-autofill {
+    -webkit-text-fill-color: #f3f6fc;
+    box-shadow: 0 0 0 1000px #0b2036 inset;
+    caret-color: #f3f6fc;
 }
 
 
@@ -1396,6 +1424,59 @@ input {
     text-underline-offset: 4px;
 }
 .student-access-help { margin-block-start: 20px; padding: 16px; border: 1px solid #526d80; border-radius: 12px; background: #10283a; }
+#studentRecoveryProgress { margin-block: 16px; }
+#studentRecoveryStepLabel { display: block; margin-bottom: 7px; font-weight: 700; }
+#studentRecoveryStepBar { display: block; width: 100%; height: 10px; accent-color: #e8c77e; }
+#studentRecoveryPrompt {
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border-inline-start: 3px solid var(--lp-gold);
+    border-radius: 6px;
+    background: var(--lp-surface-hover);
+    color: #f3f6fc;
+    font-weight: 700;
+}
+#studentAccessForm[data-recovery-step] .form-group[hidden] { display: none; }
+#studentRecoveryPrompt:not([hidden]) { order: -1; }
+#studentAccessForm[data-recovery-step="2"] .form-group:has(#studentRecoveryPrompt) {
+    display: flex;
+    flex-direction: column;
+}
+@media (prefers-reduced-motion: no-preference) {
+    #studentAccessForm[data-recovery-step] .form-group:not([hidden]) {
+        animation: recovery-step-arrival 220ms ease-out both;
+    }
+    @keyframes recovery-step-arrival {
+        from { opacity: 0; transform: translateY(7px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+}
+.auth-portal .recovery-alternative {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--lp-control-line);
+}
+.auth-portal .recovery-alternative h2 {
+    margin: 0 0 10px;
+    color: var(--lp-text);
+    font-size: 1rem;
+    line-height: 1.4;
+}
+.auth-portal .recovery-alternative-link {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--lp-control-line);
+    border-radius: 10px;
+    background: var(--lp-surface-hover);
+    color: var(--lp-gold-soft);
+    text-decoration: none;
+}
+.auth-portal .recovery-alternative-link:hover { border-color: var(--lp-gold); }
+.auth-portal .recovery-alternative-link :is(strong, small) { display: block; }
+.auth-portal .recovery-alternative-link small { margin-top: 3px; color: var(--lp-muted); }
 .student-access-help h2 { margin: 0 0 8px; color: #f0d497; font-size: 1.13rem; }
 .student-access-help p { margin-block: 8px; line-height: 1.6; }
 .student-access-key { display: grid; gap: 8px; margin-block: 16px; }
@@ -1537,6 +1618,17 @@ body.lakbay-theme .auth-action-page .reset-flow-heading h1 {
 .auth-action-page .auth-action-form input { padding-inline-start: 14px; }
 .auth-action-page .auth-action-controls { display: grid; gap: 10px; }
 .auth-action-page .auth-action-controls > a { text-decoration: none; }
+.auth-action-page[data-flow="teacher-confirmation"][data-state="done"] #authActionContinue {
+    min-height: 48px;
+    border-color: #efcb84;
+    background: #efcb84;
+    color: #122538;
+    font-weight: 750;
+}
+.auth-action-page[data-flow="teacher-confirmation"][data-state="done"] #authActionContinue:hover {
+    background: #ffe2a6;
+    color: #122538;
+}
 .auth-action-page .form-message:not(:empty) { margin-block: 12px; }
 .auth-action-page[data-state="done"] .reset-flow-icon {
     color: #e2f2d8;
@@ -1803,6 +1895,21 @@ body.lakbay-theme .auth-sign-in .auth-form-container .login-method:has(:checked)
 }
 .login-method:has(:focus-visible) { outline: 2px solid var(--lp-focus); outline-offset: 2px; }
 .login-methods:disabled .login-method { cursor: wait; }
+.login-role-guide {
+    padding: 10px 13px;
+    border: 1px solid #546e82;
+    border-inline-start: 3px solid var(--lp-gold);
+    border-radius: 8px;
+    color: var(--lp-muted);
+    background: #112b40;
+    font-size: .875rem;
+    line-height: 1.5;
+}
+.login-role-guide p { margin: 0; }
+.login-role-guide strong { display: block; margin-bottom: 2px; color: var(--lp-text); }
+.login-username-guide,
+.auth-sign-in #loginForm:has(#loginUsernameMethod:checked) .login-email-guide { display: none; }
+.auth-sign-in #loginForm:has(#loginUsernameMethod:checked) .login-username-guide { display: block; }
 
 body.lakbay-theme .auth-page.auth-portal.auth-sign-in .auth-form {
     gap: 16px;
@@ -1887,10 +1994,126 @@ body.lakbay-theme .auth-sign-in .auth-form-container :is(.login-account-help, .s
 }
 .auth-sign-in .auth-form-container :is(.login-account-help h2, .login-account-help summary, .reset-delivery-help h3, .reset-cooldown) { color: var(--lp-text); }
 .auth-sign-in .auth-form-container :is(.auth-help-links a, .auth-practice-link a, .login-account-help details a, .student-access-choice, .reset-back-button, .student-signup-status-icon) { color: var(--lp-gold-soft); }
-.auth-sign-in:has(#forgotPasswordSection[hidden]) #account-help:not(:target) { display: none; }
-.auth-sign-in #account-help { margin-block-start: 18px; }
-.auth-sign-in .auth-email-help { display: none; }
-.auth-sign-in:has(#forgotPasswordSection[hidden]):not(:has(#loginUsernameMethod:checked)) #account-help:target .auth-email-help { display: block; }
+.auth-sign-in .recovery-option-list {
+    display: grid;
+    gap: 8px;
+}
+.auth-sign-in .recovery-option-list a {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) 10px;
+    align-items: center;
+    gap: 3px 12px;
+    padding: 14px;
+    border: 1px solid var(--lp-control-line);
+    border-radius: 10px;
+    background: var(--lp-surface-hover);
+    color: var(--lp-gold-soft);
+    text-decoration: none;
+}
+.auth-sign-in .recovery-option-list a::after {
+    content: "";
+    grid-area: 1 / 3 / 3 / 4;
+    align-self: center;
+    width: 8px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+}
+.auth-sign-in .recovery-option-list a:hover { border-color: var(--lp-gold); }
+.auth-sign-in .recovery-option-icon {
+    grid-area: 1 / 1 / 3 / 2;
+    justify-self: center;
+}
+.auth-sign-in .recovery-option-list strong,
+.auth-sign-in .recovery-option-description { grid-column: 2; }
+.auth-sign-in .recovery-option-description {
+    color: var(--lp-muted);
+    font-size: .875rem;
+}
+.auth-sign-in .email-reset-details {
+    margin-block: 14px;
+    padding: 15px;
+    border: 1px solid var(--lp-control-line);
+    border-radius: 10px;
+}
+.auth-sign-in #forgotPasswordSection > .reset-back-button {
+    margin-top: 12px;
+    text-align: start;
+}
+
+
+.auth-sign-in :is(.recovery-showcase-logo, .recovery-showcase-caption) { display: none; }
+body.lakbay-theme .auth-page.auth-portal.auth-sign-in:has(#forgotPasswordSection:not([hidden])) {
+    display: grid;
+    width: 100%;
+    min-height: 100svh;
+    padding: 0;
+}
+.auth-sign-in:has(#forgotPasswordSection:not([hidden])) :is(.login-site-header, .login-showcase-copy) {
+    display: none;
+}
+.auth-sign-in:has(#forgotPasswordSection:not([hidden])) .login-panel { display: contents; }
+body.lakbay-theme .auth-page.auth-portal.auth-sign-in:has(#forgotPasswordSection:not([hidden])) .auth-showcase {
+    display: flex;
+    justify-content: space-between;
+}
+.auth-sign-in:has(#forgotPasswordSection:not([hidden])) .recovery-showcase-logo { display: inline-flex; }
+body.lakbay-theme .auth-page.auth-portal.auth-sign-in:has(#forgotPasswordSection:not([hidden])) .auth-form-section {
+    display: flex;
+    align-items: flex-start;
+    background: radial-gradient(ellipse at 89% 4%, #213d4b 0%, transparent 31rem), #091a2b;
+}
+body.lakbay-theme .auth-page.auth-portal.auth-sign-in:has(#forgotPasswordSection:not([hidden])) .auth-form-container {
+    max-width: 33rem;
+    padding: clamp(17px, 3vw, 37px);
+    border: 1px solid #7f785d;
+    border-radius: 24px;
+    background: linear-gradient(145deg, #183449, #10263c 39%, #0f2438);
+    box-shadow: 0 15px 55px #0006;
+}
+@media (min-width: 901px) {
+    body.lakbay-theme .auth-page.auth-portal.auth-sign-in:has(#forgotPasswordSection:not([hidden])) .auth-showcase {
+        position: sticky;
+        top: 0;
+        height: 100svh;
+    }
+    .auth-sign-in:has(#forgotPasswordSection:not([hidden])) .recovery-showcase-caption { display: block; }
+}
+@media (max-width: 900px) {
+    body.lakbay-theme .auth-page.auth-portal.auth-sign-in:has(#forgotPasswordSection:not([hidden])) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    body.lakbay-theme .auth-page.auth-portal.auth-sign-in:has(#forgotPasswordSection:not([hidden])) .auth-showcase {
+        padding: 15px max(17px, calc((100% - 35rem) / 2));
+    }
+}
+.auth-sign-in #forgotPasswordSection .recovery-sign-in-link {
+    min-height: 44px;
+    margin-bottom: 14px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--lp-gold-soft);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+body.lakbay-theme .auth-sign-in #forgotPasswordSection .form-heading h2 {
+    font-size: clamp(2rem, 6vw, 2.9rem);
+    line-height: 1.15;
+}
+#resetPasswordTitle:focus { outline: none; }
+.auth-sign-in #forgotPasswordSection .email-reset-details {
+    padding: 0;
+    border: 0;
+    margin: 20px 0 0;
+}
+body.lakbay-theme .auth-sign-in #forgotPasswordForm {
+    padding-top: 20px;
+    border-top: 1px solid #4f6679;
+}
+.auth-sign-in #forgotPasswordForm .input-wrapper input { min-height: 56px; }
 .auth-sign-in .reset-flow-icon { color: var(--lp-gold-soft); background: var(--lp-surface-hover); border-color: var(--lp-gold); box-shadow: none; }
 .auth-sign-in .reset-back-button {
     min-height: 44px;
@@ -1918,4 +2141,146 @@ body.lakbay-theme .auth-sign-in .auth-form-container :is(.login-account-help, .s
 }
 @media (prefers-reduced-motion: reduce) {
     .login-method { transition: none; }
+}
+
+/* Center student registration in a single reading column. */
+.auth-page.auth-portal.auth-register {
+    display: block;
+    background: radial-gradient(ellipse at top, #213d4b, transparent 34rem), var(--lp-bg);
+}
+
+.register-site-header {
+    display: flex;
+    justify-content: center;
+    padding: clamp(16px, 3vw, 32px) 12px 0;
+}
+
+body.lakbay-theme .auth-page.auth-portal.auth-register .register-form-section {
+    min-height: 0;
+    padding: 16px clamp(12px, 4vw, 24px) 44px;
+    background: transparent;
+}
+
+.auth-register .form-heading {
+    text-align: center;
+}
+
+.auth-register .form-heading p {
+    max-width: 44ch;
+    margin-inline: auto;
+}
+
+@media (max-width: 480px) {
+    .auth-page.auth-register #studentRegisterForm .form-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.auth-register .register-name-row .optional {
+    margin-inline-start: 2px;
+    color: var(--lp-muted);
+    font-size: .75rem;
+}
+
+@media (min-width: 601px) {
+    .auth-page.auth-register #studentRegisterForm .register-name-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.auth-register .register-form-group {
+    display: grid;
+    min-width: 0;
+    gap: 14px;
+}
+
+.auth-register .register-form-group + .register-form-group {
+    border-block-start: 1px solid var(--lp-line);
+    padding-block-start: 16px;
+}
+
+body.lakbay-theme .auth-register .register-form-group > h2 {
+    margin: 0;
+    color: var(--lp-gold-soft);
+    font: 700 1rem/1.4 var(--lp-font-game);
+}
+
+.auth-register .form-heading {
+    padding: clamp(18px, 4vw, 32px) 12px;
+    border: 1px solid var(--lp-line);
+    border-radius: 14px;
+    background:
+        linear-gradient(180deg, #081a2dcc, #0c2236fa),
+        url("../assets/landing/hero-coastal-dawn.webp") center 54% / cover;
+}
+
+.register-compass {
+    display: block;
+    margin: 0 auto 10px;
+    padding: 8px;
+    border: 1px solid var(--lp-gold);
+    border-radius: 50%;
+    background: #f2d39a;
+}
+
+.register-progress {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 6px 12px;
+}
+
+.register-progress output {
+    color: var(--lp-muted);
+    font-size: .875rem;
+}
+
+.register-progress progress {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 10px;
+    accent-color: var(--lp-gold-soft);
+}
+
+.auth-register .register-progress:not([hidden]) ~ .register-form-group > h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.auth-register .register-checkpoint {
+    display: none;
+}
+
+.auth-register .register-progress:not([hidden]) ~ .register-form-group .register-checkpoint {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 1.25rem;
+    height: 1.25rem;
+    border: 1px solid var(--lp-gold);
+    border-radius: 50%;
+    color: transparent;
+}
+
+.auth-register .register-progress:not([hidden]) ~ .register-group-ready .register-checkpoint {
+    background: var(--lp-gold-soft);
+    color: var(--lp-action-ink);
+}
+
+.auth-register .registration-notice {
+    margin: 0;
+}
+
+body.lakbay-theme .auth-register .registration-notice h3 {
+    margin: 0 0 8px;
+    color: var(--lp-gold-soft);
+    font: 700 .875rem/1.5 var(--lp-font-game);
+}
+
+body.lakbay-theme .auth-register .input-wrapper input {
+    min-height: 44px;
+}
+
+body.lakbay-theme .auth-register .input-wrapper:focus-within {
+    border-color: var(--lp-gold);
 }

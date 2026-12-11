@@ -1,0 +1,42 @@
+﻿.guest-story-page { margin: 0; }
+.guest-story-page .guest-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: .5rem;
+    padding-inline: max(1rem, calc((100% - 1040px) / 2));
+    background: #10283c;
+    border-bottom: 1px solid #59757c;
+}
+.guest-story-page:has(#guestMap:not([hidden])) .guest-topbar { position: sticky; inset-block-start: 0; z-index: 8; }
+.guest-story-page.mission-quiz-web:not(:has(#quizResult:not([hidden]))) .guest-topbar { display: none; }
+.guest-story-page .guest-topbar .sidebar-logo { display:flex; align-items:center; width: auto; padding: 0; margin: 0; }
+#guestHome { flex-shrink: 0; min-height: 44px; }
+.guest-map-invitation {
+    display: flex; align-items: center; gap: clamp(12px, 3vw, 32px);
+    margin: 1rem 0 .65rem; padding: clamp(16px, 3vw, 28px);
+    border: 1px solid #69858a; border-inline-start: 4px solid #dcb876; border-radius: 14px;
+    background: radial-gradient(ellipse at top left, #315857, transparent 75%), #142f41;
+}
+.guest-map-invitation h2 { margin: 0 0 .35rem; color: #ffebc2; }
+.guest-map-actions { display:flex; flex-wrap:wrap; gap:.65rem; margin-top:1rem; }
+.guest-map-actions > button { width:auto; min-height:44px; margin:0; }
+.guest-map-heading .guest-save-note { font-size:.9rem; }
+@media (max-width: 540px) {
+    .guest-map-invitation { display:grid; grid-template-columns:48px 1fr; }
+    .guest-map-invitation > img { width:48px; height:auto; }
+    .guest-map-invitation > div { display:contents; }
+    .guest-map-invitation :is(p,.guest-map-actions) { grid-column:1 / -1; }
+    .guest-map-actions { margin:0; }
+}
+.guest-story-page .main-content { margin: 0; width: 100%; }
+.guest-story-page .story-page { margin: 1rem auto 2rem; }
+.guest-story-page [hidden] { display: none !important; }
+.guest-story-page .story-explore-choice summary { cursor: pointer; }
+.guest-story-page #guestEnd {
+    max-width: 46rem;
+    margin: 1.5rem auto;
+    padding: clamp(1rem, 4vw, 2rem);
+}
+#guestEnd .story-actions { display: flex; gap: 1rem; flex-wrap: wrap; }

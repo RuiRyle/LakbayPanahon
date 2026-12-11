@@ -1,7 +1,7 @@
 import {auth,db} from './firebase-config.js';
 import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {reload,getIdToken,sendEmailVerification} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
-import {applicationFields,safeEvidence,teacherEvidenceExpired} from './teacher-application-policy.js';
+import {applicationFields,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED} from './teacher-application-policy.js';
 function applicationSession(){const user=auth.currentUser;if(!user)throw Error('Sign in to manage your application.');return{user,check(){if(auth.currentUser!==user)throw Error('Your session changed. Sign in again.');}};}
 async function applicant(s){
  const p=await getDocFromServer(doc(db,'users',s.user.uid));s.check();
@@ -67,6 +67,9 @@ export async function saveTeacherApplication(values,{submit=false,file=null,remo
   const old=await tx.get(ref);s.check();const previous=old.exists()?old.data():null;
   if((previous?.revision||0)!==expectedRevision||(previous?.status||null)!==expectedStatus||(previous?.reviewId||null)!==expectedReviewId){
    throw Object.assign(Error('Your saved application changed while you were editing.'),{code:'teacher/stale-application'});
+  }
+  if(submit&&fields.applicantType==='general_teacher'&&!hasTeacherProof(previous,{file,removeEvidence})){
+   throw Error(TEACHER_EVIDENCE_REQUIRED);
   }
   const revision=expectedRevision+1;
   const data={...fields,userId:s.user.uid,email:s.user.email,emailVerified:s.user.emailVerified===true,revision,status:submit?'submitted':'draft',updatedAt:serverTimestamp(),evidenceRevision:previous?.evidenceRevision||0,evidenceName:previous?.evidenceName||'',evidenceUploadedAt:previous?.evidenceUploadedAt||null};

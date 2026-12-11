@@ -326,6 +326,8 @@ body.landing-page.page-visible:not([data-role]) > main { animation: none; }
     background: #10232d;
 }
 .landing-preview-artwork img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.landing-mission .landing-preview-artwork { aspect-ratio: 4 / 3; }
+.landing-mission .landing-preview-artwork img { min-width: 0; min-height: 0; }
 .landing-preview [role="tabpanel"]:focus-visible {
     outline: 2px solid var(--landing-gold-bright);
     outline-offset: 4px;
@@ -352,79 +354,6 @@ body.landing-page.page-visible:not([data-role]) > main { animation: none; }
     text-underline-offset: 5px;
 }
 .landing-page .landing-text-link:hover { text-decoration-color: currentColor; }
-
-.landing-clue {
-    display: grid;
-    grid-template-columns: minmax(0, .82fr) minmax(0, 1fr);
-    margin-top: clamp(38px, 6vw, 76px);
-    border: 1px solid var(--landing-frame);
-    border-radius: 16px;
-    background: var(--landing-night);
-}
-.landing-clue-art {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-height: 210px;
-    padding: 25px;
-    border-radius: 15px 0 0 15px;
-    background: radial-gradient(ellipse at 50% 48%, #405149, #18333c 54%, #122632 86%);
-}
-.landing-clue-art::before {
-    position: absolute;
-    inset: 10px;
-    border: 1px solid var(--landing-line);
-    border-radius: 9px;
-    pointer-events: none;
-    content: "";
-}
-.landing-clue-art img { width: min(100%, 390px); height: auto; filter: drop-shadow(0 16px 22px #030b156b); }
-.landing-clue-content { padding: clamp(22px, 4vw, 54px); }
-.landing-clue-content h2 { font-size: clamp(2rem, 3.5vw, 3.25rem); font-weight: 500; line-height: 1.1; letter-spacing: -.04em; }
-.landing-page .landing-clue-content h2 + p { margin-top: 12px; color: var(--landing-muted); }
-.landing-clue-form { margin-block: 16px 4px; }
-.landing-clue-form fieldset {
-    display: grid;
-    gap: 6px;
-    min-inline-size: 0;
-    margin: 0 0 12px;
-    padding: 0;
-    border: 0;
-}
-.landing-visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-.landing-clue-form label {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    padding: 8px 12px;
-    border: 1px solid var(--landing-line);
-    border-radius: 8px;
-    background: var(--landing-surface);
-    line-height: 1.4;
-}
-.landing-clue-form label:is(:hover, :has(:checked)) { border-color: var(--landing-frame); background: var(--landing-raised); }
-.landing-clue-form input { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: var(--landing-gold); }
-.landing-clue-form input:focus-visible { outline: 2px solid var(--landing-gold-bright); outline-offset: 3px; }
-.landing-page .landing-clue-feedback:not(:empty) {
-    margin-top: 12px;
-    padding: 8px 11px;
-    border-inline-start: 2px solid var(--landing-gold);
-    border-radius: 4px;
-    background: var(--landing-surface);
-    color: var(--landing-ink);
-}
-.landing-page .landing-clue-feedback[data-outcome="correct"]:not(:empty) {
-    border-color: #9ed2b5;
-    color: #c9edda;
-}
 
 .landing-history {
     border-block: 1px solid var(--landing-line);
@@ -836,9 +765,6 @@ body.landing-page.page-visible:not([data-role]) > main { animation: none; }
     .landing-guide-links a { align-items: center; min-height: 62px; }
     .landing-guide-links a + a { border-top-color: var(--landing-line); border-radius: 0; }
     .landing-mission-grid { grid-template-columns: minmax(0, 1fr); }
-    .landing-clue { grid-template-columns: minmax(0, 1fr); }
-    .landing-clue-art { min-height: 0; border-radius: 15px 15px 0 0; }
-    .landing-clue-art img { width: min(100%, 260px); }
     .landing-teacher-grid, .landing-faq-grid { grid-template-columns: minmax(0, 1fr); }
     .landing-museum-grid { grid-template: "intro" "display" "note" / minmax(0, 1fr); }
     .landing-exhibit-picker button { flex-direction: column; gap: 4px; min-height: 78px; font-size: .875rem; }
@@ -1131,7 +1057,7 @@ body.landing-page.page-visible:not([data-role]) > main { animation: none; }
     background: radial-gradient(ellipse at 50% 8%, #526052, #142a36 75%);
 }
 .landing-guide-mark .landing-guide-icon { width: 1.35rem; height: 1.35rem; color: var(--landing-gold); }
-.student-landing-page :is(.landing-preview, .landing-clue, .landing-start-panel) {
+.student-landing-page :is(.landing-preview, .landing-start-panel) {
     box-shadow: 0 20px 46px #060e1866, inset 0 0 0 1px #e8c88e17;
 }
 .student-landing-page .landing-header { border-bottom-color: #cbb17a47; }
@@ -1143,25 +1069,6 @@ body.landing-page.page-visible:not([data-role]) > main { animation: none; }
     border-radius: 19px;
     background: linear-gradient(150deg, #132d3a, #0d1e2b 70%);
 }
-.student-landing-page .landing-clue {
-    border-color: #d6b4777d;
-    background: linear-gradient(140deg, #15313a, #0b1923 70%);
-}
-.student-landing-page .landing-clue-art {
-    background:
-        radial-gradient(ellipse at 55% 46%, #9b754e57, transparent 58%),
-        linear-gradient(155deg, #233f41, #102633 85%);
-}
-.student-landing-page .landing-clue-form label { border-radius: 10px; }
-.student-landing-page .landing-clue-form[data-outcome="correct"] label:has(:checked) {
-    border-color: #8fc5ad;
-    background: #1d423e;
-}
-.student-landing-page .landing-clue-form[data-outcome="hint"] label:has(:checked) {
-    border-color: #d4b178;
-    background: #3d3831;
-}
-
 .student-landing-page :is(.landing-history, .landing-student-workspace, .landing-faq) {
     --landing-ink: #162e38;
     --landing-muted: #475861;
@@ -1465,9 +1372,6 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
     .student-landing-page .landing-intro > h1 { animation-delay: 75ms; }
     .student-landing-page .landing-intro > .landing-hero-copy { animation-delay: 150ms; }
     .student-landing-page .landing-intro > .landing-actions { animation-delay: 225ms; }
-    .student-landing-page:not(.lakbay-reduce-motion) .landing-clue-feedback:not(:empty) {
-        animation: student-landing-arrive 240ms ease-out both;
-    }
     .student-landing-page:not(.lakbay-reduce-motion) .landing-preview [role="tabpanel"]:not([hidden]) .landing-preview-caption {
         animation: student-landing-arrive 230ms ease-out both;
     }
@@ -1484,7 +1388,7 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
     .student-landing-page:not(.lakbay-reduce-motion) :is(.landing-button, .landing-guide-links a):active { translate: 0 1px; }
     @supports (animation-timeline: view()) {
         .student-landing-page:not(.lakbay-reduce-motion)
-            :is(.landing-preview, .landing-clue, .landing-topics li, .landing-museum-display,
+            :is(.landing-preview, .landing-topics li, .landing-museum-display,
                 .landing-tool-list li, .landing-teacher-example, .landing-start-panel):not(:focus-within) {
             animation: student-landing-arrive linear both;
             animation-timeline: view();
@@ -1522,4 +1426,96 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
 @keyframes student-landing-progress {
     from { scale: 0 1; }
     to { scale: 1 1; }
+}
+
+.student-landing-page .landing-hero {
+    background: radial-gradient(ellipse at 85% 5%, #224249, transparent 64%), var(--landing-base);
+}
+.student-landing-page .landing-hero::after { content: none; }
+.student-landing-page .landing-hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    align-items: center;
+    gap: clamp(24px, 5vw, 72px);
+    min-height: 0;
+    padding-block: clamp(24px, 3.2vw, 46px) 22px;
+}
+.student-landing-page .landing-hero h1 {
+    font-size: clamp(3rem, 5.6vw, 5.8rem);
+    text-wrap: balance;
+}
+.student-landing-page .landing-hero-art {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+    border: 1px solid #9a8061;
+    border-radius: 24px 24px 24px 6px;
+    box-shadow: 0 16px 36px #050f17a3;
+}
+.student-landing-page .landing-hero-art img { object-position: 69% center; }
+.landing-entry-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    padding-block-end: clamp(24px, 4vw, 52px);
+}
+.landing-entry-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .7rem;
+    min-width: 0;
+    padding: clamp(16px, 2vw, 24px);
+    border: 1px solid var(--landing-line);
+    border-radius: 16px;
+    background: #122831;
+}
+.landing-entry-card:first-child {
+    border-color: #a58a58;
+    background: linear-gradient(125deg, #223f3e, #152c35);
+}
+.landing-entry-heading { display: flex; align-items: center; gap: .7rem; }
+.landing-entry-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    border: 1px solid #8e7851;
+    border-radius: 11px;
+    color: var(--landing-gold);
+    background: #10252e;
+}
+.landing-entry-card h2 { margin: 0; font-size: clamp(1.28rem, 2.05vw, 1.8rem); line-height: 1.14; }
+.landing-entry-card p { max-width: 48ch; margin: 0; color: var(--landing-muted); line-height: 1.5; }
+.landing-entry-card .landing-entry-requirement { color: var(--landing-gold); font-size: .875rem; font-weight: 700; }
+.landing-entry-card .landing-button { min-height: 44px; margin-top: auto; text-align: start; }
+
+@media (max-width: 760px) {
+    .student-landing-page .landing-hero-inner { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-block-end: 18px; }
+    .student-landing-page .landing-hero h1 { font-size: clamp(2.85rem, 9.6vw, 4.75rem); text-wrap: initial; }
+    .student-landing-page .landing-hero-art { aspect-ratio: 2 / 1; border-radius: 16px; }
+    .student-landing-page .landing-hero-art img { object-position: center 45%; }
+    .landing-entry-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.landing-mission-steps {
+    display: grid;
+    gap: .9rem;
+    margin-block: 1.2rem 0;
+    padding-inline-start: 1.75rem;
+    color: var(--landing-muted);
+    line-height: 1.55;
+}
+.landing-mission-steps li { padding-inline-start: .55rem; border-inline-start: 1px solid var(--landing-line); }
+.landing-mission-steps strong, .landing-mission-steps span { display: block; }
+.landing-mission-steps li::marker,
+.landing-mission-steps strong { color: var(--landing-gold); }
+.landing-preview-label {
+    margin: 0 0 .7rem;
+    color: var(--landing-muted);
+    font-size: .9rem;
 }

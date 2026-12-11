@@ -8,12 +8,12 @@ import { validateTradeActivity, evaluateTradePlan } from './story-trade.js';
 import { stableDraftVersion } from "./quiz-draft-policy.js";
 import { mountLearningNavigation } from "./learning-navigation.js";
 import { minimumMissionCorrect, requireMissionPolicy } from "./mission-assessment.js";
-import { learningDraft, draftStatus, restartControl } from "./learning-draft.js";
+import { learningDraft, draftStatus } from "./learning-draft.js";
+import { onVerifiedStudentChange } from "./auth-guard.js";
 
 
 import { db, auth } from "./firebase-config.js";
 import { requireLearningAccess, LearningAccessError } from "./learning-access.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
 
 import {
     collection,
@@ -21,7 +21,8 @@ import {
     getDoc,
     getDocs,
     query,
-    where
+    where,
+    setDoc
 } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
 
 /* =========================================================
@@ -41,28 +42,16 @@ const retryStoryLoadButton = $("retryStoryLoadButton");
 let storySessionGeneration = 0;
 let storyLoadPending = false;
 let storyUserId = null;
+let storyClassId = null;
+let storyClassJoinedAt = null;
 let storyDraft = null, storyDraftReady = false;
+let readingPosition = null;
+let scenePage = null;
+const reachedScenes = new Set();
 const storyDraftStatus = draftStatus(document.getElementById("storyContent"));
-const restartStoryButton = restartControl(document.getElementById("storyContent"), "Start Lesson Over", async () => {
-    if (!auth.currentUser || storyLoadPending) return;
-    const generation = storySessionGeneration;
-    storyDraftReady = false;
-    try {
-        await storyDraft.clear();
-        if (generation !== storySessionGeneration) return;
-        await loadStory();
-    } catch {
-        if (generation !== storySessionGeneration) return;
-        storyDraft = learningDraft("story", chapterId, missionId, storyDraftStatus);
-        storyDraftReady = true;
-        storyDraftStatus.textContent = "Could not restart. Your current lesson is still available. Try again.";
-    }
-});
 storyDraftStatus.classList.add("story-draft-status");
 storyDraftStatus.retryButton.classList.add("story-draft-retry");
-restartStoryButton.classList.add("story-restart-button");
-const storyProgressActions = document.getElementById("storyProgressActions");
-storyProgressActions?.append(storyDraftStatus, storyDraftStatus.retryButton, restartStoryButton);
+document.getElementById("storyCheckpointStatus").append(storyDraftStatus, storyDraftStatus.retryButton);
 let storyContentVersion = "";
 let loadedStoryMission = null;
 let storyGuideUser = null;
@@ -80,7 +69,6 @@ const storyMissionTitle = $("storyMissionTitle");
 const storyChapterTitle = $("storyChapterTitle");
 
 const storyReadingCard = $("storyReadingCard");
-const sceneLabel = $("sceneLabel");
 const sceneTitle = $("sceneTitle");
 const storyText = $("storyText");
 
@@ -140,7 +128,7 @@ const quickCheckFeedbackTitle = $("quickCheckFeedbackTitle");
 const quickCheckFeedbackText = $("quickCheckFeedbackText");
 
 const sceneProgressText = $("sceneProgressText");
-const storyProgressFill = $("storyProgressFill");
+const storyProgress = $("storyProgress");
 
 const continueStoryButton = $("continueStoryButton");
 const previousStoryButton = $("previousStoryButton");
@@ -456,13 +444,28 @@ async function loadStory() {
         }
         storyDraft?.close();
         storyDraftReady = false;
-        storyDraft = reviewTopic ? null : learningDraft("story", chapterId, missionId, storyDraftStatus);
+        const classId = storyClassId;
+        storyDraft = reviewTopic ? null : learningDraft("story", chapterId, missionId, storyDraftStatus, {
+            onSaved(record) {
+                const { checkpoint } = record.state;
+                if (!classId || record.state.classId !== classId || !checkpoint) return;
+                return setDoc(doc(db, 'classes', classId, 'storyCheckpoints', loadingUser.uid, 'missions', missionId), {
+                    chapterId, checkpoint, updatedAt: record.updatedAt
+                });
+            }
+        });
         const savedDraft = reviewTopic ? null : await storyDraft.read();
         if (!isCurrent()) return;
         const existingLessonScenes = scenes.map(({ clueHunt, ...scene }) => scene);
         storyContentVersion = stableDraftVersion(existingLessonScenes).split("").reduce((hash,char) => Math.imul(hash ^ char.charCodeAt(0),16777619),2166136261).toString();
         currentSceneIndex = 0;
         let restoredScene = false;
+        let movedCheckpoint = false;
+        readingPosition = null;
+        reachedScenes.clear();
+        if (savedDraft?.classId === classId && savedDraft.classJoinedAt === storyClassJoinedAt) {
+            for (const id of savedDraft.reachedSceneIds || []) reachedScenes.add(id);
+        }
 
         reviewSavePending=null;
         storyTradePlans.clear();storyRoutePlans.clear();storyExhibitPlans.clear();
@@ -484,25 +487,33 @@ async function loadStory() {
             for(const [id,plan] of Object.entries(savedDraft.tradePlans||{}))if(scenes.some(scene=>scene.id===id&&scene.tradeActivity))storyTradePlans.set(id,plan);
             for(const [id,plan] of Object.entries(savedDraft.routePlans||{}))if(scenes.some(scene=>scene.id===id&&scene.routeActivity))storyRoutePlans.set(id,plan);
             for(const [id,plan] of Object.entries(savedDraft.exhibitPlans||{}))if(scenes.some(scene=>scene.id===id&&scene.exhibitActivity))storyExhibitPlans.set(id,plan);
+        }
+        if (savedDraft?.sceneId) {
             const index = scenes.findIndex(scene=>scene.id===savedDraft.sceneId);
             if (index >= 0) {
                 currentSceneIndex = index;
                 restoredScene = true;
+                readingPosition = savedDraft.version === storyContentVersion ? savedDraft.readingPosition : null;
+            } else {
+                const number = savedDraft.checkpoint?.current?.number;
+                const savedNumber = Number.isInteger(number) ? number : 1;
+                currentSceneIndex = Math.max(0, Math.min(savedNumber-1, scenes.length-1));
+                restoredScene = movedCheckpoint = true;
             }
         }
-        restartStoryButton.hidden = !savedDraft;
         storyCompleteSection.hidden = true;
         storyCompleteSection.classList.remove('lesson-dossier-arrival');
         storyReadingCard.hidden = false;
 
-        displayScene();
+        const savedPage = savedDraft?.version === storyContentVersion && savedDraft.sceneId === getCurrentScene()?.id
+            ? savedDraft.scenePage : null;
+        displayScene(readingPosition, savedPage);
         const savedLessonWasCompletedBeforeClueHunt = savedDraft?.completed === true && !savedDraft?.clueHuntVersions;
         if (savedDraft?.version === storyContentVersion && savedDraft.completed === true &&
             scenes.every(scene=>isSceneExploreComplete(scene) && (savedLessonWasCompletedBeforeClueHunt || isSceneClueHuntComplete(scene)) && isStoryDecisionComplete(scene) && (!sceneHasQuickCheck(scene) || completedQuickChecks.has(scene.id)))) {
             storyReadingCard.hidden = true;
             storyCompleteSection.hidden = false;
-            storyProgressFill.style.width = "100%";
-            sceneProgressText.textContent = "Completed";
+            updateStoryProgress(true);
             loadLessonQuizInfo();
         }
 
@@ -514,7 +525,9 @@ async function loadStory() {
         if (restoredScene && !storyReadingCard.hidden) {
             const resume = document.createElement('p');
             resume.className = 'lesson-resume-note';
-            resume.textContent = `Resuming scene ${currentSceneIndex + 1} of ${scenes.length}`;
+            resume.textContent = movedCheckpoint
+                ? `This story changed. Your saved scene is no longer available. Continue at Scene ${currentSceneIndex + 1} of ${scenes.length}.`
+                : 'Back at your saved place';
             resume.tabIndex = -1;
             sceneTitle.before(resume);
             storyReadingCard.classList.add('lesson-resumed');
@@ -540,7 +553,16 @@ async function loadStory() {
    DISPLAY SCENE
    ========================================================= */
 
-function displayScene() {
+function updateStoryProgress(completed = false) {
+    storyProgress.max = scenes.length;
+    storyProgress.value = completed ? scenes.length : currentSceneIndex + 1;
+    sceneProgressText.textContent = completed
+        ? `Story finished · ${scenes.length} of ${scenes.length} scenes`
+        : `Scene ${currentSceneIndex + 1} of ${scenes.length}`;
+
+}
+
+function displayScene(savedReading = null, savedPage = null) {
     storyReadingCard.classList.remove('lesson-resumed');
     storyReadingCard.querySelector('.lesson-resume-note')?.remove();
     if (previousStoryButton) previousStoryButton.disabled=currentSceneIndex===0;
@@ -552,7 +574,10 @@ function displayScene() {
 
 resetStoryAiExplanation();
 
-    document.dispatchEvent(new CustomEvent('mission-scene-start'));
+    reachedScenes.add(scene.id);
+    readingPosition = savedReading;
+    scenePage = savedPage;
+    document.dispatchEvent(new CustomEvent('mission-scene-start', {detail: {reading: savedReading, page: savedPage}}));
     const sceneNumber = currentSceneIndex + 1;
     const setting=document.getElementById('storySceneContext');
     if(setting){
@@ -562,12 +587,6 @@ resetStoryAiExplanation();
         }
         setting.hidden = !setting.childElementCount;
     }
-    const totalScenes = scenes.length;
-    
-    const trail=document.getElementById('storySceneTrail');
-    if(trail){trail.replaceChildren();for(const [index,entry] of scenes.entries()){const marker=document.createElement('li');marker.textContent=String(index+1);marker.title=entry.title||'Scene '+(index+1);marker.setAttribute('aria-label','Scene '+(index+1)+': '+(entry.title||'Learning scene'));if(index===currentSceneIndex)marker.setAttribute('aria-current','step');trail.append(marker);}}
-    sceneLabel.textContent = `Scene ${sceneNumber}`;
-
     sceneTitle.textContent =
         clean(scene.title) || `Scene ${sceneNumber}`;
 
@@ -586,11 +605,7 @@ resetStoryAiExplanation();
     displayHistoricalInsight(scene);
     displayQuickCheck(scene);
 
-    sceneProgressText.textContent =
-        `Scene ${sceneNumber} of ${totalScenes}`;
-
-    storyProgressFill.style.width =
-        `${(sceneNumber / totalScenes) * 100}%`;
+    updateStoryProgress();
 
     updateContinueButton(scene);
 
@@ -1518,9 +1533,44 @@ function renderStoryTrade(scene){
 }
 
 function saveStoryPlace(scene, completed) {
-    if(reviewTopic)return;
-    if (storyDraftReady) storyDraft?.save({version: storyContentVersion, sceneId: scene.id, completed, quickChecks: [...completedQuickChecks], decisions: [...completedStoryDecisions], clueHunts: [...completedClueHunts], clueHuntVersions: Object.fromEntries(scenes.filter(item=>getClueHunt(item)).map(item=>[item.id,stableDraftVersion(getClueHunt(item))])), tradePlans: Object.fromEntries(storyTradePlans), routePlans: Object.fromEntries(storyRoutePlans), exhibitPlans: Object.fromEntries(storyExhibitPlans), explored: Object.fromEntries([...exploredSceneItems].map(([id,items])=>[id,[...items]]))});
+    if (!storyDraftReady || !scene) return;
+    const describe = (entry, index) => ({
+        id: entry.id, number: index + 1, title: (clean(entry.title) || `Scene ${index + 1}`).slice(0, 200)
+    });
+    const furthest = scenes.findLastIndex(entry => reachedScenes.has(entry.id));
+    const checkpoint = {
+        current: describe(scene, currentSceneIndex),
+        furthest: describe(scenes[furthest], furthest),
+        total: scenes.length,
+        part: scenePage?.number ?? null,
+        parts: scenePage?.total ?? 0,
+        completed
+    };
+    storyDraft.save({
+        version: storyContentVersion, sceneId: scene.id, classId: storyClassId, classJoinedAt: storyClassJoinedAt, completed,
+        checkpoint, readingPosition, scenePage, reachedSceneIds: [...reachedScenes],
+        quickChecks: [...completedQuickChecks], decisions: [...completedStoryDecisions], clueHunts: [...completedClueHunts],
+        clueHuntVersions: Object.fromEntries(scenes.filter(item=>getClueHunt(item)).map(item=>[item.id,stableDraftVersion(getClueHunt(item))])),
+        tradePlans: Object.fromEntries(storyTradePlans), routePlans: Object.fromEntries(storyRoutePlans),
+        exhibitPlans: Object.fromEntries(storyExhibitPlans),
+        explored: Object.fromEntries([...exploredSceneItems].map(([id,items])=>[id,[...items]]))
+    });
 }
+
+document.addEventListener('mission-reading-state', event => {
+    const {index, total, expanded} = event.detail;
+    readingPosition = total > 0 ? {index, total, expanded} : null;
+});
+document.addEventListener('mission-page-state', event => {
+    const next = event.detail;
+    const scene = getCurrentScene();
+    if (storyReadingCard.hidden || scene?.id !== next.sceneId) return;
+    if (scenePage?.section === next.section && scenePage.number === next.number && scenePage.total === next.total) {
+        return;
+    }
+    scenePage = next;
+    saveStoryPlace(scene, false);
+});
 function updateContinueButton(scene) {
     syncStoryTrade(scene);
     if(scene?.routeActivity){const host=document.getElementById("storyRouteActivity");if(host&&host.dataset.explored!==String(isSceneExploreComplete(scene)))renderStoryRoute(scene);if(sceneHasDecision(scene))storyDecision.hidden=!isSceneRouteComplete(scene);}
@@ -1700,8 +1750,7 @@ if (continueStoryButton) {
         saveStoryPlace(scene, true);
         loadLessonQuizInfo();
 
-        storyProgressFill.style.width = "100%";
-        sceneProgressText.textContent = "Completed";
+        updateStoryProgress(true);
 
         scrollToSection(storyCompleteSection);
         storyCompleteSection.querySelector('h2')?.focus({preventScroll:true});
@@ -1730,12 +1779,15 @@ if (quizButton) {
    ========================================================= */
 
 let storyLoadStarted = false;
-onAuthStateChanged(auth, (user) => {
+onVerifiedStudentChange(session => {
+    const user = session?.user;
     if (!user) {
         storyDraft?.close();
         storyDraftReady = false;
         storySessionGeneration++;
         storyUserId = null;
+        storyClassId = null;
+        storyClassJoinedAt = null;
         loadedStoryMission = null;
         quizInfoRequest++;
         storyLoadPending = false;
@@ -1745,6 +1797,8 @@ onAuthStateChanged(auth, (user) => {
         showError("Please sign in to access this story.");
         return;
     }
+    storyClassId = session.classId;
+    storyClassJoinedAt = session.classJoinedAt ?? null;
     if (storyUserId !== user.uid) {
         storyUserId = user.uid;
         storySessionGeneration++;

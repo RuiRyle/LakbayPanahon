@@ -93,6 +93,41 @@ function assessmentStore(db, timestamp) {
     })
   };
 }
+// Match the Monday midnight boundary in Philippine time.
+function weeklyLeaderboardKey(now) {
+  const localDay = Math.floor((now + 8 * 3600000) / 86400000);
+  return (localDay - (localDay + 3) % 7) * 10001;
+}
+
+async function recordLeaderboardCompletion(tx, uid, profile, level, now) {
+  const scorePath = 'studentLeaderboardScores/' + uid;
+  const score = await tx.get(scorePath);
+  const week = weeklyLeaderboardKey(now);
+  const total = score?.week === week ? score.total + 1 : 1;
+  const verifiedRankingKey = week + total;
+  const slot = await tx.get('studentClassSlots/' + uid);
+  if (id(slot?.classId)) {
+    const classId = slot.classId;
+    const membership = await tx.get('classMembers/' + own(uid, classId));
+    const classroom = await tx.get('classes/' + classId);
+    if (membership?.status === 'active' && membership.userId === uid && membership.classId === classId && active(classroom)) {
+      const cosmetics = await tx.get('studentCosmetics/' + uid);
+      const path = 'classes/' + classId + '/classmates/' + uid;
+      const existing = await tx.get(path);
+      const displayName = [profile.displayName, profile.firstName, profile.name]
+        .find(name => typeof name === 'string' && name.trim())?.trim().slice(0, 60);
+      tx.set(path, {
+        displayName: displayName || existing?.displayName || 'Player ' + digest([classId, uid]).slice(0, 6).toUpperCase(),
+        avatarId: profile.avatarId || '',
+        frameId: cosmetics?.frameId || 'none',
+        level,
+        verifiedRankingKey
+      });
+    }
+  }
+  tx.set(scorePath, { week, total, verifiedRankingKey });
+}
+
 function createAssessmentService(store, {
   clock = Date.now,
   newId = randomUUID,
@@ -618,6 +653,7 @@ function createAssessmentService(store, {
           bestScore = Math.max(progress?.bestScore || 0, score),
           timestamp = tx.stamp();
         let streak = integer(profile.learningStreak) ? profile.learningStreak : 0;
+        if (firstCompletion && a.kind === 'mission') await recordLeaderboardCompletion(tx, uid, profile, level, clock());
         if (firstCompletion) {
           const record = {
             userId: uid,

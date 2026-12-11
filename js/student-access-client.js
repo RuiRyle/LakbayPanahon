@@ -5,7 +5,7 @@ import { studentAccessConfiguration, studentAccessEndpoint } from './student-acc
 
 export async function studentAccessRequest(data) {
     const config = await studentAccessConfiguration();
-    if (!config || (data.action === 'register' && !config.selfSignup)) throw new Error('Student account access is unavailable. Try again shortly.');
+    if (!config) throw new Error('Student account access is unavailable. Try again shortly.');
     if (config.siteKey) await verifyAppCheck(config.siteKey);
     const service = config.emulator ? functions : getFunctions(app, studentAccessEndpoint);
     const result = await httpsCallable(service, 'studentClassroomAccess', { timeout: 15000 })(data);

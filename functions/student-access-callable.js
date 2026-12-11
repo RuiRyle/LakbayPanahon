@@ -3,6 +3,7 @@
 const { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } = require('node:crypto');
 const { promisify } = require('node:util');
 const { HttpsError } = require('firebase-functions/v2/https');
+const { recoveryCredentials, matchesAnswer, queueGuardianMail } = require('./student-self-recovery');
 
 const deriveKey = promisify(scrypt);
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -10,16 +11,15 @@ const formatCode = hex => hex.toUpperCase().match(/.{6}/g).join('-');
 const newCode = () => formatCode(randomBytes(12).toString('hex'));
 const normalizeCode = value => typeof value === 'string' && value.length <= 40 ? value.replace(/[\s-]/g, '').toUpperCase() : '';
 const validPathId = value => typeof value === 'string' && /^[\w-]{1,128}$/.test(value);
-const unavailable = () => new HttpsError('permission-denied', 'Check your username and passphrase or code. If you forgot your passphrase, use your backup key.');
+const unavailable = () => new HttpsError('permission-denied', 'Check the details you entered and try again.');
 const noClass = () => new HttpsError('permission-denied', 'Choose an active classroom you manage.');
 const checkPassword = value => typeof value === 'string' && value.length > 0 && value.length <= 600;
 const codeHash = code => digest(normalizeCode(code));
 const windowMs = 15 * 60 * 1000;
 const resetClaimMs = 2 * 60 * 1000;
 const recoveryReceiptMs = 15 * 60 * 1000;
-const timings = { setup: 7 * 86400_000, reset: 30 * 60_000 };
-const resetInProgress = () => new HttpsError('failed-precondition', 'A passphrase reset is in progress. Wait a moment and try again.');
-const usernameAvailableError = () => new HttpsError('already-exists', 'That username is taken. Choose another one.');
+const resetCodeLifetimeMs = 30 * 60_000;
+const resetInProgress = () => new HttpsError('failed-precondition', 'A password reset is in progress. Wait a moment and try again.');
 const usernamePattern = /^[a-z][a-z0-9_-]{2,19}$/;
 const legacyIdPattern = /^LP[A-F0-9]{12}$/;
 const requestIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -30,28 +30,18 @@ function normalizedUsername(value) {
 }
 
 function passphraseFor(value) {
-    if (!checkPassword(value) || Array.from(value.trim()).length < 15) {
-        throw new HttpsError('invalid-argument', 'Use at least 15 characters. A phrase made of several words is easier to remember.');
+    if (!checkPassword(value) || Array.from(value.trim()).length < 8) {
+        throw new HttpsError('invalid-argument', 'Use at least 8 characters. A phrase made of several words is easier to remember.');
     }
     return value;
 }
 
-function studentName(value, optional = false) {
-    const name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
-    if ((!optional && !name) || name.length > 100 || /[\u0000-\u001f\u007f]/.test(name)) {
-        throw new HttpsError('invalid-argument', 'Enter a first and last name of up to 100 characters each.');
-    }
-    return name;
-}
-
-function studentAccessHandler({ db, auth, timestamp, now = Date.now, clientAddress = request => request.ip }) {
+function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMail = false, clientAddress = request => request.ip }) {
     const ref = (collection, id) => db.collection(collection).doc(id);
     const accountRef = id => ref('studentAccessAccounts', id);
     const usernameRef = username => ref('studentAccessUsernames', digest('student-username:' + username));
 
     async function lookupStudent(value) {
-        const legacy = normalizeCode(value);
-        if (legacyIdPattern.test(legacy)) return 'LP-' + legacy.slice(2);
         const username = normalizedUsername(value);
         if (!username) return null;
         const id = (await usernameRef(username).get()).data()?.studentId;
@@ -105,25 +95,9 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, clientAddre
     }
 
     const hasResetClaim = account => account?.resetClaimUntil > now();
+    const usesSelfRecovery = account => Boolean(account?.recoveryQuestion || account?.guardianEmail);
     const activeStudent = profile => profile?.role === 'student' && profile.status === 'active';
     const classMember = (member, uid, classId) => member?.status === 'active' && member.userId === uid && member.classId === classId;
-
-    const codeFields = (code, kind) => ({ codeHash: codeHash(code), codeExpires: now() + timings[kind] });
-
-    async function issue(data, identity) {
-        await limit('issue', identity.uid, 60);
-        const id = 'LP-' + randomBytes(6).toString('hex').toUpperCase();
-        const code = newCode();
-        const fields = codeFields(code, 'setup');
-        await db.runTransaction(async tx => {
-            await teacherClass(tx, data.classId, identity);
-            tx.create(accountRef(id), {
-                ...fields, classId: data.classId, teacherId: identity.uid,
-                uid: 'lp_student_' + randomBytes(18).toString('hex'), status: 'setup', createdAt: timestamp()
-            });
-        });
-        return { studentId: id, code, kind: 'setup', expiresAt: fields.codeExpires };
-    }
 
     async function reissue(data, identity, studentId) {
         await limit('reissue', identity.uid, 25);
@@ -132,20 +106,15 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, clientAddre
             await teacherClass(tx, data.classId, identity);
             const target = accountRef(studentId);
             const record = (await tx.get(target)).data();
-            const kind = record?.status === 'active' ? 'reset' : 'setup';
-            if (!record) throw unavailable();
+            if (record?.status !== 'active' || !record.username || usesSelfRecovery(record)) throw unavailable();
             if (hasResetClaim(record)) throw resetInProgress();
-            if (kind === 'setup') {
-                if (record.classId !== data.classId || record.teacherId !== identity.uid) throw unavailable();
-            } else {
-                const [member, profile] = await Promise.all([
-                    tx.get(ref('classMembers', record.uid + '_' + data.classId)), tx.get(ref('users', record.uid))
-                ]);
-                if (!classMember(member.data(), record.uid, data.classId) || !activeStudent(profile.data())) throw unavailable();
-            }
-            const fields = codeFields(code, kind);
+            const [member, profile] = await Promise.all([
+                tx.get(ref('classMembers', record.uid + '_' + data.classId)), tx.get(ref('users', record.uid))
+            ]);
+            if (!classMember(member.data(), record.uid, data.classId) || !activeStudent(profile.data())) throw unavailable();
+            const fields = { codeHash: codeHash(code), codeExpires: now() + resetCodeLifetimeMs };
             tx.update(target, { ...fields, classId: data.classId, teacherId: identity.uid });
-            return { ...(record.username ? { username: record.username } : { studentId }), code, kind, expiresAt: fields.codeExpires };
+            return { username: record.username, code, kind: 'reset', expiresAt: fields.codeExpires };
         });
     }
 
@@ -163,62 +132,106 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, clientAddre
         return { token: await auth.createCustomToken(record.uid) };
     }
 
-    async function register(request) {
-        if (request.auth) throw new HttpsError('failed-precondition', 'Sign out of your current account before creating another one.');
-        const { data } = request;
-        const key = data.registrationKey;
-        if (typeof key !== 'string' || !requestIdPattern.test(key)) {
-            throw new HttpsError('invalid-argument', 'Reload the signup page and try again.');
-        }
-        const passphrase = passphraseFor(data.passphrase);
-        const username = normalizedUsername(data.username);
-        if (!username) throw new HttpsError('invalid-argument', 'Choose a username of 3 to 20 characters. Start with a letter and use letters, numbers, hyphens, or underscores.');
-        const names = {
-            firstName: studentName(data.firstName), middleName: studentName(data.middleName, true), lastName: studentName(data.lastName)
-        };
-        const address = request.rawRequest ? clientAddress(request.rawRequest) : null;
-        await limit('student-registration', address || 'unknown', 30);
+    async function reserveGuardianMail(tx, email) {
+        const bucket = ref('studentAccessLimits', digest('guardian-recipient:' + email));
+        const current = (await tx.get(bucket)).data();
+        const time = now();
+        const active = current?.until > time;
+        const count = active ? current.count : 0;
+        if (count >= 4) return false;
+        const until = active ? current.until : time + 60 * 60_000;
+        tx.set(bucket, { count: count + 1, until, expiresAt: new Date(until) });
+        return true;
+    }
 
-        const registrationHash = digest('student-registration:' + key);
+    async function register(request, address) {
+        if (request.auth) throw new HttpsError('failed-precondition', 'Log out before creating a student account.');
+        const data = request.data;
+        const username = normalizedUsername(data.username);
+        const passphrase = passphraseFor(data.passphrase);
+        if (!username || typeof data.registrationKey !== 'string' || !requestIdPattern.test(data.registrationKey)) {
+            throw new HttpsError('invalid-argument', 'Use 3 to 20 letters, numbers, hyphens or underscores. Start with a letter.');
+        }
+        const names = {};
+        for (const field of ['firstName', 'middleName', 'lastName']) {
+            const value = typeof data[field] === 'string' ? data[field].trim() : '';
+            if ((!value && field !== 'middleName') || value.length > 80 || /[\p{C}]/u.test(value)) {
+                throw new HttpsError('invalid-argument', 'Check your first, middle and last names.');
+            }
+            names[field] = value;
+        }
+        await limit('student-registration', address, 60);
+        const registrationHash = digest('student-registration:' + data.registrationKey);
         const studentId = 'LP-' + registrationHash.slice(0, 12).toUpperCase();
         const target = accountRef(studentId);
-        const usernameEntry = usernameRef(username);
-        // A retry in the same form can recover the original backup key after
-        // verifying the passphrase. Neither the key nor its source goes in the database.
-        const recoveryCodeFor = hash => formatCode(createHmac('sha256', Buffer.from(hash, 'hex'))
-            .update('student-registration-recovery:' + key).digest('hex').slice(0, 24));
-        async function resume(record) {
-            if (record.registrationHash !== registrationHash) {
-                throw new HttpsError('failed-precondition', 'Reload the signup page and try again.');
-            }
-            if (record.username !== username) throw new HttpsError('failed-precondition', 'To finish this account, use the same username you first submitted.');
-            const { token } = await signIn(record, studentId, passphrase).catch(error => {
-                if (error.code !== 'permission-denied') throw error;
-                throw new HttpsError('permission-denied', 'If you are retrying signup, enter the same passphrase you submitted the first time.');
-            });
-            const recoveryCode = recoveryCodeFor(record.hash);
-            return { token, username, ...(record.recoveryHash === codeHash(recoveryCode) ? { recoveryCode } : {}) };
-        }
-
+        const entry = usernameRef(username);
+        const resume = async account => {
+            if (account.username !== username || account.registrationHash !== registrationHash) throw unavailable();
+            await verifyPassphrase(account, passphrase);
+            return { username, guardianPending: Boolean(account.guardianEmail && !account.guardianVerified),
+                ...(account.recoveryQuestion ? { recoveryQuestion: account.recoveryQuestion } : {}) };
+        };
         const existing = (await target.get()).data();
         if (existing) return resume(existing);
+        const recovery = await recoveryCredentials(data, guardianMail);
         const uid = 'lp_student_' + randomBytes(18).toString('hex');
         const salt = randomBytes(16).toString('hex');
         const hash = (await deriveKey(passphrase, salt, 64)).toString('hex');
-        const recoveryCode = recoveryCodeFor(hash);
-        // Sign before saving so a signing failure cannot strand a new account.
-        const token = await auth.createCustomToken(uid);
-        const existingAfterRace = await db.runTransaction(async tx => {
-            const [account, reserved] = await Promise.all([tx.get(target), tx.get(usernameEntry)]);
-            const previous = account.data();
-            if (previous) return previous;
-            if (reserved.exists) throw usernameAvailableError();
+        const previous = await db.runTransaction(async tx => {
+            const [account, reserved] = await Promise.all([tx.get(target), tx.get(entry)]);
+            if (account.exists) return account.data();
+            if (reserved.exists) throw new HttpsError('already-exists', 'That username is taken. Try another one.');
+            const code = recovery.guardianEmail ? newCode() : null;
+            const expires = now() + resetCodeLifetimeMs;
+            if (code && !await reserveGuardianMail(tx, recovery.guardianEmail)) {
+                throw new HttpsError('resource-exhausted', 'Too many email requests. Try again in an hour.');
+            }
             tx.create(ref('users', uid), { ...names, role: 'student', status: 'active', studentId, username, createdAt: timestamp() });
-            tx.create(target, { uid, status: 'active', salt, hash, username, registrationHash, recoveryHash: codeHash(recoveryCode), createdAt: timestamp() });
-            tx.create(usernameEntry, { studentId });
+            tx.create(target, { ...recovery, uid, username, status: 'active', salt, hash, registrationHash,
+                createdAt: timestamp(),
+                ...(code ? { guardianVerificationHash: codeHash(code), guardianVerificationExpires: expires,
+                    guardianMailSentAt: now() } : {}) });
+            tx.create(entry, { studentId });
+            if (code) queueGuardianMail(db, tx, { email: recovery.guardianEmail, username, code, mode: 'guardian-confirm', expires });
             return null;
         });
-        return existingAfterRace ? resume(existingAfterRace) : { token, username, recoveryCode };
+        return previous ? resume(previous) : { username, guardianPending: Boolean(recovery.guardianEmail),
+            ...(recovery.recoveryQuestion ? { recoveryQuestion: recovery.recoveryQuestion } : {}) };
+    }
+
+    async function guardianAction(action, data, studentId, expectedEmail) {
+        const confirm = action === 'guardian-confirm';
+        if (!studentId || (!guardianMail && !confirm)) {
+            if (confirm) throw unavailable();
+            return {};
+        }
+        const target = accountRef(studentId);
+        await db.runTransaction(async tx => {
+            const record = (await tx.get(target)).data();
+            const profile = record?.uid ? (await tx.get(ref('users', record.uid))).data() : null;
+            if (!activeStudent(profile) || record.status !== 'active' || !record.guardianEmail ||
+                (expectedEmail && record.guardianEmail !== expectedEmail)) {
+                if (confirm) throw unavailable();
+                return;
+            }
+            if (confirm) {
+                if (!(record.guardianVerificationExpires > now()) || record.guardianVerificationHash !== codeHash(data.code)) throw unavailable();
+                tx.update(target, { guardianVerified: true, guardianVerificationHash: null, guardianVerificationExpires: null, guardianMailSentAt: null });
+                return;
+            }
+            const outstandingLink = record.guardianVerified ? record.guardianResetExpires : record.guardianVerificationExpires;
+            if (hasResetClaim(record) || outstandingLink > now() || record.guardianMailSentAt > now() - 60_000) return;
+            if (!await reserveGuardianMail(tx, record.guardianEmail)) return;
+            const code = newCode();
+            const expires = now() + resetCodeLifetimeMs;
+            const fields = record.guardianVerified
+                ? { guardianResetHash: codeHash(code), guardianResetExpires: expires }
+                : { guardianVerificationHash: codeHash(code), guardianVerificationExpires: expires };
+            tx.update(target, { ...fields, guardianMailSentAt: now() });
+            queueGuardianMail(db, tx, { email: record.guardianEmail, username: record.username, code,
+                mode: record.guardianVerified ? 'guardian-reset' : 'guardian-confirm', expires });
+        });
+        return {};
     }
 
     async function rotateRecovery(request, data, studentId) {
@@ -233,7 +246,7 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, clientAddre
         await limit('rotate-recovery', identity.uid, 12);
         const target = accountRef(studentId);
         const record = (await target.get()).data();
-        if (record?.uid !== identity.uid) throw unavailable();
+        if (record?.uid !== identity.uid || usesSelfRecovery(record)) throw unavailable();
         await verifyPassphrase(record, data.passphrase);
         const proof = requestId ? digest(JSON.stringify(['rotate-recovery', studentId, requestId])) : null;
         const nonce = randomBytes(16).toString('hex');
@@ -267,13 +280,12 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, clientAddre
     }
 
     async function authorizeRedemption(tx, action, account) {
-        if (action !== 'backup') {
+        if (action === 'reset') {
             const [classroom, approved] = await Promise.all([
                 activeClass(tx, account.classId, account.teacherId), approvedTeacher(tx, account.teacherId)
             ]);
             if (!classroom || !approved) throw unavailable();
         }
-        if (action === 'setup') return;
         const profile = (await tx.get(ref('users', account.uid))).data();
         if (!activeStudent(profile)) throw unavailable();
         if (action === 'reset') {
@@ -284,45 +296,52 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, clientAddre
 
     async function redeem(action, data, studentId, record, passphrase) {
         const code = normalizeCode(data.code), presentedHash = digest(code);
-        const setup = action === 'setup';
+        const ticket = typeof data.ticket === 'string' && /^[a-f0-9]{64}$/.test(data.ticket) ? data.ticket : '';
+        if (action === 'question' && data.ticket && !ticket) throw unavailable();
+        const ticketHash = ticket ? digest(ticket) : '';
+        const answerMatches = action === 'question' && !ticket && await matchesAnswer(record, data);
         const requestId = data.recoveryRequestId;
         if (requestId !== undefined && (typeof requestId !== 'string' || !requestIdPattern.test(requestId))) {
             throw new HttpsError('invalid-argument', 'Reload the recovery page and try again.');
         }
-        const proof = requestId && /^[A-F0-9]{24}$/.test(code)
-            ? digest(JSON.stringify([action, studentId, requestId, presentedHash])) : null;
+        const selfService = action === 'question' || action === 'guardian-reset';
+        const validProof = action === 'question' ? Boolean(ticketHash || answerMatches) : /^[A-F0-9]{24}$/.test(code);
+        const proof = requestId && validProof
+            ? digest(JSON.stringify([action, studentId, requestId, action === 'question' ? ticketHash || record.answerHash : presentedHash])) : null;
         const keyFor = hash => formatCode(createHmac('sha256', Buffer.from(hash, 'hex'))
             .update('student-recovery-key:' + proof).digest('hex').slice(0, 24));
         const matchesReceipt = account => proof && account?.recoveryReceipt?.proof === proof &&
-            account.recoveryReceipt.until > now() && account.recoveryHash === codeHash(keyFor(account.hash));
-        const contact = record?.username ? { username: record.username } : { studentId };
+            account.recoveryReceipt.until > now() && (selfService || account.recoveryHash === codeHash(keyFor(account.hash)));
+        const contact = { username: record.username };
         const resumeReceipt = async () => {
             await verifyPassphrase(record, passphrase);
             await db.runTransaction(async tx => {
                 const current = (await tx.get(accountRef(studentId))).data();
                 if (current?.uid !== record.uid || current.hash !== record.hash || !matchesReceipt(current)) throw unavailable();
                 if (hasResetClaim(current)) throw unavailable();
-                if (setup) {
-                    if (!activeStudent((await tx.get(ref('users', current.uid))).data())) throw unavailable();
-                } else {
-                    await authorizeRedemption(tx, action, current);
-                }
+                await authorizeRedemption(tx, action, current);
             });
-            const { token } = await signIn(record, studentId, passphrase);
-            return { token, ...contact, recoveryCode: keyFor(record.hash) };
+            const session = selfService ? {} : await signIn(record, studentId, passphrase);
+            return { ...session, ...contact, ...(selfService ? {} : { recoveryCode: keyFor(record.hash) }) };
         };
         if (matchesReceipt(record)) return resumeReceipt();
-        const expectedStatus = action === 'setup' ? 'setup' : 'active';
-        const validCode = account => account?.status === expectedStatus && /^[A-F0-9]{24}$/.test(code) &&
-            (action === 'backup' ? account.recoveryHash === presentedHash : account.codeHash === presentedHash && account.codeExpires > now());
+        const validCode = account => {
+            if (account?.status !== 'active' || !account.username) return false;
+            if (action === 'question') return account.hash === record.hash && (ticket
+                ? account.questionTicketHash === ticketHash && account.questionTicketUntil > now()
+                : answerMatches && account.answerHash === record.answerHash);
+            if (!/^[A-F0-9]{24}$/.test(code)) return false;
+            if (action === 'guardian-reset') return account.guardianVerified === true &&
+                account.guardianResetHash === presentedHash && account.guardianResetExpires > now();
+            if (usesSelfRecovery(account)) return false;
+            if (action === 'backup') return account.recoveryHash === presentedHash;
+            return account.codeHash === presentedHash && account.codeExpires > now();
+        };
         if (!validCode(record)) throw unavailable();
-        const names = setup ? {
-            firstName: studentName(data.firstName), middleName: studentName(data.middleName, true), lastName: studentName(data.lastName)
-        } : null;
         const salt = randomBytes(16).toString('hex');
         const hash = (await deriveKey(passphrase, salt, 64)).toString('hex');
         const target = accountRef(studentId);
-        const claim = setup ? null : randomBytes(16).toString('hex');
+        const claim = randomBytes(16).toString('hex');
 
         async function readAuthorized(tx) {
             const current = (await tx.get(target)).data();
@@ -331,66 +350,108 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, clientAddre
             return current;
         }
 
-        const recoveryCode = proof ? keyFor(hash) : newCode();
+        const recoveryCode = selfService ? null : (proof ? keyFor(hash) : newCode());
         const credentials = {
             status: 'active', salt, hash, codeHash: null, codeExpires: null, updatedAt: timestamp(),
-            recoveryHash: codeHash(recoveryCode),
+            guardianResetHash: null, guardianResetExpires: null, guardianMailSentAt: null,
+            questionTicketHash: null, questionTicketUntil: null,
+            recoveryHash: recoveryCode ? codeHash(recoveryCode) : null,
             recoveryReceipt: proof ? { proof, until: now() + recoveryReceiptMs } : null
         };
-        if (setup) {
-            await db.runTransaction(async tx => {
-                const { uid, classId } = await readAuthorized(tx);
-                tx.create(ref('users', uid), { ...names, role: 'student', status: 'active', studentId, createdAt: timestamp() });
-                tx.create(ref('classMembers', uid + '_' + classId), { userId: uid, classId, status: 'active', joinedAt: timestamp() });
-                tx.create(ref('studentClassSlots', uid), { classId });
-                tx.update(target, credentials);
+        // Only one authorized request may revoke sessions before changing the passphrase.
+        await db.runTransaction(async tx => {
+            const current = await readAuthorized(tx);
+            if (hasResetClaim(current)) throw resetInProgress();
+            tx.update(target, { resetClaim: claim, resetClaimUntil: now() + resetClaimMs });
+        });
+        try {
+            await auth.revokeRefreshTokens(record.uid).catch(error => {
+                if (error.code !== 'auth/user-not-found') throw error;
             });
-        } else {
-            // Only one authorized request may revoke sessions before changing the passphrase.
             await db.runTransaction(async tx => {
                 const current = await readAuthorized(tx);
-                if (hasResetClaim(current)) throw resetInProgress();
-                tx.update(target, { resetClaim: claim, resetClaimUntil: now() + resetClaimMs });
+                if (current.resetClaim !== claim) throw resetInProgress();
+                tx.update(target, { ...credentials, resetClaim: null, resetClaimUntil: null });
             });
-            try {
-                await auth.revokeRefreshTokens(record.uid).catch(error => {
-                    if (error.code !== 'auth/user-not-found') throw error;
-                });
-                await db.runTransaction(async tx => {
-                    const current = await readAuthorized(tx);
-                    if (current.resetClaim !== claim) throw resetInProgress();
-                    tx.update(target, { ...credentials, resetClaim: null, resetClaimUntil: null });
-                });
-            } catch (error) {
-                await db.runTransaction(async tx => {
-                    if ((await tx.get(target)).data()?.resetClaim === claim) tx.update(target, { resetClaim: null, resetClaimUntil: null });
-                }).catch(() => {});
-                throw error;
-            }
+        } catch (error) {
+            await db.runTransaction(async tx => {
+                if ((await tx.get(target)).data()?.resetClaim === claim) tx.update(target, { resetClaim: null, resetClaimUntil: null });
+            }).catch(() => {});
+            throw error;
         }
-        return { token: await auth.createCustomToken(record.uid), ...contact, recoveryCode };
+        const session = selfService ? {} : { token: await auth.createCustomToken(record.uid) };
+        return { ...session, ...contact, ...(recoveryCode ? { recoveryCode } : {}) };
     }
 
     return async request => {
         const data = request.data;
-        if (!data || !['register', 'setup', 'sign-in', 'reset', 'backup', 'rotate-recovery', 'issue', 'reissue'].includes(data.action)) {
+        if (!data || !['register', 'sign-in', 'reset', 'backup', 'rotate-recovery', 'reissue',
+            'question', 'question-prompt', 'question-verify', 'guardian-request', 'guardian-request-by-email', 'guardian-confirm', 'guardian-reset'].includes(data.action)) {
             throw new HttpsError('invalid-argument', 'Choose a student account action.');
         }
         const { action } = data;
         try {
-            if (action === 'register') return await register(request);
-            if (action === 'issue') return await issue(data, await teacher(request));
             const identity = action === 'reissue' ? await teacher(request) : null;
+            const address = request.rawRequest ? clientAddress(request.rawRequest) || 'unknown' : 'unknown';
             if (!['reissue','rotate-recovery'].includes(action)) {
-                await limit('student-source', request.rawRequest ? clientAddress(request.rawRequest) || 'unknown' : 'unknown', 240);
+                await limit('student-source', address, 240);
             }
-            const studentId = await lookupStudent(data.username ?? data.studentId);
+            if (action === 'register') return await register(request, address);
+            if (action === 'guardian-request-by-email') {
+                if (!guardianMail) return {};
+                const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+                if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    throw new HttpsError('invalid-argument', 'Enter a valid email address.');
+                }
+                await limit('guardian-email-source', address, 30);
+                await limit('guardian-email-address', email, 5);
+                const accounts = await db.collection('studentAccessAccounts').where('guardianEmail', '==', email).get();
+                for (const account of accounts.docs) {
+                    await guardianAction('guardian-request', data, account.id, email);
+                }
+                return {};
+            }
+            if (action === 'question-verify' || (action === 'question' && !data.ticket) ||
+                ['guardian-request', 'guardian-confirm'].includes(action)) {
+                const bucket = action === 'question-verify' ? 'question' : action;
+                await limit(bucket + '-source', address, 25);
+                await limit(bucket, normalizedUsername(data.username) || 'invalid', bucket === 'question' ? 5 : 8);
+            }
+            const studentId = await lookupStudent(data.username);
+            if (action === 'question-prompt') {
+                const username = normalizedUsername(data.username);
+                if (!username) throw new HttpsError('invalid-argument', 'Enter your student username.');
+                await limit('question-prompt', address, 60);
+                const account = studentId ? (await accountRef(studentId).get()).data() : null;
+                const choices = ['mother', 'pet', 'food'];
+                const fallback = choices[parseInt(digest('recovery-prompt:' + username).slice(0, 8), 16) % choices.length];
+                return { question: choices.includes(account?.recoveryQuestion) ? account.recoveryQuestion : fallback };
+            }
+            if (['guardian-request', 'guardian-confirm'].includes(action)) return await guardianAction(action, data, studentId);
             if (action === 'reissue' || action === 'rotate-recovery') {
                 if (!studentId) throw unavailable();
                 return action === 'reissue' ? await reissue(data, identity, studentId) : await rotateRecovery(request, data, studentId);
             }
             const record = studentId ? (await accountRef(studentId).get()).data() : null;
-            if (record) await limit(action, studentId, 12);
+            if (action === 'question-verify') {
+                const matches = await matchesAnswer(record, data);
+                if (!matches || !record?.answerHash || record.status !== 'active') throw unavailable();
+                const ticket = randomBytes(32).toString('hex');
+                await db.runTransaction(async tx => {
+                    const target = accountRef(studentId);
+                    const current = (await tx.get(target)).data();
+                    if (current?.status !== 'active' || current.hash !== record.hash ||
+                        current.answerHash !== record.answerHash || hasResetClaim(current)) throw unavailable();
+                    await authorizeRedemption(tx, 'question', current);
+                    tx.update(target, { questionTicketHash: digest(ticket), questionTicketUntil: now() + 10 * 60_000 });
+                });
+                return { ticket };
+            }
+            if (!record?.username) {
+                if (action === 'question') await matchesAnswer(null, data);
+                throw unavailable();
+            }
+            if (action !== 'question') await limit(action, studentId, 12);
             if (action === 'sign-in') {
                 if (!checkPassword(data.passphrase)) throw unavailable();
                 return await signIn(record, studentId, data.passphrase);

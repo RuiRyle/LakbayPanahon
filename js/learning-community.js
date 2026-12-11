@@ -1,22 +1,100 @@
 const communityMilestones=[
- ['Welcome shelter','A place to begin asking questions.','⌂',0],
- ['Story pavilion','A place to connect people, events and their stories.','▤',.25],
- ['Clue workshop','A place to examine sources and the limits of evidence.','⚒',.5],
- ['Exchange corner','A place to compare ideas and learn from different perspectives.','⇄',.75],
- ['History archive','A place to remember and revisit the discoveries across your missions.','✦',1]
+ ['Welcome shelter',0],
+ ['Story pavilion',.25],
+ ['Clue workshop',.5],
+ ['Exchange corner',.75],
+ ['History archive',1]
 ];
 export function learningCommunityState(groups,progress,userId){
  const available=groups.flatMap(era=>era.chapters.filter(c=>c.ready).flatMap(c=>c.missions.map(m=>({id:m.id,chapterId:c.id,title:m.title}))));
  const owned=progress.filter(row=>row.userId===userId&&row.completed===true),completed=available.filter(m=>owned.some(row=>row.missionId===m.id&&row.chapterId===m.chapterId));
  const total=available.length,count=completed.length;
- return {total,count,completed,stations:communityMilestones.map(([title,purpose,icon,share])=>({title,purpose,icon,required:total?Math.max(1,Math.ceil(total*share)):null,unlocked:total>0&&count>=Math.max(1,Math.ceil(total*share))}))};
+ const stations=communityMilestones.map(([title,share])=>{
+  const required=total?Math.max(1,Math.ceil(total*share)):null;
+  return {title,required,unlocked:required!==null&&count>=required};
+ });
+ return {total,count,completed,stations};
 }
-export function renderLearningCommunity(host,state){
- host.replaceChildren();const node=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;};
- if(!state.total){host.append(node('p','Your community will appear when the mission catalog is available.'));return;}
- host.append(node('p',state.count+' of '+state.total+' available missions completed. Each saved mission helps reveal your learning community.'));
- const progress=document.createElement('progress');progress.className='community-progress';progress.max=state.total;progress.value=state.count;progress.setAttribute('aria-label','Completed missions building your learning community');host.append(progress);
- const scene=node('div');scene.className='community-scene';const image=document.createElement('img');image.src='../assets/discovery/then-community.svg';image.alt='An imagined community blueprint. The coloured area grows as learning places are revealed.';image.width=520;image.height=320;image.className='community-blueprint';const revealed=image.cloneNode();revealed.alt='';revealed.className='community-revealed';revealed.style.clipPath='inset(0 '+(100-state.stations.filter(s=>s.unlocked).length*20)+'% 0 0)';scene.append(image,revealed);host.append(scene,node('p','This is an imagined learning space inspired by community life, not a reconstruction of one historical place. Its buildings represent your learning progress.'));
- const stations=node('div');stations.className='community-stations';state.stations.forEach(station=>{const card=node('article');card.className='community-station';card.dataset.unlocked=String(station.unlocked);const icon=node('span',station.unlocked?station.icon:'◇');icon.setAttribute('aria-hidden','true');card.append(icon,node('strong',station.title),node('p',station.unlocked?'Built · '+station.purpose:'Reveals after '+station.required+' saved mission completions.'));
- if(station.unlocked){const details=node('details'),summary=node('summary','Explore this place');details.append(summary,node('p',station.purpose));const mission=state.completed[Math.min(state.completed.length-1,Math.max(0,station.required-1))];if(mission){const link=node('a','Revisit: '+(mission.title||'your completed lesson'));link.href='story.html?'+new URLSearchParams({chapter:mission.chapterId,mission:mission.id});details.append(link);}card.append(details);}stations.append(card);});host.append(stations,node('p','Buildings are visual milestones from saved mission completions. Opening them adds no XP or extra mission credit.'));
+export function renderLearningCommunity(host, state, journey, nextAction) {
+    host.replaceChildren();
+    const node = (tag, value, className) => {
+        const element = document.createElement(tag);
+        if (value) element.textContent = value;
+        if (className) element.className = className;
+        return element;
+    };
+    if (!state.total) {
+        host.append(node('p', 'Your village will open when missions are available.'));
+        return;
+    }
+
+    const unlocked = state.stations.filter(station => station.unlocked);
+    const next = state.stations.find(station => !station.unlocked);
+    const highlight = node('div', '', 'history-village-highlight');
+    if (next) {
+        const remaining = next.required - state.count;
+        const label = node('p', '', 'history-village-label');
+        const lock = node('span', '', 'interface-icon interface-icon--lock');
+        lock.setAttribute('aria-hidden', 'true');
+        label.append(lock, 'Next place to unlock');
+        const canContinue = nextAction && (journey?.kind === 'mission' || journey?.kind === 'challenge');
+        const action = node('a', canContinue ? nextAction.textContent : 'See my next step', 'history-village-action');
+        action.href = canContinue ? nextAction.getAttribute('href') : '#nextStepTitle';
+        highlight.append(label,
+            node('h3', next.title),
+            node('p', `Finish ${remaining} more ${remaining === 1 ? 'mission' : 'missions'} to reach ${next.required} total and unlock it.`));
+        if (journey?.mission?.title) {
+            const mission = node('p', '', 'history-village-next-mission');
+            mission.append(node('strong', 'Next mission: '), journey.mission.title);
+            highlight.append(mission);
+        } else if (journey?.kind === 'challenge') {
+            highlight.append(node('p', 'Next step: Chapter challenge', 'history-village-next-mission'));
+        }
+        highlight.append(action);
+    } else {
+        highlight.append(node('h3', 'Village complete'), node('p', 'You unlocked every place in your village.'));
+    }
+
+    const figure = node('figure', '', 'history-village-map');
+    const scene = node('div', '', 'community-scene');
+    const blueprint = document.createElement('img');
+    blueprint.src = '../assets/discovery/then-community.svg';
+    blueprint.alt = '';
+    blueprint.width = 520;
+    blueprint.height = 320;
+    blueprint.className = 'community-blueprint';
+    const revealed = blueprint.cloneNode();
+    revealed.className = 'community-revealed';
+    const revealedPercent = unlocked.length / state.stations.length * 100;
+    revealed.style.clipPath = `inset(0 ${100 - revealedPercent}% 0 0)`;
+    scene.append(blueprint, revealed);
+    const caption = node('figcaption', '', 'history-village-caption');
+    caption.append(node('strong', `${unlocked.length} of ${state.stations.length} places unlocked`),
+        node('small', 'Illustration of an imagined village'));
+    figure.append(scene, caption);
+    const overview = node('div', '', 'history-village-overview');
+    overview.append(highlight, figure);
+    host.append(overview);
+
+    const places = node('section', '', 'history-village-places');
+    const list = node('ol');
+    list.setAttribute('role', 'list');
+    for (const station of state.stations) {
+        const item = node('li');
+        item.dataset.state = station.unlocked ? 'unlocked' : station === next ? 'next' : 'locked';
+        const status = station.unlocked ? 'Unlocked' : station === next ? 'Next unlock' : 'Locked';
+        const target = station.required === 1 ? '1 finished mission' : `${station.required} finished missions`;
+        item.append(node('strong', station.title), node('p', `${status} · ${target}`, 'history-village-milestone-status'));
+        if (station.unlocked) {
+            const mission = state.completed[station.required - 1];
+            if (mission) {
+                const link = node('a', 'Review: ' + (mission.title || 'completed mission'));
+                link.href = 'story.html?' + new URLSearchParams({chapter: mission.chapterId, mission: mission.id});
+                item.append(link);
+            }
+        }
+        list.append(item);
+    }
+    places.append(node('h3', 'Village milestones'), list);
+    host.append(places);
 }

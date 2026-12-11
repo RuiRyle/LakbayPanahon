@@ -42,8 +42,8 @@ import {
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
 
-const minimumNewPasswordLength = 15;
-const newPasswordHelp = "Use at least 15 characters. A passphrase made of several words is easier to remember.";
+const minimumNewPasswordLength = 8;
+const newPasswordHelp = "Use at least 8 characters. A password made of several words is easier to remember.";
 const credentialErrors = new Set([
     "auth/invalid-credential", "auth/invalid-login-credentials", "auth/wrong-password",
     "auth/user-not-found", "auth/user-disabled"
@@ -84,10 +84,9 @@ function initializeAuthUI() {
 
 
     const signupQuery = studentForm && window.location?.search ? new URLSearchParams(window.location.search) : null;
-    if (studentForm && signupQuery?.get('method') !== 'username') {
+    if (studentForm && signupQuery?.get('mode') === 'finish-setup') {
         const finishSetup = signupQuery?.get('mode') === 'finish-setup';
         if (finishSetup) {
-            document.getElementById('studentSignupMethods').hidden = true;
             document.getElementById('studentSignupFormTitle').textContent = 'Finish your student account';
             document.getElementById('studentSignupFormDescription').textContent = 'Add your name to complete your student profile.';
         }
@@ -288,34 +287,32 @@ function initializeAuthUI() {
                     }
                     current();
                     registrationComplete=true;
-                    const continueLink=document.getElementById("studentRegistrationContinue");
-                    if (continueLink) continueLink.hidden=false;
                     const completion = document.getElementById('studentRegistrationSuccess');
                     if (completion) {
                         studentForm.hidden = true;
-                        document.getElementById('studentSignupMethods').hidden = true;
                         document.getElementById('choose-account').hidden = true;
                         completion.hidden = false;
                         document.getElementById('studentRegistrationSuccessTitle').focus();
                     }
 
-                    console.log(
-                        "Student Firestore profile created."
-                    );
-
-
-                    // ==================================
-                    // SUCCESS
-                    // ==================================
-
-                    showMessage(
-                        message,
-                        "Your student account has been created successfully!",
-                        "success"
-                    );
-
-
                     studentForm.reset();
+                    const retry = document.getElementById('studentRegistrationRetry');
+                    const next = document.getElementById('studentRegistrationNext');
+                    const returnToLogin = async () => {
+                        retry.disabled = true;
+                        next.textContent = 'Taking you back to Log In…';
+                        try {
+                            if (auth.currentUser?.uid === user.uid) await signOut(auth);
+                            window.location.replace('login.html?reason=student-account-created');
+                        } catch {
+                            next.textContent = 'Your account was created. Tap Try Again to return to Log In.';
+                            retry.hidden = false;
+                        } finally {
+                            retry.disabled = false;
+                        }
+                    };
+                    retry.addEventListener('click', returnToLogin);
+                    await returnToLogin();
 
 
                 } catch (error) {
@@ -421,7 +418,7 @@ function initializeAuthUI() {
                 showMessage(message, "Names must be 100 characters or fewer.", "error");
                 return;
             }
-            if (!notice.checked) {
+            if (!accountFields && !notice.checked) {
                 showMessage(message, "Read the teacher account notice and check the box to continue.", "error");
                 return;
             }
@@ -482,13 +479,13 @@ function initializeAuthUI() {
                 const feedback = error.code?.startsWith("registration/") ? error.message
                     : error.code === "auth/session-persistence-unavailable" ? getRegistrationErrorMessage(error.code)
                     : createdTeacher ? "Your sign-in account is ready, but the profile could not be confirmed. " +
-                        (accountFields ? "Select Submit application to retry." : "Retry Register as Teacher to finish.")
+                        (accountFields ? "Select Create Teacher Account to retry." : "Retry Register as Teacher to finish.")
                     : getRegistrationErrorMessage(error.code);
                 showMessage(message, feedback, "error");
             } finally {
                 teacherBusy = false;
                 if (accountFields) teacherForm.dataset.creating = "false";
-                const label = accountFields ? (auth.currentUser ? "Submit application" : "Create account and apply") : "Register as Teacher";
+                const label = accountFields ? "Create Teacher Account" : "Register as Teacher";
                 setButtonLoading(submitButton, false, label);
                 submitButton.disabled = teacherComplete;
             }
@@ -515,7 +512,6 @@ function initializeAuthUI() {
     }
 
     const loginForm = document.getElementById("loginForm");
-    let usernameLogin = false;
     let loginBusy = false;
     if (loginForm) {
         const submitButton = loginForm.querySelector('button[type="submit"]');
@@ -523,63 +519,29 @@ function initializeAuthUI() {
         const finishSetup = document.getElementById("finishAccountSetup");
         const identifier = document.getElementById("loginEmail");
         const passwordInput = document.getElementById("loginPassword");
-        const methods = document.getElementById('loginMethods');
-        const emailMethod = document.getElementById('loginEmailMethod');
-        const usernameMethod = document.getElementById('loginUsernameMethod');
         let setupUser = null;
-        const identifiers = { email: identifier.value, username: '' };
-
-        function selectLoginMethod(useUsername) {
-            emailMethod.checked = !useUsername;
-            usernameMethod.checked = useUsername;
-            if (usernameLogin === useUsername) return;
-            identifiers[usernameLogin ? 'username' : 'email'] = identifier.value;
-            usernameLogin = useUsername;
-            identifier.type = useUsername ? 'text' : 'email';
-            identifier.autocomplete = useUsername ? 'username' : 'email';
-            identifier.placeholder = useUsername ? 'Enter your username' : 'Enter your email address';
-            identifier.value = identifiers[useUsername ? 'username' : 'email'];
-            if (useUsername) identifier.maxLength = 24;
-            else identifier.removeAttribute('maxlength');
-            document.getElementById('loginIdentifierLabel').textContent = useUsername ? 'Username' : 'Email address';
-            document.getElementById('loginIdentifierIcon').classList.toggle('interface-icon--key-round', useUsername);
-            document.getElementById('loginIdentifierIcon').classList.toggle('interface-icon--mail', !useUsername);
-            passwordInput.value = '';
-            if (passwordInput.type === 'text') loginForm.querySelector('.password-toggle').click();
-            if (finishSetup) finishSetup.hidden = true;
-            clearMessage(message);
-        }
-
-        if (methods) {
-            const methodFromUrl = () => new URLSearchParams(window.location.search).get('method') === 'username';
-            selectLoginMethod(methodFromUrl());
-            methods.addEventListener('change', () => {
-                const useUsername = usernameMethod.checked;
-                selectLoginMethod(useUsername);
-                window.history.replaceState(window.history.state, '', useUsername ? '?method=username' : 'login.html');
-            });
-            window.addEventListener('popstate', () => selectLoginMethod(methodFromUrl()));
-            methods.disabled = false;
-        }
 
         loginForm.addEventListener("submit", async event => {
             event.preventDefault();
             if (loginBusy) return;
 
-            const useUsername = usernameLogin;
             const identity = identifier.value.trim();
+            const useUsername = !identity.includes('@');
             const password = passwordInput.value;
             clearMessage(message);
             setupUser = null;
             if (finishSetup) finishSetup.hidden = true;
-            if (!identity || !password || (useUsername && identity.length > 24)) {
-                showMessage(message, useUsername ? 'Enter your student username and password.' : 'Please enter your email address and password.', 'error');
+            if (!identity || !password) {
+                showMessage(message, 'Enter your username or email address and password.', 'error');
+                return;
+            }
+            if (useUsername && identity.length > 24) {
+                showMessage(message, 'Check your student username and try again.', 'error');
                 return;
             }
 
             loginBusy = true;
             setButtonLoading(submitButton, true, "Logging in...");
-            if (methods) methods.disabled = true;
             let session = null;
             let usernameAuthenticated = false;
             const checkSession = () => {
@@ -652,7 +614,7 @@ function initializeAuthUI() {
                 if ((credentialErrors.has(error.code) || badUsernameCredentials) && passwordInput.value === password) passwordInput.value = "";
                 let feedback = getLoginErrorMessage(error.code);
                 if (useUsername && !usernameAuthenticated) {
-                    if (badUsernameCredentials) feedback = 'Check your username and password. To reset it, select Forgot password? and use your backup key or a reset code from your teacher.';
+                    if (badUsernameCredentials) feedback = 'Check your username and password. Select Forgot password? to see your recovery options.';
                     else if (['functions/resource-exhausted', 'functions/failed-precondition', 'app/verification-unavailable'].includes(error.code)) feedback = error.message;
                     else if (error.code !== 'auth/session-persistence-unavailable') feedback = 'Username sign-in is temporarily unavailable. Try again in a moment.';
                 }
@@ -666,14 +628,16 @@ function initializeAuthUI() {
                 showMessage(message, feedback, "error");
             } finally {
                 loginBusy = false;
-                if (methods) methods.disabled = false;
                 setButtonLoading(submitButton, false, "Log In");
             }
         });
         loginForm.setAttribute?.("data-auth-ready", "true");
         if (submitButton) submitButton.disabled = false;
         clearMessage(message);
-        if (window.location?.search === "?reason=session-expired") {
+        const reason = new URLSearchParams(window.location?.search).get('reason');
+        if (reason === 'student-account-created') {
+            showMessage(message, "Your student account was created. Log in to join your class.", "success");
+        } else if (reason === 'session-expired') {
             showMessage(message, "Your session expired. Sign in again to continue.", "error");
         }
         if (finishSetup) onAuthStateChanged(auth, user => {
@@ -687,6 +651,9 @@ function initializeAuthUI() {
         const loginContent = document.getElementById('loginContent');
         const signInEmail = document.getElementById('loginEmail');
         const email = document.getElementById('resetEmail');
+        const emailDetails = document.getElementById('emailResetDetails');
+        const resetTitle = document.getElementById('resetPasswordTitle');
+        const studentChoices = document.getElementById('account-help');
         const message = document.getElementById('resetPasswordMessage');
         const cooldown = document.getElementById('resetPasswordCooldown');
         const deliveryHelp = document.getElementById('resetDeliveryHelp');
@@ -700,14 +667,23 @@ function initializeAuthUI() {
         const addressKey = () => email.value.trim().toLowerCase();
         const openReset = () => {
             const signInAddress = signInEmail.value.trim();
-            if (!pending && signInAddress) email.value = signInAddress;
+            const hasEmail = signInAddress.includes('@');
+            const emailOnly = new URLSearchParams(window.location.search).get('view') === 'email-reset';
+            if (!pending && emailOnly && hasEmail) email.value = signInAddress;
+            emailDetails.hidden = !emailOnly;
+            studentChoices.hidden = emailOnly;
+            resetTitle.textContent = emailOnly ? 'Reset through email' : 'Forgot your password?';
+            document.getElementById('resetPasswordIntro').textContent = emailOnly
+                ? 'Enter the email address you used for your account.'
+                : 'Choose a way to get back into your account.';
+            document.getElementById('backToRecoveryOptions').hidden = !emailOnly;
             const password = document.getElementById('loginPassword');
             if (password) password.value = '';
             clearMessage(document.getElementById('loginMessage'));
             loginContent.hidden = true;
             resetSection.hidden = false;
             resetAddressChanged();
-            email.focus();
+            resetTitle.focus();
         };
 
         function updateResetButton() {
@@ -727,7 +703,7 @@ function initializeAuthUI() {
         function showRequestReceipt() {
             const text = emulator
                 ? 'If an account matches this address, its reset link appears in the Firebase emulator log.'
-                : 'If an account matches the address above, look for a reset link in that inbox. Check Spam or Junk too.';
+                : 'If this email is on an account, check its inbox for a link. Check Spam or Junk too. If the email still needs confirmation, confirm it first, then request a reset link.';
             showMessage(message, text, 'success');
             deliveryHelp.hidden = emulator;
         }
@@ -745,26 +721,19 @@ function initializeAuthUI() {
         }
 
         function closeReset() {
-            if (email.validity.valid && email.value.trim() !== signInEmail.value.trim()) {
-                signInEmail.value = email.value.trim();
-            }
             resetSection.hidden = true;
             loginContent.hidden = false;
             clearTimeout(timer);
             signInEmail.focus();
         }
 
-        const resetRequested = () => window.location?.search && new URLSearchParams(window.location.search).get('view') === 'reset';
+        const resetRequested = () => ['reset', 'email-reset'].includes(new URLSearchParams(window.location.search).get('view'));
         previewNote.hidden = !emulator;
         email.addEventListener('input', resetAddressChanged);
         document.getElementById('forgotPasswordButton').addEventListener('click', event => {
             if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             if (loginBusy) {
                 event.preventDefault();
-                return;
-            }
-            if (usernameLogin) {
-                document.getElementById('loginPassword').value = '';
                 return;
             }
             event.preventDefault();
@@ -778,7 +747,7 @@ function initializeAuthUI() {
             else window.history.replaceState(null, '', 'login.html');
         });
         window.addEventListener?.('popstate', () => {
-            if (resetRequested() && resetSection.hidden) openReset();
+            if (resetRequested()) openReset();
             else if (!resetRequested() && !resetSection.hidden) closeReset();
         });
         resetForm.addEventListener('submit', async event => {
@@ -800,13 +769,25 @@ function initializeAuthUI() {
             pending = true;
             updateResetButton();
             try {
-                try {
-                    await sendPasswordResetEmail(auth, address, emulator ? undefined : continueAt);
-                } catch (error) {
-                    // Firebase rejected the return URL before sending an email. Try its default handler once.
-                    if (emulator || error.code !== 'auth/unauthorized-continue-uri') throw error;
-                    await sendPasswordResetEmail(auth, address);
-                }
+                const signInReset = async () => {
+                    try {
+                        await sendPasswordResetEmail(auth, address, emulator ? undefined : continueAt);
+                    } catch (error) {
+                        if (!emulator && error.code === 'auth/unauthorized-continue-uri') {
+                            await sendPasswordResetEmail(auth, address);
+                        } else if (!['auth/user-not-found', 'auth/user-disabled'].includes(error.code)) {
+                            throw error;
+                        }
+                    }
+                };
+                const studentEmailReset = async () => {
+                    if (emulator) return;
+                    const { studentAccessConfiguration } = await import('./student-access-configuration.js');
+                    if (!(await studentAccessConfiguration())?.guardianMail) return;
+                    const { studentAccessRequest } = await import('./student-access-client.js');
+                    await studentAccessRequest({ action: 'guardian-request-by-email', email: address });
+                };
+                await Promise.all([signInReset(), studentEmailReset()]);
                 recordResetRequest(key);
             } catch (error) {
                 if (error.code === 'auth/user-not-found' || error.code === 'auth/user-disabled') {
@@ -942,7 +923,7 @@ function initializeAuthUI() {
                 return "Please enter a valid email address.";
             case "auth/weak-password":
             case "auth/password-does-not-meet-requirements":
-                return "This password does not meet the account security requirements. Try a longer passphrase with different words.";
+                return "This password does not meet the account security requirements. Try a longer password with different words.";
             case "auth/operation-not-allowed":
             case "auth/unauthorized-continue-uri":
                 return "Registration is unavailable on this site. Open the official LakbayPanahon website or contact an administrator.";

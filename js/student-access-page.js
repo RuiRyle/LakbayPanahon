@@ -1,23 +1,18 @@
 import { navigatePage } from './route-navigation.js';
 import { studentAccessAvailable } from './student-access-configuration.js';
 import { studentTabStorage } from './student-session-storage.js';
+import { initializeSelfRecovery, selfRecoveryModes } from './student-self-recovery.js';
 
 const modes = {
-    'teacher-setup': {
-        title: 'Finish classroom account setup',
-        description: 'Use the Student ID and private setup code your teacher gave you.',
-        code: 'Setup code',
-        button: 'Finish setup'
-    },
     backup: {
         title: 'Recover with your backup key',
-        description: 'Enter the saved backup key for your username and choose a new passphrase.',
+        description: 'Enter the saved backup key for your username and choose a new password.',
         code: 'Backup key',
         button: 'Reset and sign in'
     },
     reset: {
         title: 'Recover with a teacher’s reset code',
-        description: 'Enter the private reset code from your teacher and choose a new passphrase.',
+        description: 'Enter the private reset code from your teacher and choose a new password.',
         code: 'Reset code',
         button: 'Reset and sign in'
     }
@@ -25,19 +20,19 @@ const modes = {
 
 const requestedMode = new URLSearchParams(location.search).get('mode');
 if (requestedMode === 'setup') {
-    location.replace('register.html?method=username');
+    location.replace('register.html');
 } else if (Object.hasOwn(modes, requestedMode)) {
     initializeStudentAccess(requestedMode);
+} else if (selfRecoveryModes.has(requestedMode)) {
+    void initializeSelfRecovery(requestedMode);
 } else {
     location.replace('login.html?method=username');
 }
 
 function initializeStudentAccess(mode) {
     const { title, description, code: codeLabel, button: buttonText } = modes[mode];
-    const classroomSetup = mode === 'teacher-setup';
-    const action = classroomSetup ? 'setup' : mode;
-    const destination = classroomSetup ? 'student-shell.html?route=my-class.html' : 'student-shell.html';
-    const requestKey = 'lakbay:student-access-request:' + action;
+    const destination = 'student-shell.html';
+    const requestKey = 'lakbay:student-access-request:' + mode;
 
     const element = id => document.getElementById(id);
     const form = element('studentAccessForm');
@@ -66,12 +61,6 @@ function initializeStudentAccess(mode) {
     if (mode === 'backup') fields.code.autocomplete = 'off';
     const currentRecoveryLink = document.querySelector('[data-student-access-mode="' + mode + '"]');
     if (currentRecoveryLink) currentRecoveryLink.hidden = true;
-    if (classroomSetup) {
-        const names = element('studentAccessNames');
-        names.hidden = names.disabled = false;
-        element('studentAccessNameLabel').textContent = 'Existing Student ID';
-        fields.username.placeholder = 'Enter your Student ID';
-    }
 
     function message(text, error = false) {
         status.textContent = text;
@@ -87,7 +76,7 @@ function initializeStudentAccess(mode) {
         if (!pageActive) return;
         form.inert = submit.disabled = !ready;
         if (ready && document.activeElement === retry) {
-            (classroomSetup ? fields.firstName : fields.username).focus();
+            fields.username.focus();
         }
         retry.removeAttribute('aria-disabled');
         availability.hidden = retry.hidden = ready;
@@ -95,14 +84,13 @@ function initializeStudentAccess(mode) {
         availabilityText.textContent = ready ? '' : 'Username access is unavailable right now. Check again in a moment.';
     }
 
-    function showReceipt({ username, studentId, recoveryCode }, signedIn = true) {
-        element('studentAccessReceiptId').textContent = username || studentId;
-        element('studentAccessReceiptLabel').textContent = username ? 'Username' : 'Existing Student ID';
+    function showReceipt({ username, recoveryCode }, signedIn = true) {
+        element('studentAccessReceiptId').textContent = username;
         element('studentAccessReceiptKey').textContent = recoveryCode;
         form.hidden = element('studentAccessHelp').hidden = true;
         const continueLink = element('studentAccessContinue');
         continueLink.href = signedIn ? destination : 'login.html?method=username';
-        continueLink.textContent = !signedIn ? 'Go to student sign-in' : classroomSetup ? 'Continue to My Class' : 'Continue to my dashboard';
+        continueLink.textContent = !signedIn ? 'Go to student sign-in' : 'Continue to my dashboard';
         receipt.hidden = false;
         element('studentAccessReceiptTitle').focus();
     }
@@ -123,7 +111,7 @@ function initializeStudentAccess(mode) {
         event.preventDefault();
         if (!ready || busy || form.hidden) return;
         if (!pendingSignIn && fields.passphrase.value !== confirmation.value) {
-            message('Your passphrases don’t match. Enter the same passphrase in both fields.', true);
+            message('Your passwords don’t match. Enter the same password in both fields.', true);
             confirmation.focus();
             return;
         }
@@ -143,7 +131,7 @@ function initializeStudentAccess(mode) {
                 requestId ??= studentTabStorage.getItem(requestKey) || crypto.randomUUID();
                 studentTabStorage.setItem(requestKey, requestId);
                 data.recoveryRequestId = requestId;
-                pendingSignIn = await studentAccessRequest({ ...data, action });
+                pendingSignIn = await studentAccessRequest({ ...data, action: mode });
             }
             if (!pageActive) return;
             const response = pendingSignIn;
@@ -156,7 +144,7 @@ function initializeStudentAccess(mode) {
                 showReceipt(response);
                 return;
             }
-            message(classroomSetup ? 'Opening My Class…' : 'Opening your dashboard…');
+            message('Opening your dashboard…');
             navigatePage(destination, { replace: true });
         } catch (error) {
             if (!pageActive) return;
@@ -175,8 +163,8 @@ function initializeStudentAccess(mode) {
                 submit.textContent = buttonText;
                 message('Sign-in could not be verified. Try signing in again.', true);
             } else if (pendingSignIn) {
-                message('Your passphrase was saved. Check your connection and try signing in again here.', true);
-                for (const field of [fields.username, fields.firstName, fields.middleName, fields.lastName, fields.code, fields.passphrase, confirmation]) {
+                message('Your password was saved. Check your connection and try signing in again here.', true);
+                for (const field of [fields.username, fields.code, fields.passphrase, confirmation]) {
                     if (!field.matches(':disabled')) {
                         recoveryLockedFields.add(field);
                         if (field === fields.passphrase || field === confirmation || field === fields.code) field.value = '';
@@ -187,7 +175,7 @@ function initializeStudentAccess(mode) {
             } else if (mode === 'backup' && code === 'permission-denied') {
                 message('Check your username and backup key. If you still need help, ask your current teacher for a reset code.', true);
             } else {
-                const fallback = 'We couldn’t confirm the reset. Stay in this tab and try again with the same username, code, and new passphrase.';
+                const fallback = 'We couldn’t confirm the reset. Stay in this tab and try again with the same username, code, and new password.';
                 message(['permission-denied', 'resource-exhausted', 'invalid-argument', 'failed-precondition'].includes(code) ? error.message : fallback, true);
             }
             busy = submit.disabled = false;

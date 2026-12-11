@@ -5,9 +5,9 @@ export function renderExplorerDesk(host,state) {
     host.dataset.theme=explorerTheme(state.eraTheme);
     host.closest('.journey-quest-card')?.setAttribute('data-desk-theme',host.dataset.theme);
     const destinations=[
-        {kind:'map',name:'Chapter map',note:state.eraTitle||'Choose a destination',href:state.chapter?.eraId?'era.html?'+new URLSearchParams({era:state.chapter.eraId}):'chapters.html'},
-        {kind:'journal',name:'Evidence Journal',note:'Revisit your saved clues',href:'my-journey.html#evidenceJournal'},
-        {kind:'artifact',name:'Discovery Museum',note:'Explore your earned keepsakes',href:'achievements.html'}
+        {kind:'map',name:'Chapter map',note:state.eraTitle||'Pick a chapter',href:state.chapter?.eraId?'era.html?'+new URLSearchParams({era:state.chapter.eraId}):'chapters.html'},
+        {kind:'journal',name:'Evidence Journal',note:'Read clues you saved',href:'my-journey.html#evidenceJournal'},
+        {kind:'artifact',name:'Discovery Museum',note:'See your badges and artifacts',href:'achievements.html'}
     ];
     for(const item of destinations){
         const link=document.createElement('a');link.className='desk-object';link.href=item.href;

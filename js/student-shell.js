@@ -1,5 +1,9 @@
 import "./student-audio-host.js";
 import {studentRouteForPage, shellUrlForPage} from './student-shell-route.js';
+import {auth, db} from './firebase-config.js';
+import {findStudentClass, joinStudentClass, leaveStudentClass, watchStudentClassRequest, cancelStudentClassRequest} from './student-class-client.js';
+import {onAuthStateChanged, signOut} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
+import {doc, getDocFromServer} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 
 const frame = document.getElementById("studentRouteFrame");
 const loading = document.getElementById("shellLoading");
@@ -7,7 +11,20 @@ const recovery = document.getElementById('shellRecovery');
 const loadingMessage = document.getElementById('shellLoadingMessage');
 const compass = document.getElementById('shellLoadingCompass');
 const retry = document.getElementById('shellRetry');
+const joinScreen = document.getElementById('studentJoinScreen');
+const joinTitle = document.getElementById('studentJoinTitle');
+const joinIntro = document.getElementById('studentJoinIntro');
+const joinForm = document.getElementById('studentJoinForm');
+const joinCode = document.getElementById('studentJoinCode');
+const joinButton = joinForm.querySelector('button[type="submit"]');
+const joinStatus = document.getElementById('studentJoinStatus');
+const signOutButton = document.getElementById('studentJoinSignOut');
+const leaveEndedClass = document.getElementById('studentLeaveEndedClass');
+const cancelRequest = document.getElementById('studentCancelClassRequest');
+let stopWatchingRequest;
 let loadTimer;
+let accessCheck = 0;
+let mayLoadRoute = false;
 function showRecovery() {
     loading.hidden = false;
     recovery.hidden = false;
@@ -39,6 +56,7 @@ function syncCurrentRoute() {
 }
 
 frame.addEventListener("load", () => {
+    if (!mayLoadRoute) return;
     clearTimeout(loadTimer);
     try {
         const page = new URL(frame.contentWindow.location.href);
@@ -60,11 +78,141 @@ frame.addEventListener("load", () => {
         frame.contentWindow.addEventListener('popstate', syncCurrentRoute);
     } catch { showRecovery(); }
 });
-frame.addEventListener('error', () => { clearTimeout(loadTimer); showRecovery(); });
-retry.addEventListener('click', () => {
-    const currentRoute = studentRouteForPage(new URLSearchParams(window.location.search).get('route') || '', pagesDirectory);
-    startLoading();
-    frame.src = new URL(currentRoute || routeUrl.href, pagesDirectory).href;
+frame.addEventListener('error', () => {
+    if (mayLoadRoute) { clearTimeout(loadTimer); showRecovery(); }
 });
-startLoading();
-frame.src = routeUrl.href;
+
+async function openStudentWorkspace(user) {
+    const request = ++accessCheck;
+    stopWatchingRequest?.();
+    stopWatchingRequest = undefined;
+    const current = () => request === accessCheck && auth.currentUser === user;
+    mayLoadRoute = false;
+    joinScreen.hidden = true;
+    cancelRequest.hidden = true;
+    joinTitle.textContent = 'Join your class';
+    joinIntro.textContent = 'Ask your teacher for your Grade 5 class code.';
+    frame.hidden = true;
+    frame.inert = true;
+    frame.removeAttribute('src');
+    if (!user) {
+        window.location.replace('login.html');
+        return;
+    }
+    startLoading();
+    loadingMessage.textContent = 'Checking your class…';
+    try {
+        const account = (await getDocFromServer(doc(db, 'users', user.uid))).data();
+        if (!current()) return;
+        if (account?.role !== 'student' || account.status !== 'active') {
+            window.location.replace(account?.role === 'teacher' ? 'teacher-dashboard.html' :
+                account?.role === 'admin' ? 'admin-dashboard.html' : 'login.html');
+            return;
+        }
+        const classroom = await findStudentClass(user);
+        if (!current()) return;
+        if (!classroom?.active) {
+            clearTimeout(loadTimer);
+            loading.hidden = true;
+            const initial = !classroom ? (await getDocFromServer(doc(db, 'classJoinRequests', user.uid))).data() : null;
+            if (!current()) return;
+            if (initial?.status === 'approved') {
+                const approved = await findStudentClass(user);
+                if (!current()) return;
+                if (approved?.active) return openStudentWorkspace(user);
+            }
+            let checkedApproval = false;
+            const updateRequest = value => {
+                const pending = value?.status === 'pending';
+                joinForm.hidden = pending;
+                cancelRequest.hidden = !pending;
+                joinTitle.textContent = pending ? 'Waiting for your teacher' : 'Join your class';
+                joinIntro.textContent = pending ? 'Your class opens automatically when your teacher approves.' : 'Ask your teacher for your Grade 5 class code.';
+                joinStatus.dataset.state = pending ? 'pending' : 'notice';
+                joinStatus.textContent = pending ? 'Request sent'
+                    : value?.status === 'declined' ? 'Your request was declined. Ask your teacher before trying again.' : '';
+            };
+            joinForm.hidden = Boolean(classroom);
+            leaveEndedClass.hidden = !classroom;
+            joinStatus.textContent = classroom ? 'Your previous class has ended. Leave it to join a new class. Your progress stays saved.' : '';
+            leaveEndedClass.onclick = classroom ? async () => {
+                leaveEndedClass.disabled = true;
+                try {
+                    await leaveStudentClass(classroom.classId);
+                    if (current()) await openStudentWorkspace(user);
+                } catch {
+                    if (current()) joinStatus.textContent = 'Could not leave this class. Please try again.';
+                } finally {
+                    leaveEndedClass.disabled = false;
+                }
+            } : null;
+            if (!classroom) {
+                updateRequest(initial);
+                stopWatchingRequest = watchStudentClassRequest(user, value => {
+                    if (!current()) return;
+                    if (value?.status === 'approved' && !checkedApproval && initial?.status !== 'approved') {
+                        checkedApproval = true;
+                        void openStudentWorkspace(user);
+                    }
+                    else updateRequest(value);
+                }, () => { if (current()) joinStatus.textContent = 'Could not check your request. Reload this page to try again.'; });
+            }
+            joinScreen.hidden = false;
+            joinTitle.focus();
+            return;
+        }
+        mayLoadRoute = true;
+        frame.hidden = false;
+        startLoading();
+        const currentRoute = studentRouteForPage(new URLSearchParams(window.location.search).get('route') || '', pagesDirectory);
+        frame.src = new URL(currentRoute || routeUrl.href, pagesDirectory).href;
+    } catch {
+        if (!current()) return;
+        clearTimeout(loadTimer);
+        showRecovery();
+        loadingMessage.textContent = 'Could not check your class. Please try again.';
+    }
+}
+
+joinForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (joinButton.disabled) return;
+    const user = auth.currentUser;
+    joinButton.disabled = true;
+    joinCode.readOnly = true;
+    joinStatus.textContent = 'Checking your code…';
+    try {
+        await joinStudentClass(joinCode.value);
+        if (auth.currentUser !== user) return;
+        joinCode.value = '';
+        joinStatus.textContent = '';
+        await openStudentWorkspace(user);
+    } catch (error) {
+        if (auth.currentUser !== user) return;
+        joinStatus.textContent = error.code === 'permission-denied'
+            ? 'This code could not be used. Ask your teacher for the current code.'
+            : error.code && error.code !== 'class/membership-unconfirmed'
+                ? 'Could not join right now. Check your connection and try again.'
+                : error.message;
+    } finally {
+        joinButton.disabled = false;
+        joinCode.readOnly = false;
+    }
+});
+cancelRequest.addEventListener('click', async () => {
+    cancelRequest.disabled = true;
+    try { await cancelStudentClassRequest(); }
+    catch { joinStatus.textContent = 'Could not cancel your request. Please try again.'; }
+    finally { cancelRequest.disabled = false; }
+});
+signOutButton.addEventListener('click', async () => {
+    signOutButton.disabled = true;
+    try { await signOut(auth); }
+    catch { joinStatus.textContent = 'Could not log out. Please try again.'; }
+    finally { signOutButton.disabled = false; }
+});
+retry.addEventListener('click', () => openStudentWorkspace(auth.currentUser));
+onAuthStateChanged(auth, openStudentWorkspace);
+window.addEventListener('pageshow', event => {
+    if (event.persisted) openStudentWorkspace(auth.currentUser);
+});

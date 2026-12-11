@@ -6,7 +6,7 @@ body.discovery-museum-page.lakbay-theme[data-role="student"] .achievements-hero:
 body.discovery-museum-page.lakbay-theme[data-role="student"] .achievements-hero-icon{display:grid;place-items:center;flex-shrink:0;width:88px;height:88px;font-size:2.8rem;border:1px solid #a9935e;border-radius:50%;background:radial-gradient(ellipse,#d2b66d22,#183941 72%);box-shadow:0 0 0 6px #d5bd7d08,0 0 0 7px #d5bd7d20;transform:none;animation:none}
 body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-grid{gap:14px;margin:18px 0 10px}
 body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card{display:flex;min-height:104px;padding:18px 20px;gap:16px;border:1px solid #496270;border-radius:14px;background:#132e40;box-shadow:none;transform:none;transition:border-color .18s,background .18s}
-body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card[aria-expanded=true]{border:1px solid #cdb378;background:#1c403f;box-shadow:inset 3px 0 #cdb378}
+body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card[aria-pressed=true]{border:1px solid #cdb378;background:#1c403f;box-shadow:inset 3px 0 #cdb378}
 body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-icon{display:grid;width:48px;height:48px;flex-shrink:0;font-size:1.65rem;border:1px solid #6f795f;border-radius:12px;background:#24434a;box-shadow:none}
 body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card strong{font-size:2rem;color:#ead29c}
 body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card>div>span{font-size:var(--lp-type-label);color:#e2e9e8}
@@ -78,7 +78,7 @@ body.discovery-museum-page.lakbay-theme[data-role="student"] .achievements-conte
 body.discovery-museum-page.lakbay-theme[data-role="student"] .achievements-content :is(#achievementStatus,#artifactStatus){font-size:var(--lp-type-label);line-height:1.65;color:var(--lp-muted)}
 body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-empty-state strong{color:var(--lp-text);font-size:var(--lp-type-body);line-height:1.6}
 @media(max-width:600px){body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-grid{grid-template-columns:minmax(0,1fr)}body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card{min-height:0}body.discovery-museum-page.lakbay-theme[data-role="student"] .artifact-card-actions{grid-template-columns:minmax(0,1fr)}body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card strong{font-size:1.7rem}}
-@media(forced-colors:active){body.discovery-museum-page.lakbay-theme[data-role="student"] .museum-exhibit-views button[aria-pressed=true],body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card[aria-expanded=true]{outline:2px solid Highlight;outline-offset:-4px}}
+@media(forced-colors:active){body.discovery-museum-page.lakbay-theme[data-role="student"] .museum-exhibit-views button[aria-pressed=true],body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-4px}}
 body.discovery-museum-page.lakbay-theme[data-role="student"] #student-main .achievements-hero {
     display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:center;
     gap:12px 20px; padding:clamp(18px,3vw,38px); border-color:#867a5c; border-radius:4px 20px 4px 20px;
@@ -591,4 +591,20 @@ body.discovery-museum-page.lakbay-theme[data-role="student"] .museum-exhibit-bod
         max-height: none;
         overflow: visible;
     }
+}
+
+body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card {
+    min-height: 54px;
+}
+body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card>div:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem .6rem;
+}
+body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card strong {
+    font-size: clamp(1rem, 3vw, 1.4rem);
 }

@@ -1,6 +1,35 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../js/learning-draft.js'),'utf8').replace(/import[\s\S]*?from\s+"[^"]+";/g,'').replace(/export /g,'');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
+test('unsynced story position resumes on the same device without replacing a newer server checkpoint',async()=>{
+ const storage=new Map(),timestamp=milliseconds=>({milliseconds,toMillis:()=>milliseconds});
+ const position=(sceneId,number)=>({
+  classId:'class1',version:'published1',sceneId,readingPosition:{index:1,total:3,expanded:false},
+  reachedSceneIds:['scene1',sceneId],checkpoint:{current:{id:sceneId,number}}
+ });
+ let remote={updatedAt:timestamp(100),state:{...position('scene1',1),quickChecks:['scene1']}};
+ const snapshot=()=>{const current=remote;return{exists:()=>true,data:()=>current};};
+ const context=vm.createContext({
+  auth:{currentUser:{uid:'student'}},db:{},doc:()=> 'draft',getDocFromServer:async()=>snapshot(),
+  runTransaction:async()=>{throw Error('Offline');},
+  localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)}
+ });
+ vm.runInContext(source,context);
+ const status={textContent:''},first=context.learningDraft('story','c1','m1',status);
+ await first.read();
+ first.save({...position('scene2',2),quickChecks:['unconfirmed']});
+ await tick();
+ assert.match(status.textContent,/saved on this device/);
+ first.close();
+ const reopened=context.learningDraft('story','c1','m1',status);
+ const restored=await reopened.read();
+ assert.equal(restored.sceneId,'scene2');
+ assert.equal(restored.readingPosition.index,1);
+ assert.deepEqual(restored.quickChecks,['scene1']);
+ reopened.close();
+ remote={updatedAt:timestamp(101),state:position('scene3',3)};
+ assert.equal((await context.learningDraft('story','c1','m1',status).read()).sceneId,'scene3');
+});
 function fixture(legacy=null){
  let record=legacy,revision=0,gate=null,loseAck=false;
  const copy=x=>x==null?x:JSON.parse(JSON.stringify(x));

@@ -36,6 +36,11 @@
         <div class="login-panel">
             <aside class="auth-showcase login-harbor" aria-labelledby="loginShowcaseTitle">
                 <div class="login-harbor-art" aria-hidden="true"></div>
+                <a class="auth-logo recovery-showcase-logo" href="../index.html">
+                    <span class="logo-icon" aria-hidden="true">LP</span>
+                    <span class="logo-text"><span>LakbayPanahon</span><small>Philippine History</small></span>
+                </a>
+                <div class="showcase-content recovery-showcase-caption"><p class="auth-action-tagline">Your journey through Philippine history.</p></div>
                 <div class="login-showcase-copy">
                     <h2 id="loginShowcaseTitle">Explore <em>Philippine history.</em></h2>
                     <p>Return to your stories, missions, and saved progress.</p>
@@ -50,31 +55,17 @@
                         </div>
 
                         <form id="loginForm" class="auth-form" method="post">
-                            <fieldset id="loginMethods" class="login-methods" disabled>
-                                <legend>Sign in with</legend>
-                                <div class="login-method-options">
-                                    <label class="login-method">
-                                        <input id="loginEmailMethod" type="radio" name="login-method" value="email" checked>
-                                        <span class="interface-icon interface-icon--mail" aria-hidden="true"></span>
-                                        <span>Email</span>
-                                    </label>
-                                    <label class="login-method">
-                                        <input id="loginUsernameMethod" type="radio" name="login-method" value="username">
-                                        <span class="interface-icon interface-icon--key-round" aria-hidden="true"></span>
-                                        <span>Student username</span>
-                                    </label>
-                                </div>
-                            </fieldset>
 
                             <div class="form-group">
-                                <label id="loginIdentifierLabel" for="loginEmail">Email address</label>
+                                <label for="loginEmail">Username / Email Address</label>
                                 <div class="input-wrapper">
                                     <span class="input-icon" aria-hidden="true">
-                                        <span id="loginIdentifierIcon" class="interface-icon interface-icon--mail"></span>
+                                        <span class="interface-icon interface-icon--key-round"></span>
                                     </span>
-                                    <input type="email" id="loginEmail" placeholder="Enter your email address" autocomplete="email"
-                                        autocapitalize="none" spellcheck="false" required>
+                                    <input type="text" id="loginEmail" placeholder="Username / Email Address" autocomplete="username"
+                                        autocapitalize="none" spellcheck="false" aria-describedby="loginIdentifierHelp" required>
                                 </div>
+                                <p id="loginIdentifierHelp" class="input-help">Use your account email or student username.</p>
                             </div>
 
                             <div class="form-group">
@@ -97,7 +88,7 @@
                                     <input type="checkbox" id="rememberMe" aria-describedby="rememberMeHelp">
                                     <span>Remember me</span>
                                 </label>
-                                <a href="#account-help" id="forgotPasswordButton" class="forgot-link">Forgot password?</a>
+                                <a href="?view=reset" id="forgotPasswordButton" class="forgot-link">Forgot password?</a>
                                 <p id="rememberMeHelp" class="input-help">Leave this off on a shared device.</p>
                             </div>
 
@@ -120,54 +111,50 @@
                     </div>
 
                     <section id="forgotPasswordSection" class="forgot-password-section" aria-labelledby="resetPasswordTitle" hidden>
-                        <div class="form-heading reset-flow-heading">
-                            <span class="reset-flow-icon" aria-hidden="true"><span class="interface-icon interface-icon--lock"></span></span>
-                            <h2 id="resetPasswordTitle">Reset your password</h2>
-                            <p>Enter your sign-in email and we’ll send you a password reset link.</p>
+                        <button type="button" id="backToLoginButton" class="recovery-sign-in-link">← Back to Log In</button>
+                        <div class="form-heading">
+                            <h2 id="resetPasswordTitle" tabindex="-1">Forgot your password?</h2>
+                            <p id="resetPasswordIntro">Choose a way to get back into your account.</p>
                         </div>
-                        <p class="reset-preview-note" id="resetPreviewNote" hidden>This local preview uses Firebase test accounts. Reset links appear in the emulator log instead of your inbox.</p>
-
-                        <form id="forgotPasswordForm" class="auth-form" method="post">
-                            <div class="form-group">
-                                <label for="resetEmail">Email address</label>
-                                <div class="input-wrapper">
-                                    <span class="input-icon" aria-hidden="true"><span class="interface-icon interface-icon--mail"></span></span>
-                                    <input type="email" id="resetEmail" placeholder="Enter your email address" autocomplete="email" required>
-                                </div>
+                        <div id="account-help" class="recovery-options">
+                            <div class="recovery-option-list">
+                                <a href="student-access.html?mode=question"><span class="recovery-option-icon interface-icon interface-icon--key-round" aria-hidden="true"></span><strong>Answer my recovery question</strong><span class="recovery-option-description">Use the answer you saved when you signed up.</span></a>
+                                <a href="?view=email-reset"><span class="recovery-option-icon interface-icon interface-icon--mail" aria-hidden="true"></span><strong>Reset through email</strong><span class="recovery-option-description">Use your sign-in email or a student recovery email.</span></a>
                             </div>
-                            <div id="resetPasswordMessage" class="form-message" role="status"></div>
-                            <button type="submit" class="auth-button" aria-describedby="resetPasswordCooldown" disabled>Send reset link</button>
-                            <p id="resetPasswordCooldown" class="reset-cooldown" hidden></p>
-                            <section id="resetDeliveryHelp" class="reset-delivery-help" aria-labelledby="resetDeliveryTitle" hidden>
-                                <h3 id="resetDeliveryTitle">Email hasn’t arrived?</h3>
-                                <ul>
-                                    <li>Check Spam or Junk. Search your inbox for “Reset your password” or “LakbayPanahon”.</li>
-                                    <li>Check the address above. If you used a different email to sign up, enter that address and request a link.</li>
-                                    <li>Use the latest reset email. If its link expired or was already used, request a fresh one.</li>
-                                    <li>If you can no longer open that inbox, ask the school or adult who helped you register for guidance.</li>
-                                </ul>
-                            </section>
-                            <button type="button" id="backToLoginButton" class="reset-back-button">← Back to log in</button>
-                        </form>
-                    </section>
-
-                    <section id="account-help" class="login-account-help" aria-labelledby="loginAccountHelpTitle" tabindex="-1">
-                        <h2 id="loginAccountHelpTitle">Account help</h2>
-                        <p class="auth-email-help">For an email account, choose <strong>Forgot password?</strong> to request a reset link. Reload this page if the reset form hasn’t loaded.</p>
-                        <div class="auth-help-links">
-                            <a href="student-access.html?mode=backup">Use a backup key</a>
-                            <a href="student-access.html?mode=reset">Use a teacher’s reset code</a>
                         </div>
-                        <details>
-                            <summary>Already have a Student ID?</summary>
-                            <p>Choose <strong>Student username</strong> and enter your existing Student ID.</p>
-                            <p><a href="student-access.html?mode=teacher-setup">Finish setup with a teacher’s setup code</a></p>
-                        </details>
-                        <details>
-                            <summary>Help for students and guardians</summary>
-                            <p>For help getting in or requesting a copy, correction, or deletion of your data, ask a parent or guardian to speak with the school or adult who gave you access. LakbayPanahon has no public support inbox or request form yet.</p>
-                            <p>When signed in, go to <strong>Settings → Account help</strong> to download your learning data. Keep passwords, reset links, and downloaded files private.</p>
-                        </details>
+                        <section id="emailResetDetails" class="email-reset-details" aria-labelledby="resetPasswordTitle" hidden>
+
+                            <form id="forgotPasswordForm" class="auth-form" method="post">
+                                <div class="form-group">
+                                    <label for="resetEmail">Email address</label>
+                                    <div class="input-wrapper">
+                                        <span class="input-icon" aria-hidden="true"><span class="interface-icon interface-icon--mail"></span></span>
+                                        <input type="email" id="resetEmail" placeholder="Enter your email address" autocomplete="email" required>
+                                    </div>
+                                </div>
+                                <div id="resetPasswordMessage" class="form-message" role="status"></div>
+                                <button type="submit" class="auth-button" aria-describedby="resetPasswordCooldown" disabled>Send reset link</button>
+                                <p id="resetPasswordCooldown" class="reset-cooldown" hidden></p>
+                                <section id="resetDeliveryHelp" class="reset-delivery-help" aria-labelledby="resetDeliveryTitle" hidden>
+                                    <h3 id="resetDeliveryTitle">Email hasn’t arrived?</h3>
+                                    <ul>
+                                        <li>Check Spam or Junk. Search your inbox for “Reset your password” or “LakbayPanahon”.</li>
+                                        <li>Check the address above. If you used a different email to sign up, enter that address and request a link.</li>
+                                        <li>Use the latest reset email. If its link expired or was already used, request a fresh one.</li>
+                                        <li>If you can no longer open that inbox, ask the school or organization that gave you access for help.</li>
+                                    </ul>
+                                </section>
+                            </form>
+                            <p class="input-help" id="resetPreviewNote" hidden>Test site only. Reset links appear in the emulator log.</p>
+                        </section>
+                        <section id="backToRecoveryOptions" class="recovery-alternative" aria-labelledby="emailRecoveryAlternativeTitle" hidden>
+                            <h2 id="emailRecoveryAlternativeTitle">Another way to reset your password</h2>
+                            <a class="recovery-alternative-link" href="student-access.html?mode=question">
+                                <span class="interface-icon interface-icon--key-round" aria-hidden="true"></span>
+                                <span><strong>Use your recovery question</strong><small>Answer the question you chose at signup.</small></span>
+                                <span aria-hidden="true">→</span>
+                            </a>
+                        </section>
                     </section>
                 </div>
             </section>

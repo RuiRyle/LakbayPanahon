@@ -309,9 +309,11 @@
                     </div><figure class="chapter-header-art" aria-hidden="true"><img id="chapterOverviewArtwork" src="../assets/atlas/archive.svg" alt="" decoding="async"></figure></section>
 
 
-                    <div class="mission-divider">
-                        <span>✦</span>
-                    </div>
+                    <section id="chapterCompletionAction" class="chapter-next-action" hidden aria-labelledby="chapterCompletionTitle">
+                        <h2 id="chapterCompletionTitle">Ready for your challenge?</h2>
+                        <p id="chapterCompletionNote" hidden></p>
+                        <a id="chapterCompletionLink" class="begin-mission-button lp-button lp-button-primary">Start Challenge</a>
+                    </section>
 
 
                     <!-- =================================
@@ -319,56 +321,30 @@
                     ================================== -->
 
                     <section class="mission-introduction-card" aria-label="Selected mission">
-                        <div class="mission-briefing-heading">
-                            <div class="mission-briefing-copy">
-                                <span id="missionStatusLabel" class="mission-number">YOUR NEXT MISSION</span>
-                                <h2 id="missionTitle">Mission</h2>
-                                <div class="mission-briefing-footer"><button type="button" id="beginMissionButton" class="begin-mission-button lp-button lp-button-primary">Start Lesson &rarr;</button><div class="mission-information"><div><div><strong id="missionXp">+0 XP</strong><small>Earn once by passing the quiz.</small></div></div></div></div>
-                            </div>
-                            <div id="selectedMissionArtwork" data-artwork="symbolic" aria-hidden="true"><img src="../assets/atlas/navigation.svg" alt="" width="320" height="180"></div>
-                        </div>
-                        <p id="missionIntroduction" class="mission-introduction-text"></p>
-                        <div class="mission-briefing-body"><div id="missionLearningGoal" class="mission-learning-goal" hidden><div class="mission-learning-goal-content"><span>WHAT YOU WILL LEARN</span><div id="missionLearningObjective"></div></div></div></div>
-                        <div id="missionLearningCompass" class="mission-learning-compass" hidden></div>
-                        <details class="mission-how-to-play"><summary>How does a mission work?</summary><ol class="simple-mission-steps"><li><strong>Learn the story.</strong> Read or listen with Bayani.</li><li><strong>Try the activities.</strong> Explore clues and check your understanding.</li><li><strong>Take the quiz.</strong> Pass to complete the mission. If you need help, review and try again.</li></ol></details>
-
+                        <span id="missionStatusLabel" class="mission-number">YOUR NEXT MISSION</span>
+                        <h2 id="missionTitle">Mission</h2>
+                        <p id="missionResumePosition" class="mission-resume-position" hidden></p>
+                        <button type="button" id="beginMissionButton" class="begin-mission-button lp-button lp-button-primary">Start Story</button>
+                        <details id="missionBriefingDetails" class="chapter-about">
+                            <summary>About this mission</summary>
+                            <p id="missionIntroduction" class="mission-introduction-text"></p>
+                            <div id="missionLearningGoal" class="mission-learning-goal" hidden><div class="mission-learning-goal-content"><span>What you will learn</span><div id="missionLearningObjective"></div></div></div>
+                            <div id="missionLearningCompass" class="mission-learning-compass" hidden></div>
+                            <p><strong id="missionXp">+0 XP</strong> for passing the quiz the first time.</p>
+                            <details class="mission-how-to-play"><summary>How does a mission work?</summary><ol class="simple-mission-steps"><li>Read or listen to the story.</li><li>Look for clues and answer the practice questions.</li><li>Pass the quiz to finish the mission.</li></ol></details>
+                        </details>
                     </section>
 
 
-<details id="missionDiscovery" class="discovery-panel" hidden><summary>Try a History Detective Case (optional)</summary><p>Examine clues, compare then and now, and explain what the evidence supports.</p><div data-discovery-activity></div></details>
                     <!-- =================================
                          MISSION PATH
                     ================================== -->
 
-                    <section class="mission-path-section">
-
-                        <div class="section-heading">
-
-                            <div>
-
-                                <span class="eyebrow">
-                                    YOUR JOURNEY
-                                </span>
-
-                                <h2>
-                                    Missions in this chapter
-                                </h2>
-
-                                <p>
-                                    Choose an available mission to learn or review. Finish them all to open the final chapter challenge.
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        <div
-                            id="missionPath"
-                            class="mission-path"
-                        ></div>
-
-                    </section>
+                    <details id="allMissions" class="mission-path-section">
+                        <summary>See All Missions</summary>
+                        <div id="missionPath" class="mission-path"></div>
+                    </details>
+                    <details id="missionDiscovery" class="discovery-panel" hidden><summary>Try a History Detective Case (optional)</summary><p>Look at the clues, compare the past with today, and explain what you learned.</p><div data-discovery-activity></div></details>
 
 
                 </div>

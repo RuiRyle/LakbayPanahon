@@ -60,7 +60,7 @@ test('only the latest queued draft can report saved and closed cleanup cannot de
 test('restart confirmation cancels cleanly and failed resets release interaction locks',async()=>{
  let click,confirmed=false,calls=0;
  const container={inert:false,prepend(){}},button={disabled:false,addEventListener:(_,fn)=>{click=fn;}};
- const context=draftContext({document:{createElement:()=>button},window:{confirm:()=>confirmed}});
+ const context=draftContext({document:{createElement:()=>button},appConfirm:async()=>confirmed});
  vm.runInContext(source,context);
  context.restartControl(container,'Restart',async()=>{calls++;throw Error('Offline');});
  await click();assert.equal(calls,0);assert.equal(container.inert,false);

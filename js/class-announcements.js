@@ -28,7 +28,11 @@ export function classAnnouncementVersion(entries,teacherName){
 }
 export function renderClassAnnouncements(host,record){
  const section=document.createElement('section');section.className='class-announcements';
- const heading=document.createElement('h3');heading.textContent='Class Announcements';section.append(heading);
+ const header=document.createElement('header');header.className='class-noticeboard-heading';
+ const emblem=document.createElement('span');emblem.className='class-noticeboard-emblem';
+ emblem.setAttribute('aria-hidden','true');
+ const icon=document.createElement('span');icon.className='interface-icon interface-icon--mail';emblem.append(icon);
+ const heading=document.createElement('h3');heading.textContent='Class announcements';header.append(emblem,heading);section.append(header);
  if(record.announcementError){const note=document.createElement('p');note.className='class-warning';note.textContent='Announcements could not load. Use Refresh Classes to try again. Your lessons are still available.';section.append(note);}
  else{
   const entries=publishedAnnouncements(record.announcements||[],record.id);
@@ -38,7 +42,7 @@ export function renderClassAnnouncements(host,record){
    const title=document.createElement('strong');
    title.textContent='No announcements yet';
    const note=document.createElement('p');
-   note.textContent='Reminders and updates from your teacher will appear here.';
+   note.textContent='When your teacher posts a message for the class, you’ll see it here.';
    empty.append(title,note);
    section.append(empty);
   }

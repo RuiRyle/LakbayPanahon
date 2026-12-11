@@ -1,6 +1,19 @@
 ﻿import {auth,db} from './firebase-config.js';
-import {doc,getDocFromServer,getDocsFromServer,collection,query,where,runTransaction,serverTimestamp,writeBatch} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
+import {doc,getDocFromServer,getDocsFromServer,collection,query,where,onSnapshot,runTransaction,serverTimestamp,writeBatch,deleteDoc} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 export function normalizeClassCode(value){const code=String(value||'').replace(/[\s-]/g,'').toUpperCase();if(!/^[A-Z0-9]{12}$/.test(code))throw Error('Enter the 12-character code your teacher provided.');return code;}
+export async function findStudentClass(user) {
+    const memberships = await getDocsFromServer(query(collection(db, 'classMembers'), where('userId', '==', user.uid)));
+    let endedClass = null;
+    for (const membership of memberships.docs) {
+        const { classId, status, joinedAt } = membership.data();
+        if (status !== 'active' || !classId) continue;
+        const classroom = await getDocFromServer(doc(db, 'classes', classId));
+        const active = classroom.data()?.status === 'active';
+        if (active) return { classId, active, joinedAt };
+        endedClass = { classId, active };
+    }
+    return endedClass;
+}
 function deliveryUncertain(error){
     return ['unavailable','deadline-exceeded','unknown','internal'].includes(String(error?.code||'').replace(/^firestore\//,''));
 }
@@ -38,38 +51,41 @@ export async function joinStudentClass(value, confirmClass) {
     }
     if(confirmClass && !await confirmClass({classId:data.classId,className:data.className||'',teacherName:data.teacherName||'',code}))return {cancelled:true};
     current();
-    const membership=doc(db,'classMembers',user.uid+'_'+data.classId);
-    const slot=doc(db,'studentClassSlots',user.uid);
+    const existing=memberships.docs.find(snapshot=>snapshot.data().status==='active'&&snapshot.data().classId===data.classId);
+    if(existing)return {classId:data.classId,alreadyJoined:true};
+    const request=doc(db,'classJoinRequests',user.uid);
     const result=await runTransaction(db,async tx=>{
+        const previous=(await tx.get(request)).data();
+        const profile=(await tx.get(doc(db,'users',user.uid))).data();
+        const slot=(await tx.get(doc(db,'studentClassSlots',user.uid))).data();
+        const member=slot?.classId ? (await tx.get(doc(db,'classMembers',user.uid+'_'+slot.classId))).data() : null;
         current();
-        const reserved=await tx.get(slot);
-        current();
-        if(reserved.exists()&&reserved.data().classId!==data.classId) {
-            const previousId=reserved.data().classId;
-            if(typeof previousId!=='string'||!previousId||previousId.includes('/'))throw Error('Your class membership needs to be checked by your teacher.');
-            const previous=await tx.get(doc(db,'classMembers',user.uid+'_'+previousId));
-            current();
-            if(previous.exists())throw Error('You can join only one class. Leave your current class before joining another.');
+        if(member?.status==='active'){
+            if(member.classId===data.classId)return {classId:data.classId,alreadyJoined:true};
+            throw Error('You can join only one class. Leave your current class before requesting another.');
         }
-        const existing=await tx.get(membership);
-        current();
-        if(existing.exists()) {
-            const member=existing.data();
-            if(member.userId!==user.uid||member.classId!==data.classId||member.status!=='active') {
-                throw Error('Your membership is not active. Ask your teacher to check it before joining again.');
-            }
-            tx.set(slot,{classId:data.classId});
-            return {classId:data.classId,alreadyJoined:true};
+        if(previous?.status==='pending'){
+            if(previous.classId!==data.classId)throw Error('Cancel your pending class request before requesting another.');
+            return {classId:data.classId,pending:true};
         }
-        tx.set(membership,{userId:user.uid,classId:data.classId,joinCode:code,status:'active',joinedAt:serverTimestamp()});
-        tx.set(slot,{classId:data.classId});
-        return {classId:data.classId,alreadyJoined:false};
-    }).catch(async error=>{
-        await confirmMembership(user,data.classId,true,error);
-        return {classId:data.classId,alreadyJoined:false};
+        const displayName=[profile?.firstName,profile?.lastName].filter(Boolean).join(' ').trim() ||
+            profile?.displayName || profile?.name || 'Student account ' + user.uid.slice(-8);
+        tx.set(request,{ userId:user.uid,classId:data.classId,joinCode:code,
+            displayName:displayName.slice(0,120),status:'pending',requestedAt:serverTimestamp() });
+        return {classId:data.classId,pending:true};
     });
     current();
     return result;
+}
+export function watchStudentClassRequest(user, next, failure){
+    return onSnapshot(doc(db,'classJoinRequests',user.uid),{includeMetadataChanges:true},snapshot=>{
+        if(!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites)next(snapshot.data());
+    },failure);
+}
+export async function cancelStudentClassRequest(){
+    const user=auth.currentUser;
+    if(!user)throw Error('Sign in again.');
+    await deleteDoc(doc(db,'classJoinRequests',user.uid));
 }
 export async function leaveStudentClass(classId){
     const user=auth.currentUser;

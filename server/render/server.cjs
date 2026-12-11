@@ -4,6 +4,7 @@ const {isIP}=require('node:net');
 const serviceRequire=createRequire(require('node:path').resolve(__dirname,'../../functions/package.json'));
 const names={startStudentAssessment:'start',advanceStudentAssessment:'advance',resumeStudentAssessment:'resume',submitStudentActivity:'submit'};
 const studentAccessName='studentClassroomAccess';
+const approvalMailName='sendTeacherApprovalNotification';
 function configuration(env){
  const enabled=env.ASSESSMENT_ENABLED==='true';
  if(!enabled)return {enabled:false,origins:[]};
@@ -12,7 +13,8 @@ function configuration(env){
  const origins=(env.ASSESSMENT_ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean);
  if(!origins.length||!origins.every(value=>{try{const u=new URL(value);return u.origin===value&&(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname));}catch{return false;}}))throw Error('Explicit website origins are required.');
  if(env.GOOGLE_APPLICATION_CREDENTIALS!=='/etc/secrets/firebase-service-account.json')throw Error('Configure the Render secret file path.');
- return {enabled:true,origins,studentAccessEnabled:env.STUDENT_ACCESS_ENABLED==='true'};
+ return {enabled:true,origins,studentAccessEnabled:env.STUDENT_ACCESS_ENABLED==='true',guardianMail:env.STUDENT_GUARDIAN_MAIL_ENABLED==='true',
+  approvalMail:[env.MAILJET_API_KEY,env.MAILJET_SECRET_KEY,env.MAILJET_SENDER_EMAIL].every(value=>Boolean(value?.trim()))};
 }
 function createApp({express,config,callables={},studentAccessConfig}){
  const app=express();app.disable('x-powered-by');
@@ -24,9 +26,10 @@ function createApp({express,config,callables={},studentAccessConfig}){
   res.vary('Origin').set('Access-Control-Allow-Origin',origin);
   if(!config.studentAccessEnabled)return res.json({enabled:false});
   const siteKey=await studentAccessConfig();
-  return res.json({enabled:!!siteKey,...(siteKey?{siteKey,selfSignup:true}:{})});
+  return res.json({enabled:!!siteKey,...(siteKey?{siteKey,selfSignup:true,...(config.guardianMail?{guardianMail:true}:{})}:{})});
  });
  const routes=config.studentAccessEnabled?[...Object.keys(names),studentAccessName]:Object.keys(names);
+ if(config.approvalMail)routes.push(approvalMailName);
  app.use((req,res,next)=>{
   if(!routes.includes(req.path.slice(1)))return res.status(404).json({error:{status:'NOT_FOUND'}});
   if(!config.enabled)return res.status(503).json({error:{status:'UNAVAILABLE',message:'Assessment service is not activated.'}});
@@ -41,15 +44,21 @@ function createApp({express,config,callables={},studentAccessConfig}){
  app.use((error,req,res,next)=>{if(!res.headersSent)res.status(error.type==='entity.too.large'?413:500).json({error:{status:error.type==='entity.too.large'?'INVALID_ARGUMENT':'INTERNAL'}});});
  return app;
 }
-function productionCallables(config){
+function productionCallables(config,env){
  const credential=JSON.parse(fs.readFileSync('/etc/secrets/firebase-service-account.json','utf8'));
  if(credential.type!=='service_account'||credential.project_id!=='lakbaypanahon-1797e')throw Error('Secret file belongs to the wrong Firebase project.');
  const {initializeApp,cert}=serviceRequire('firebase-admin/app');initializeApp({projectId:credential.project_id,credential:cert(credential)});
- const {getFirestore,FieldValue}=serviceRequire('firebase-admin/firestore'),{onCall}=serviceRequire('firebase-functions/v2/https');
+ const {getFirestore,FieldValue}=serviceRequire('firebase-admin/firestore'),{onCall,HttpsError}=serviceRequire('firebase-functions/v2/https');
  const {assessmentHandlers}=require('../../functions/assessment-callables');
  const db=getFirestore(),timestamp=()=>FieldValue.serverTimestamp();
  const handlers=assessmentHandlers(db,timestamp),options={enforceAppCheck:true,cors:config.origins};
  const callables=Object.fromEntries(Object.entries(names).map(([name,method])=>[name,onCall(options,handlers[method])]));
+ if(config.approvalMail){
+  const {getAuth}=serviceRequire('firebase-admin/auth');
+  const {teacherApprovalMailjet}=require('../../functions/teacher-approval-mailjet');
+  callables[approvalMailName]=onCall(options,teacherApprovalMailjet({db,auth:getAuth(),HttpsError,
+   apiKey:env.MAILJET_API_KEY,secretKey:env.MAILJET_SECRET_KEY,sender:env.MAILJET_SENDER_EMAIL}));
+ }
  if(config.studentAccessEnabled){
   const {getAuth}=serviceRequire('firebase-admin/auth');
   const {studentAccessHandler}=require('../../functions/student-access-callable');
@@ -58,7 +67,7 @@ function productionCallables(config){
    const client=request.headers['cf-connecting-ip'];
    return process.env.RENDER==='true'&&typeof client==='string'&&isIP(client)?client:request.ip;
   };
-  callables[studentAccessName]=onCall(options,studentAccessHandler({db,auth:getAuth(),timestamp,clientAddress}));
+  callables[studentAccessName]=onCall(options,studentAccessHandler({db,auth:getAuth(),timestamp,clientAddress,guardianMail:config.guardianMail}));
  }
  const studentAccessConfig=async()=>{
   const key=(await db.doc('learningSettings/bayaniAI').get()).data()?.appCheckSiteKey;
@@ -66,6 +75,6 @@ function productionCallables(config){
  };
  return {callables,studentAccessConfig};
 }
-function start(env=process.env){const config=configuration(env),express=serviceRequire('express');const app=createApp({express,config,...(config.enabled?productionCallables(config):{})});const port=Number(env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT.');const server=http.createServer({maxHeaderSize:16384},app);server.headersTimeout=15000;server.requestTimeout=120000;server.listen(port,'0.0.0.0');return server;}
+function start(env=process.env){const config=configuration(env),express=serviceRequire('express');const app=createApp({express,config,...(config.enabled?productionCallables(config,env):{})});const port=Number(env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT.');const server=http.createServer({maxHeaderSize:16384},app);server.headersTimeout=15000;server.requestTimeout=120000;server.listen(port,'0.0.0.0');return server;}
 module.exports={configuration,createApp,start};
 if(require.main===module)try{start();}catch{console.error('Assessment startup failed. Verify project, allowed origins and secret-file configuration.');process.exitCode=1;}

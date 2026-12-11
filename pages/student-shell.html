@@ -17,6 +17,106 @@
         .shell-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
         .shell-actions button, .shell-actions a { border: 1px solid #d8b968; border-radius: 10px; background: #ecd9a6; color: #081629; padding: 12px 16px; font: inherit; text-decoration: none; }
         .shell-actions :focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+        .join-class-screen {
+            position: fixed; inset: 0; z-index: 3; display: grid; overflow: auto;
+            padding: 24px 16px; color: #f5efdf; font: 1rem/1.5 "Segoe UI", sans-serif;
+            background: linear-gradient(180deg, #0816294d 0%, #08162999 68%, #081629e6 100%),
+                url("../assets/landing/hero-coastal-dawn.webp") center / cover;
+        }
+        .join-class-screen[hidden], #studentRouteFrame[hidden] { display: none; }
+        .join-class-card {
+            width: min(100%, 29rem); margin: auto;
+            border: 1px solid #b69a65; border-radius: 22px;
+            background: #10263cf5; box-shadow: 0 24px 72px #04101bbf;
+        }
+        .join-class-brand {
+            display: inline-flex; align-items: center; gap: 9px;
+            margin-block-end: 14px; font-weight: 700; color: #fff0cb;
+        }
+        .join-class-panel { padding: clamp(22px, 4.5vw, 44px); }
+        .join-class-panel header { text-align: center; }
+        .join-class-panel header p { margin: 0; }
+        .join-class-card h1 {
+            margin: 0 0 8px; color: #fff0c7;
+            font: 700 clamp(1.8rem, 5vw, 2.5rem)/1.12 Georgia, serif;
+        }
+        @media (max-width: 620px) {
+            .join-class-screen {
+                background-image: linear-gradient(180deg, #0816294d 0%, #081629b3 76%, #081629e6 100%),
+                    url("../assets/landing/hero-coastal-dawn-mobile.webp");
+            }
+        }
+        .join-class-card p { margin: 0 0 16px; color: #cedbe7; }
+        .join-class-card header p { margin: 0; }
+        .join-class-card form { display: grid; gap: 8px; margin-top: 20px; }
+        .join-class-card label { font-weight: 700; }
+        .join-class-card #studentJoinHint { margin: 0 0 6px; font-size: .9375rem; }
+        .join-class-card form[hidden], .join-class-card .join-sign-out[hidden] { display: none; }
+        .join-class-card input, .join-class-card button { min-height: 46px; border-radius: 9px; font: inherit; }
+        .join-class-card input {
+            width: 100%; min-height: 54px; padding: 10px 12px; border: 1px solid #97aebe;
+            background: #091a2b; color: #fff; text-align: center; letter-spacing: .14em;
+            text-transform: uppercase; font: 700 1.125rem/1.4 Consolas, monospace;
+        }
+        .join-class-card button { cursor: pointer; }
+        .join-class-card button:disabled { opacity: .65; cursor: default; }
+        .join-class-card button[type="submit"] {
+            display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+            min-height: 50px; margin-top: 4px; padding: 10px 16px;
+            border: 1px solid #ffe4ac; background: #eed194; color: #081629;
+            font-weight: 750; box-shadow: 0 3px 0 #886636;
+        }
+        .join-class-card button[type="submit"]:hover:not(:disabled) { background: #ffe5ab; }
+        .join-class-card button[type="submit"]:active:not(:disabled) { box-shadow: inset 0 1px 3px #886636; }
+        .join-class-card .join-sign-out {
+            display: flex; align-items: center; justify-content: center;
+            margin: 14px auto 0; padding: 8px 16px; border: 1px solid #6b8297;
+            background: transparent; color: #e2ecf5; font-size: .9375rem; font-weight: 600;
+        }
+        .join-class-card .join-sign-out:hover:not(:disabled) { background: #203d54; border-color: #adbdca; }
+        #studentJoinSignOut {
+            border-color: #c77770;
+            background: #39252e;
+            color: #ffd8d3;
+        }
+        #studentJoinSignOut:hover:not(:disabled) {
+            border-color: #ffa69b;
+            background: #533039;
+        }
+        .join-class-card :focus-visible { outline: 3px solid #ffdfa1; outline-offset: 3px; }
+        #studentJoinStatus { margin: 0; font-size: .9375rem; }
+        #studentJoinStatus:not(:empty) {
+            margin-top: 12px; padding: 9px 12px; border: 1px solid #547082;
+            border-radius: 9px; background: #0a2031;
+        }
+        #studentJoinStatus[data-state="pending"] {
+            margin: 18px auto 4px; width: fit-content; padding: 6px 14px;
+            border-color: #d3ae68; border-radius: 999px; background: #333022;
+            color: #ffe4ad; font-weight: 750;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .join-class-screen:not([hidden]) .join-class-card {
+                animation: join-card-in 320ms cubic-bezier(.2, .7, .3, 1) both;
+            }
+            .join-class-card button {
+                transition: background-color 150ms ease, border-color 150ms ease,
+                    box-shadow 150ms ease, transform 150ms ease;
+            }
+            .join-class-card button[type="submit"] span { transition: transform 150ms ease; }
+            .join-class-card button[type="submit"]:active:not(:disabled) { transform: translateY(2px); }
+            #studentJoinStatus:not(:empty) { animation: join-feedback-in 180ms ease-out both; }
+        }
+        @media (prefers-reduced-motion: no-preference) and (hover: hover) {
+            .join-class-card button[type="submit"]:hover:not(:disabled) span { transform: translateX(4px); }
+        }
+        @keyframes join-card-in {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes join-feedback-in {
+            from { opacity: 0; transform: translateY(-3px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
     </style>
 <link rel="stylesheet" href="../css/app-dialog.css">
 <link rel="stylesheet" href="../css/interface-icons.css">
@@ -35,7 +135,28 @@
             </div>
         </div>
     </div>
-    <iframe id="studentRouteFrame" title="LakbayPanahon student workspace" allow="autoplay; fullscreen" referrerpolicy="same-origin"></iframe>
+    <main id="studentJoinScreen" class="join-class-screen" hidden>
+        <div class="join-class-card">
+            <div class="join-class-panel">
+                <header>
+                    <span class="join-class-brand"><img src="../assets/brand/lakbay-sun.svg" alt="" width="32" height="32"> LakbayPanahon</span>
+                    <h1 id="studentJoinTitle" tabindex="-1">Join Your Class</h1>
+                    <p id="studentJoinIntro">Ask your teacher for your Grade 5 class code.</p>
+                </header>
+                <form id="studentJoinForm">
+                    <label for="studentJoinCode">Teacher’s Class Code</label>
+                    <input id="studentJoinCode" aria-describedby="studentJoinHint" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" required>
+                    <p id="studentJoinHint">Enter the 12-character code to ask your teacher to join.</p>
+                    <button type="submit">Request to join<span aria-hidden="true">&rarr;</span></button>
+                </form>
+                <p id="studentJoinStatus" role="status"></p>
+                <button class="join-sign-out" id="studentCancelClassRequest" type="button" hidden>Cancel request</button>
+                <button class="join-sign-out" id="studentLeaveEndedClass" type="button" hidden>Leave Ended Class</button>
+                <button class="join-sign-out" id="studentJoinSignOut" type="button">Log Out</button>
+            </div>
+        </div>
+    </main>
+    <iframe id="studentRouteFrame" title="LakbayPanahon student workspace" allow="autoplay; fullscreen" referrerpolicy="same-origin" hidden inert></iframe>
     <script type="module" src="../js/page-transition.js"></script>
     <script type="module" src="../js/student-shell.js"></script>
 </body>

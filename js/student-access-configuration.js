@@ -4,12 +4,14 @@ export const studentAccessEndpoint = 'https://lakbaypanahon-assessment.onrender.
 let configuration;
 
 async function readConfiguration() {
-    if (firebaseEnvironment?.mode === 'emulator') return { emulator: true, selfSignup: true };
+    if (firebaseEnvironment?.mode === 'emulator') {
+        return firebaseEnvironment.studentAccess === true ? { emulator: true, selfSignup: true } : null;
+    }
     const response = await fetch(studentAccessEndpoint + '/student-access-config', { signal: AbortSignal.timeout(75000) });
     if (!response.ok) return null;
     const config = await response.json();
     return config.enabled === true && typeof config.siteKey === 'string' && config.siteKey
-        ? { siteKey: config.siteKey, selfSignup: config.selfSignup === true } : null;
+        ? { siteKey: config.siteKey, selfSignup: config.selfSignup === true, guardianMail: config.guardianMail === true } : null;
 }
 
 export function studentAccessConfiguration() {
@@ -20,7 +22,6 @@ export function studentAccessConfiguration() {
     return configuration;
 }
 
-export async function studentAccessAvailable({ signup = false } = {}) {
-    const config = await studentAccessConfiguration();
-    return Boolean(config && (!signup || config.selfSignup));
+export async function studentAccessAvailable() {
+    return Boolean(await studentAccessConfiguration());
 }

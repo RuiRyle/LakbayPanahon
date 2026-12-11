@@ -65,3 +65,34 @@ test('classroom best score and completion survive a lower later retry while late
 test('editable main questions do not reveal answer keys or explanations before submission',async()=>{const f=fixture();for(let i=0;i<5;i++)Object.assign(f.rows.get('questions/q'+i),{explanation:'PRIVATE_FEEDBACK',answerExplanations:{A:'PRIVATE_FEEDBACK'}});let state=await f.service.start('u',{...f.identity,requestId:randomUUID()});for(let i=0;i<5;i++){assert.ok(state.questions.every(q=>!('correctAnswer' in q)&&!('explanation' in q)&&!('answerExplanations' in q)));const q=state.questions[i];state=await f.service.advance('u',{attemptId:state.attemptId,revision:state.revision,requestId:randomUUID(),action:'answer',questionId:q.id,answer:'A'});assert.ok(!JSON.stringify(state.questions).includes('PRIVATE_FEEDBACK'));}const result=await f.service.submit('u',{attemptId:state.attemptId,revision:state.revision});assert.equal(result.passed,true);const resumed=await f.service.resume('u',{attemptId:state.attemptId});assert.equal(resumed.questions[0].correctAnswer,'A');});
 
 test('chapter issuance supplies playable game fields without grading keys',async()=>{const f=fixture();f.rows.set('chapterChallenges/final',{chapterId:'c',status:'active',passingScore:100});f.rows.set('chapterChallengeQuestions/match',{challengeId:'final',status:'active',order:1,gameType:'matching',question:'Match',matchingPairs:[{left:'First',right:'Two'},{left:'Second',right:'One'}]});f.rows.set('chapterChallengeQuestions/trade',{challengeId:'final',status:'active',order:2,gameType:'tradeSimulation',question:'Trade',startingQuantity:8,requiredQuantity:3,rewardQuantity:1,tradeGood:'crops',rewardGood:'pot'});const issued=await f.service.start('u',{kind:'chapter',chapterId:'c',challengeId:'final',requestId:randomUUID()});const matching=issued.questions.find(q=>q.gameType==='matching'),trade=issued.questions.find(q=>q.gameType==='tradeSimulation');assert.deepEqual(Array.from(matching.matchingLeft),['First','Second']);assert.deepEqual(Array.from(matching.matchingRight),['One','Two']);assert.equal(matching.matchingPairs,undefined);assert.equal(trade.requiredQuantity,undefined);assert.equal(trade.rewardQuantity,1);assert.equal(trade.tradeGood,'crops');assert.equal(trade.rewardGood,'pot');});
+
+test('verified first completion immediately updates weekly standings and retries do not add points',async()=>{
+ const f=fixture();
+ f.rows.delete('studentProgress/u_m');
+ f.rows.set('studentClassSlots/u',{classId:'class'});
+ let issued=await f.service.start('u',{...f.identity,requestId:randomUUID()});
+ for(let index=0;index<5;index++)issued=await f.service.advance('u',{
+  attemptId:issued.attemptId,revision:issued.revision,requestId:randomUUID(),action:'answer',questionId:issued.questions[index].id,answer:'A'
+ });
+ const request={attemptId:issued.attemptId,revision:issued.revision};
+ assert.equal((await f.service.submit('u',request)).firstCompletion,true);
+ const saved=f.rows.get('studentLeaderboardScores/u');
+ assert.equal(saved.total,1);
+ assert.equal(f.rows.get('classes/class/classmates/u').verifiedRankingKey,saved.week+1);
+ await f.service.submit('u',request);
+ assert.equal(f.rows.get('studentLeaderboardScores/u').total,1);
+});
+
+test('old visibility preferences do not block weekly standings',async()=>{
+ const f=fixture();
+ f.rows.delete('studentProgress/u_m');
+ f.rows.set('studentClassSlots/u',{classId:'class'});
+ f.rows.set('studentLeaderboardPrivacy/u',{hidden:true});
+ let issued=await f.service.start('u',{...f.identity,requestId:randomUUID()});
+ for(let index=0;index<5;index++)issued=await f.service.advance('u',{
+  attemptId:issued.attemptId,revision:issued.revision,requestId:randomUUID(),action:'answer',questionId:issued.questions[index].id,answer:'A'
+ });
+ assert.equal((await f.service.submit('u',{attemptId:issued.attemptId,revision:issued.revision})).firstCompletion,true);
+ assert.equal(f.rows.get('studentLeaderboardScores/u').total,1);
+ assert.equal(f.rows.has('classes/class/classmates/u'),true);
+});

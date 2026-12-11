@@ -128,11 +128,11 @@ const setups={
  auth.currentUser={uid:'learner'};providerMode='good';await prepare();
  `
 };
-async function runFixture(file,width){
+async function runFixture(file,width,{query='?chapter=c1&mission=m1&topic=maps'}={}){
  const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-pipe','--user-data-dir='+file+'-profile'],{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
  let seq=0,buffer='';const pending=new Map();chrome.stdio[4].on('data',chunk=>{buffer+=chunk.toString();let end;while((end=buffer.indexOf('\0'))>=0){const data=JSON.parse(buffer.slice(0,end));buffer=buffer.slice(end+1);const request=pending.get(data.id);if(request){pending.delete(data.id);clearTimeout(request.timer);data.error?request.reject(Error(data.error.message)):request.resolve(data.result);}}});
  const send=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>reject(Error('Chrome deadline: '+method)),12000);pending.set(id,{resolve,reject,timer});chrome.stdio[3].write(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})})+'\0');});
- try{const {targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});await send('Page.enable',{},sessionId);await send('Emulation.setDeviceMetricsOverride',{width,height:1100,deviceScaleFactor:1,mobile:width<700},sessionId);await send('Page.navigate',{url:require('node:url').pathToFileURL(file).href+'?chapter=c1&mission=m1&topic=maps'},sessionId);
+ try{const {targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});await send('Page.enable',{},sessionId);await send('Emulation.setDeviceMetricsOverride',{width,height:1100,deviceScaleFactor:1,mobile:width<700},sessionId);await send('Page.navigate',{url:require('node:url').pathToFileURL(file).href+query},sessionId);
  const result=await send('Runtime.evaluate',{expression:"new Promise(resolve=>{let n=0;const timer=setInterval(()=>{const value=document.getElementById('fixtureResult')?.textContent;if(value&&value!=='RUNNING'||++n>100){clearInterval(timer);resolve(value||'FAIL: no result');}},40);})",awaitPromise:true,returnByValue:true},sessionId);
  await send('Runtime.evaluate',{expression:"document.getElementById('levelRewardsCollection')?.scrollIntoView({block:'start'})"},sessionId);
  const shot=await send('Page.captureScreenshot',{format:'png'},sessionId);fs.writeFileSync(file+'.png',Buffer.from(shot.data,'base64'));return result.result.value;

@@ -232,9 +232,8 @@
             <div class="achievements-content">
                 <section class="achievements-hero" aria-labelledby="collectionsTitle">
                     <div>
-                        <span class="eyebrow">YOUR COLLECTIONS</span>
-                        <h1 id="collectionsTitle">Your Discovery Museum</h1><nav class="student-section-shortcuts" aria-label="Museum sections"><a class="student-quick-link" href="#badgesTitle">Chapter honors</a><a class="student-quick-link" href="#artifactsTitle">Artifact gallery</a></nav>
-                        <p>Your chapter milestones and the historical keepsakes collected along the way.</p>
+                        <h1 id="collectionsTitle">Your Discovery Museum</h1>
+                        <p>Explore the artifacts you collected and the badges you earned.</p>
                     </div>
                     <div class="museum-hero-display" aria-hidden="true">
                         <img src="../assets/artifacts/balangay.png" class="museum-hero-boat" alt="" width="320" height="167">
@@ -243,23 +242,21 @@
                 </section>
 
 
-                <div class="achievement-summary-grid" role="group" aria-label="Choose a collection">
-                    <button type="button" class="achievement-summary-card" id="toggleBadges" aria-controls="badges" aria-expanded="false">
-                        <div class="achievement-summary-icon museum-badge-medallion" aria-hidden="true"><img src="../assets/brand/lakbay-sun.svg" alt="" width="42" height="42"></div>
-                        <div><span>Badges Earned</span><strong id="earnedBadgeCount">&mdash;</strong><small>Chapter milestones <span aria-hidden="true">&rarr;</span></small></div>
-                    </button>
-                    <button type="button" class="achievement-summary-card" id="toggleArtifacts" aria-controls="artifacts" aria-expanded="false">
+                <div class="achievement-summary-grid" role="group" aria-label="Museum collections">
+                    <button type="button" class="achievement-summary-card" id="toggleArtifacts" aria-controls="artifacts" aria-pressed="false">
                         <div class="achievement-summary-icon museum-artifact-medallion" aria-hidden="true"><img src="../assets/artifacts/manunggul.png" alt="" width="52" height="56"></div>
-                        <div><span>Artifacts Collected</span><strong id="artifactCount">&mdash;</strong><small>Mission keepsakes <span aria-hidden="true">&rarr;</span></small></div>
+                        <div><span>Artifacts</span><strong id="artifactCount">&mdash;</strong></div>
+                    </button>
+                    <button type="button" class="achievement-summary-card" id="toggleBadges" aria-controls="badges" aria-pressed="false">
+                        <div class="achievement-summary-icon museum-badge-medallion" aria-hidden="true"><img src="../assets/brand/lakbay-sun.svg" alt="" width="42" height="42"></div>
+                        <div><span>Badges</span><strong id="earnedBadgeCount">&mdash;</strong></div>
                     </button>
                 </div>
-                <p id="collectionSelectionHint" class="collection-selection-hint">Choose Badges or Artifacts to open your collection. Select it again to close it.</p>
 
                 <section class="achievement-section" id="badges" aria-labelledby="badgesTitle" hidden>
                     <div class="section-heading"><div>
-                        <span class="eyebrow">CHAPTER MILESTONES</span>
-                        <h2 id="badgesTitle">Your Chapter Honors</h2>
-                        <p>Complete chapter challenges to earn badges that celebrate your progress.</p>
+                        <h2 id="badgesTitle">Your badges</h2>
+                        <p>Finish a chapter and pass its final challenge to earn a badge.</p>
                     </div></div>
                     <div id="achievementLoading" class="lp-status-panel" data-state="loading" role="status" aria-atomic="true">Loading your badges...</div>
                     <div id="achievementEmpty" class="achievement-empty-state" hidden>
@@ -271,21 +268,20 @@
 
                 <section class="achievement-section artifact-section" id="artifacts" aria-labelledby="artifactsTitle" hidden>
                     <div class="section-heading"><div>
-                        <span class="eyebrow">MISSION KEEPSAKES</span>
-                        <h2 id="artifactsTitle">Your Artifact Gallery</h2>
+                        <h2 id="artifactsTitle">Your artifacts</h2>
                         <div class="museum-gallery-tools">
-                            <p class="museum-introduction">Choose View Exhibit to explore the story behind a keepsake, or pin a favourite to your profile.</p>
+                            <p class="museum-introduction">Open an exhibit to learn the story behind an artifact.</p>
                             <a class="text-button museum-wall-link" href="my-profile.html#discoveryWall">View My Discovery Wall</a>
                         </div>
                     </div></div>
                     <div id="artifactLoading" class="lp-status-panel" data-state="loading" role="status" aria-atomic="true">Loading your artifacts...</div>
                     <div id="artifactEmpty" class="achievement-empty-state" hidden>
                         <figure class="museum-starter-preview"><img class="museum-starter-art" src="../assets/story/prologue-island-map.svg" alt="" width="144" height="90"><figcaption>Philippine Locator Map</figcaption></figure>
-                        <div><strong>Collect your first keepsake</strong><p>Pass the opening geography quiz to earn the map for your gallery.</p><a href="story.html?chapter=era1-prologue&amp;mission=prologue-mission1" class="lp-button lp-button-primary">Open the geography lesson</a></div>
+                        <div><strong>Your first artifact</strong><p>Pass the geography quiz to earn this map.</p><a href="story.html?chapter=era1-prologue&amp;mission=prologue-mission1" class="lp-button lp-button-primary">Start the geography lesson</a></div>
                     </div>
                     <div id="artifactGrid" class="badge-collection artifact-grid"></div>
                 </section>
-                <section class="journey-finale-entry" aria-label="Your journey finish line"><div><span class="eyebrow">YOUR FINISH LINE</span><h2>Every discovery leads somewhere</h2><p>Finish the required chapters to earn your Journey Complete badge and a personal keepsake.</p></div><a class="text-button" href="journey-finale.html">View My Journey Goal &rarr;</a></section>
+                <section class="journey-finale-entry" aria-label="Your journey finish line"><div><span class="eyebrow">YOUR FINISH LINE</span><h2>Finish your Journey</h2><p>Finish the required chapters to earn the Journey Complete badge and a reward you can download.</p></div><a class="text-button" href="journey-finale.html">See your Journey goal &rarr;</a></section>
             </div>
 
         </main>

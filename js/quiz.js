@@ -1,6 +1,6 @@
 import {appConfirm,appAlert} from './app-dialog.js';
 import { navigatePage } from "./route-navigation.js";
-import { animateAssessmentArrival } from './assessment-motion.js';
+import { animateAssessmentArrival, renderQuizHeartLoss } from './assessment-motion.js';
 import { artifactDisplayName, artifactExhibitHref, createArtifactArtwork } from './museum-exhibits.js';
 import { assessmentAction, assessmentState, checkAssessmentResult, forgetAssessment } from './student-assessment-client.js';
 let securedQuiz = false,
@@ -13,31 +13,6 @@ const quizHeartLossNotice = document.getElementById('quizHeartLossNotice');
 function clearQuizHeartLoss() {
     quizHeartLossNotice.replaceChildren();
     expeditionPanel.querySelectorAll('.heart-lost').forEach(token => token.classList.remove('heart-lost'));
-}
-
-function showQuizHeartLoss() {
-    const emblem = document.createElement('span');
-    emblem.className = 'quiz-heart-loss-emblem';
-    emblem.setAttribute('aria-hidden', 'true');
-    emblem.textContent = '♡';
-
-    const details = document.createElement('div');
-    details.className = 'quiz-heart-loss-details';
-    const heading = document.createElement('div');
-    heading.className = 'quiz-heart-loss-heading';
-    const title = document.createElement('strong');
-    title.textContent = 'Incorrect';
-    const penalty = document.createElement('span');
-    penalty.className = 'quiz-heart-loss-penalty';
-    penalty.textContent = '−1 heart';
-    heading.append(title, ' ', penalty);
-    const remaining = document.createElement('span');
-    remaining.className = 'quiz-heart-loss-remaining';
-    remaining.textContent = quizExpedition.hearts === 1
-        ? '1 heart left'
-        : quizExpedition.hearts + ' hearts left';
-    details.append(heading, remaining);
-    quizHeartLossNotice.replaceChildren(emblem, details);
 }
 
 lifelineButton?.addEventListener('click', async () => {
@@ -1990,7 +1965,7 @@ nextQuestionButton.addEventListener(
             }
             if (lostHeart || isLastQuestion) {
                 displayQuestion();
-                if (lostHeart) showQuizHeartLoss();
+                if (lostHeart) renderQuizHeartLoss(quizHeartLossNotice, quizExpedition.hearts);
                 else animateAssessmentArrival(quizOptions.querySelector('.answer-locked.selected'));
                 nextQuestionButton.focus();
                 if (lostHeart) quizHeartLossNotice.scrollIntoView({block:'nearest'});

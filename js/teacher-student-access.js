@@ -13,7 +13,7 @@ export function mountTeacherStudentAccess(parent) {
             <label>Student username <input name="username" maxlength="24" spellcheck="false" autocomplete="off" required></label>
             <button type="submit" class="secondary">Issue a reset code</button>
         </form>
-        <p class="teacher-note">Verify the student’s identity first. You can find their username under Student Progress. Give the reset code directly to the student and keep their passphrase and backup key private.</p>
+        <p class="teacher-note">Verify the student’s identity first. You can find their username under Student Progress. Give the reset code directly to the student and keep their password and backup key private.</p>
         <p role="status" class="teacher-note"></p>
         <button class="secondary" type="button" data-student-access-retry hidden>Check availability again</button>
         <section class="teacher-student-access-code" hidden aria-label="Private student access code"></section>`;
@@ -54,23 +54,16 @@ export function mountTeacherStudentAccess(parent) {
             const record = await studentAccessRequest({ action: 'reissue', classId: active, username });
             if (!isCurrent()) return;
             const label = document.createElement('strong');
-            label.textContent = record.kind === 'reset' ? 'Passphrase reset code' : 'Account setup code';
+            label.textContent = 'Password reset code';
             const id = document.createElement('p');
-            id.textContent = record.username ? 'Username ' + record.username : 'Existing Student ID ' + record.studentId;
+            id.textContent = 'Username ' + record.username;
             const code = document.createElement('code');
             code.textContent = record.code;
             const expiry = document.createElement('p');
             expiry.textContent = 'Expires ' + new Date(record.expiresAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }) + ' Philippine time';
             result.append(label, id, code, expiry);
-            if (record.kind === 'setup') {
-                const legacySetup = document.createElement('a');
-                legacySetup.href = 'student-access.html?mode=teacher-setup';
-                legacySetup.textContent = 'Open the existing-code setup page';
-                result.append(legacySetup);
-            }
             result.hidden = false;
-            status.textContent = record.kind === 'reset' ? 'Give this code directly to the student. They can select “I have a teacher’s reset code” on the student sign-in page.' :
-                'Give both values directly to the student. An unused setup code can be replaced using the same Student ID.';
+            status.textContent = 'Give this code directly to the student. They can select “I have a teacher’s reset code” on the student sign-in page.';
             form.reset();
         } catch (error) {
             if (!isCurrent()) return;

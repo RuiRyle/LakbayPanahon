@@ -29,7 +29,7 @@ function syncPendingRequest() {
     const uid = auth.currentUser?.uid;
     const retry = uid && pendingRequest('lakbay:backup-key:' + uid);
     submit.textContent = retry ? 'Recover new backup key' : defaultLabel;
-    if (retry) status.textContent = 'A key request is waiting for confirmation. Enter your passphrase to check it.';
+    if (retry) status.textContent = 'A key request is waiting for confirmation. Enter your password to check it.';
 }
 
 function clearPrivateContent() {
@@ -45,11 +45,11 @@ function clearPrivateContent() {
 onVerifiedStudentChange(session => {
     clearPrivateContent();
     if (!session?.user || requestInMemory?.storageKey !== 'lakbay:backup-key:' + session.user.uid) requestInMemory = undefined;
-    const id = session?.profile.studentId;
-    panel.hidden = !/^LP-[A-F0-9]{12}$/.test(id || '');
+    const username = session?.profile.username;
+    panel.hidden = !username;
     panel.open = false;
-    form.elements.studentId.value = id || '';
-    document.getElementById('settingsStudentId').textContent = session?.profile.username || id || '';
+    form.elements.username.value = username || '';
+    document.getElementById('settingsStudentUsername').textContent = username || '';
 });
 
 panel.addEventListener('toggle', () => {
@@ -89,9 +89,9 @@ form.addEventListener('submit', async event => {
             requestInMemory = undefined;
         }
         submit.textContent = pendingRequest(storageKey) ? 'Recover new backup key' : defaultLabel;
-        status.textContent = code === 'permission-denied' ? 'Check your current passphrase and try again.' :
+        status.textContent = code === 'permission-denied' ? 'Check your current password and try again.' :
             ['resource-exhausted', 'failed-precondition'].includes(code) ? error.message :
-                'We couldn’t confirm the new key. Enter your passphrase again in this tab to recover it.';
+                'We couldn’t confirm the new key. Enter your password again in this tab to recover it.';
     } finally {
         pending = submit.disabled = false;
     }

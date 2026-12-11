@@ -263,8 +263,7 @@ window.addEventListener('beforeunload',event=>{if(hasUnsavedDecision()||busy||mo
 function text(tag,value,parent,className) {const el=document.createElement(tag);el.textContent=value;if(className)el.className=className;parent?.append(el);return el;}
 function accountContact(account){
     if(account.email)return account.email;
-    return account.role==='student'&&/^LP-[A-F0-9]{12}$/.test(account.studentId||'')
-        ? (account.username || 'Existing Student ID '+account.studentId) : 'Email unavailable';
+    return (account.role === 'student' && account.username) || 'Email unavailable';
 }
 async function openApplicationQueue(group,uid=null){
     if(!(await canLeaveDetail()))return;

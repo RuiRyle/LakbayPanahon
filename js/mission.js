@@ -1,5 +1,6 @@
-import { instructionalSnapshot } from "./instructional-content.js";
+import { instructionalSnapshot } from "./instructional-snapshot.js";
 import { navigatePage } from "./route-navigation.js";
+import { nextChapterAfterCompletion, nextChapterCandidate } from "./chapter-continuation.js";
 import { requireLearningAccess, LearningAccessError } from "./learning-access.js";
 import {
     auth,
@@ -58,7 +59,6 @@ const beginMissionButton =
 
 const missionPath =
     document.getElementById("missionPath");
-const missionArtwork = document.getElementById("selectedMissionArtwork");
 
 
 /* ==========================================
@@ -103,6 +103,67 @@ let isChapterChallengeUnlocked = false;
 let isChapterChallengeCompleted = false;
 let missionFeatureRequest = 0;
 
+function renderChapterNextAction(chapter, user, isCurrent) {
+    const completion = document.getElementById('chapterCompletionAction');
+    const introduction = beginMissionButton.closest('.mission-introduction-card');
+    completion.removeAttribute('data-resume');
+    completion.hidden = !isChapterChallengeUnlocked;
+    introduction.hidden = isChapterChallengeUnlocked;
+    if (completion.hidden) return;
+
+    const title = document.getElementById('chapterCompletionTitle');
+    const note = document.getElementById('chapterCompletionNote');
+    const link = document.getElementById('chapterCompletionLink');
+    title.textContent = isChapterChallengeCompleted ? 'Chapter finished!' : 'Ready for your challenge?';
+    note.hidden = true;
+    if (!isChapterChallengeCompleted) {
+        link.textContent = 'Start Challenge';
+        link.href = 'chapter-challenge.html?' + new URLSearchParams({chapter:chapterId});
+        if (globalThis.__lakbayExplorationPreview !== true) {
+            void getDoc(doc(db,'studentLearningDrafts',user.uid+'_chapter_'+chapterId)).then(snapshot => {
+                if (!isCurrent() || !snapshot.exists() || snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) return;
+                const draft = snapshot.data();
+                const saved = draft.state;
+                if (draft.userId !== user.uid || draft.kind !== 'chapter' || draft.chapterId !== chapterId ||
+                    !saved?.version || !Number.isInteger(saved.index) || saved.index < 0 || !saved.answers || typeof saved.answers !== 'object') return;
+                completion.setAttribute('data-resume', '');
+                title.textContent = 'Continue your Chapter Challenge';
+                link.textContent = 'Continue Challenge';
+                note.textContent = saved.partialQuestionId
+                    ? 'Saved place: Question ' + (saved.index + 1)
+                    : 'Open the challenge to see where you left off.';
+                note.hidden = false;
+            }).catch(() => { /* Keep the challenge link available if its checkpoint cannot load. */ });
+        }
+        return;
+    }
+    link.textContent = chapter.eraId ? 'Back to Era' : 'Back to Chapter Map';
+    link.href = chapter.eraId ? 'era.html?' + new URLSearchParams({era:chapter.eraId}) : 'chapters.html';
+    async function findContinuation() {
+        try {
+            const scope = chapter.eraId ? query(collection(db,'chapters'),where('eraId','==',chapter.eraId)) : collection(db,'chapters');
+            const [chapters,progress] = await Promise.all([
+                getDocs(scope), getDocs(query(collection(db,'studentChapterProgress'),where('userId','==',user.uid)))
+            ]);
+            if (!isCurrent()) return;
+            const rows = snapshot => snapshot.docs.map(record => ({...record.data(),id:record.id}));
+            const chapterRows = rows(chapters);
+            const progressRows = rows(progress);
+            const candidate = nextChapterCandidate(chapterId,chapterRows,progressRows,user.uid);
+            if (!candidate) return;
+            const missions = await getDocs(query(collection(db,'missions'),where('chapterId','==',candidate.id),where('status','==','active')));
+            if (!isCurrent()) return;
+            const next = nextChapterAfterCompletion(chapterId,chapterRows,progressRows,rows(missions),user.uid);
+            if (!next) return;
+            link.href = 'mission.html?' + new URLSearchParams({chapter:next.id});
+            link.textContent = 'Continue to Next Chapter';
+            note.textContent = next.title || 'Next chapter';
+            note.hidden = false;
+        } catch { /* The return link stays usable while continuation data is unavailable. */ }
+    }
+    void findContinuation();
+}
+
 function enhanceSelectedMission(mission) {
     const request = ++missionFeatureRequest;
     const uid = auth.currentUser?.uid;
@@ -110,52 +171,47 @@ function enhanceSelectedMission(mission) {
         selectedMissionId === mission.id;
     const card = beginMissionButton.closest('.mission-introduction-card');
     if (card) card.dataset.missionState = mission.isCompleted ? 'review' : 'next';
-    if (missionArtwork) {
-        missionArtwork.dataset.artwork = 'symbolic';
-        const image = missionArtwork.querySelector('img');
-        image.src = '../assets/atlas/navigation.svg';
-        const loadScenes = async () => {
-            try {
-                const snapshot = await instructionalSnapshot('dashboard-mission-art:'+mission.id,
-                    () => getDocs(query(collection(db,'storyScenes'),where('missionId','==',mission.id))));
-                if (!current()) return;
-                const scenes = snapshot.docs.map(row => row.data()).filter(scene =>
-                    scene.status === 'active' && (!scene.chapterId || scene.chapterId === chapterId) && scene.missionId === mission.id &&
-                    /^\.\.\/assets\/story\/[a-z0-9][a-z0-9_.-]*\.(svg|png|jpe?g|webp)$/i.test(scene.imageUrl || ''));
-                scenes.sort((first,second) => (Number(first.order)||0)-(Number(second.order)||0));
-                const next = scenes[0];
-                if (!next) return;
-                const preview = new Image();
-                preview.src = next.imageUrl;
-                await preview.decode();
-                if (!current()) return;
-                image.src = next.imageUrl;
-                missionArtwork.dataset.artwork = 'lesson';
-            } catch { /* The built-in compass remains visible. */ }
-        };
-        void loadScenes();
-    }
     if (mission.isCompleted || !mission.isUnlocked || !uid || globalThis.__lakbayExplorationPreview === true) return;
     const checkDraft = async () => {
-        try {
-            const snapshot = await getDoc(doc(db,'studentLearningDrafts',uid+'_quiz_'+mission.id));
-            if (!current() || !snapshot.exists() || snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) return;
+        const [storyResult, quizResult] = await Promise.allSettled(['story','quiz'].map(kind =>
+            getDoc(doc(db,'studentLearningDrafts',uid+'_'+kind+'_'+mission.id))));
+        if (!current()) return;
+        const savedDraft = (result, kind) => {
+            if (result.status !== 'fulfilled') return null;
+            const snapshot = result.value;
+            if (!snapshot.exists() || snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) return null;
             const draft = snapshot.data();
-            if (draft.userId !== uid || draft.kind !== 'quiz' || draft.chapterId !== chapterId ||
-                draft.missionId !== mission.id || draft.state?.started !== true ||
-                typeof draft.state.attemptId !== 'string' || !/^[\w-]+$/.test(draft.state.attemptId)) return;
-            const receipt = await getDoc(doc(db,'studentQuizAttempts',uid+'_'+draft.state.attemptId));
+            return draft.userId === uid && draft.kind === kind && draft.chapterId === chapterId && draft.missionId === mission.id
+                ? draft.state : null;
+        };
+        const position = document.getElementById('missionResumePosition');
+        const story = savedDraft(storyResult,'story');
+        if (story?.sceneId) {
+            beginMissionButton.textContent = story.completed ? 'Open Story Recap' : 'Resume Story';
+            beginMissionButton.setAttribute('aria-label',beginMissionButton.textContent+': '+(mission.title||'Mission'));
+            const saved = story.checkpoint;
+            if (saved?.current && Number.isInteger(saved.current.number) && Number.isInteger(saved.total)) {
+                position.textContent = 'Scene '+saved.current.number+' of '+saved.total+(saved.current.title?' ? '+saved.current.title:'');
+                if (saved.part && saved.parts > 1) position.textContent += ' ? Part '+saved.part+' of '+saved.parts;
+                position.hidden = false;
+            }
+        }
+        const quiz = savedDraft(quizResult,'quiz');
+        if (quiz?.started !== true || typeof quiz.attemptId !== 'string' || !/^[\w-]+$/.test(quiz.attemptId)) return;
+        try {
+            const receipt = await getDoc(doc(db,'studentQuizAttempts',uid+'_'+quiz.attemptId));
             if (!current() || receipt.exists() || receipt.metadata?.fromCache || receipt.metadata?.hasPendingWrites) return;
-            beginMissionButton.textContent = 'Resume Quiz →';
+            beginMissionButton.textContent = 'Resume Quiz';
             beginMissionButton.setAttribute('aria-label','Resume quiz: '+(mission.title||'Mission'));
+            const count = quiz.questionIds?.length;
+            position.hidden = quiz.adaptiveFollowupStarted || !Number.isInteger(quiz.index) || quiz.index < 0 || quiz.index >= count || !count;
+            if (!position.hidden) position.textContent = 'Question '+(quiz.index+1)+' of '+count;
             const pathStatus = missionPath.querySelector('.mission-path-item.current [data-mission-progress-label]');
             if (pathStatus) pathStatus.textContent = 'Quiz in progress';
             beginMissionButton.onclick = () => {
-                if (current() && !missionContent.hidden) {
-                    navigatePage('quiz.html?' + new URLSearchParams({chapter:chapterId,mission:mission.id}));
-                }
+                if (current() && !missionContent.hidden) navigatePage('quiz.html?' + new URLSearchParams({chapter:chapterId,mission:mission.id}));
             };
-        } catch { /* Keep Start Lesson if the draft cannot be verified. */ }
+        } catch { /* Keep the available story route if the quiz receipt cannot be checked. */ }
     };
     void checkDraft();
 }
@@ -474,10 +530,9 @@ loadedChapterName =
         document.getElementById('chapterExpeditionProgress')?.remove();
         const expedition=document.createElement('div');expedition.id='chapterExpeditionProgress';expedition.className='chapter-expedition-progress';
         const count=missionStates.filter(m=>m.isCompleted).length;
-        const caption=document.createElement('strong');caption.textContent=count+' / '+missionStates.length+' missions completed';
+        const caption=document.createElement('strong');caption.textContent=count+' of '+missionStates.length+' missions finished';
         const meter=document.createElement('progress');meter.max=missionStates.length;meter.value=count;meter.setAttribute('aria-label','Chapter mission completion');
-        const note=document.createElement('p');note.textContent=count===missionStates.length?'All missions complete. Your chapter challenge is ready below.':(missionStates.length-count)+' mission'+(missionStates.length-count===1?'':'s')+' remaining before the chapter challenge unlocks.';
-        expedition.append(caption,meter,note);document.querySelector('.mission-chapter-header').append(expedition);
+        expedition.append(caption,meter);document.querySelector('.mission-chapter-header').append(expedition);
 
 
         /* ==================================
@@ -567,6 +622,8 @@ isChapterChallengeCompleted =
             loadedChapterName
         );
 
+
+        renderChapterNextAction(chapter, user, isCurrent);
 
         /* ==================================
            SHOW PAGE
@@ -691,10 +748,9 @@ if (missionStatusLabel) {
        BEGIN / REVIEW BUTTON
     ================================== */
 
-    beginMissionButton.textContent =
-        mission.isCompleted
-            ? "Review Mission →"
-            : "Start Lesson →";
+    document.getElementById('missionResumePosition').hidden = true;
+    document.getElementById('missionBriefingDetails').open = false;
+    beginMissionButton.textContent = mission.isCompleted ? 'Revisit Story' : 'Start Story';
 
 
     beginMissionButton.setAttribute(
@@ -741,6 +797,10 @@ function selectMission(mission) {
         return;
 
     }
+    if (isChapterChallengeUnlocked) {
+        navigatePage('story.html?' + new URLSearchParams({chapter:chapterId,mission:mission.id}));
+        return;
+    }
 
 
     displaySelectedMission(
@@ -779,7 +839,7 @@ function selectMission(mission) {
     if (introductionCard) {
 
         introductionCard.scrollIntoView({
-            behavior: "smooth",
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
             block: "center"
         });
 
@@ -830,7 +890,7 @@ function displayMissionPath(
 
             const isSelected =
                 mission.id ===
-                selectedId;
+                selectedId && !chapterChallengeUnlocked;
 
 
             /* ==================================
@@ -932,11 +992,7 @@ function displayMissionPath(
                         </strong>
 
                         <small>
-                            <span data-mission-progress-label>Ready to begin</span> • +${
-                                Number(
-                                    mission.xpReward
-                                ) || 0
-                            } XP
+                            <span data-mission-progress-label>Ready to begin</span>
                         </small>
 
                         <span
@@ -990,11 +1046,7 @@ function displayMissionPath(
                         </strong>
 
                         <small>
-                            Reward: +${
-                                Number(
-                                    mission.xpReward
-                                ) || 0
-                            } XP
+                            Select to open
                         </small>
 
                         <span
@@ -1233,12 +1285,14 @@ function displayMissionPath(
         if (isChapterChallengeCompleted) {
             challengeItem.classList.add('trail-next-stop', 'trail-finale-cleared');
             challengeItem.previousElementSibling?.classList.add('trail-just-completed');
-            challengeItem.scrollIntoView({block:'nearest', behavior:'instant'});
+            requestAnimationFrame(() => {
+                document.getElementById('chapterCompletionLink')?.scrollIntoView({block:'nearest', behavior:'instant'});
+            });
         }
     }
     if (revealNext || revealFinale) {
         requestAnimationFrame(() => {
-            const stop = missionPath.querySelector('.trail-next-stop');
+            const stop = revealFinale ? document.getElementById('chapterCompletionLink') : beginMissionButton;
             if (!stop) return;
             stop.focus({preventScroll:true});
             stop.scrollIntoView({block:'nearest', behavior:'instant'});

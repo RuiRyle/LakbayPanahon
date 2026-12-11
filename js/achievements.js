@@ -26,7 +26,7 @@ async function showCollection(id, withMotion = true) {
     collectionAnimations.clear();
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.body.classList.contains('lakbay-reduce-motion');
     const animate = withMotion && !reduced && typeof document.documentElement.animate === "function";
-    for (const view of collectionToggles) view.button.setAttribute("aria-expanded", String(view.id === id));
+    for (const view of collectionToggles) view.button.setAttribute("aria-pressed", String(view.id === id));
     const outgoing = collectionToggles.find(view => !view.panel.hidden && view.id !== id);
     if (outgoing && animate) {
         const panel = outgoing.panel, style = getComputedStyle(panel);
@@ -45,7 +45,6 @@ async function showCollection(id, withMotion = true) {
         view.panel.hidden = view.id !== id;
         view.panel.inert = false;
     }
-    document.getElementById("collectionSelectionHint").hidden = id !== null;
     const incoming = collectionToggles.find(view => view.id === id);
     if (incoming && animate) {
         const panel = incoming.panel, style = getComputedStyle(panel);
@@ -61,7 +60,7 @@ async function showCollection(id, withMotion = true) {
 }
 
 for (const view of collectionToggles) {
-    view.button.addEventListener("click", () => showCollection(visibleCollection === view.id ? null : view.id));
+    view.button.addEventListener("click", () => { if (visibleCollection !== view.id) void showCollection(view.id); });
 }
 
 // Each collection has its own loading, empty, retry and request state.
@@ -83,7 +82,7 @@ let sessionGeneration = 0;
 const chapterExhibits = document.createElement('section');
 chapterExhibits.className = 'achievement-section chapter-exhibits';
 chapterExhibits.hidden = true;
-document.getElementById('collectionSelectionHint')?.after(chapterExhibits);
+badgeView.grid.after(chapterExhibits);
 const exhibitItems = new Map();
 function renderChapterExhibits(userId) {
     chapterExhibits.replaceChildren();
@@ -144,7 +143,6 @@ function loadArtifacts(user) { return loadCollection(user, artifactView); }
 async function loadCollection(user, view) {
     if (!user || auth.currentUser?.uid !== user.uid) return;
     const session = sessionGeneration, request = ++view.request;
-    const initialSelection = collectionMotionGeneration;
     const current = () => session === sessionGeneration && request === view.request && auth.currentUser?.uid === user.uid;
     const plural = view.kind === "badge" ? "badges" : "artifacts";
     exhibitItems.delete(view.kind);
@@ -224,10 +222,6 @@ async function loadCollection(user, view) {
         if (current()) {
             view.loading.hidden = true;
             view.grid.setAttribute('aria-busy','false');
-            if (initialSelection === collectionMotionGeneration && !visibleCollection &&
-                !requestedExhibit && !requestedBadge && !badgeView.empty.hidden && !artifactView.empty.hidden) {
-                void showCollection('artifacts', false);
-            }
         }
     }
 }
@@ -260,15 +254,14 @@ function createArtifactCard(artifact) {
     card.setAttribute('aria-label','Collected artifact: '+displayName);
     const icon = createArtifactArtwork(artifact, "achievement-artifact-icon");
     const content = document.createElement("div"); content.className = "achievement-badge-content";
-    const label = document.createElement("span"); label.className = "achievement-artifact-label"; label.textContent = "COLLECTED";
     const name = document.createElement("h3"); name.textContent = displayName;
     const description = document.createElement("p"); description.textContent = object?.description || artifact.description || "";
-    content.append(label, name, description);
+    content.append(name, description);
     const date = formatEarnedDate(artifact.earnedAt);
     if (date) { const earned = document.createElement("small"); earned.className = "achievement-earned-date"; earned.textContent = "Collected " + date; content.append(earned); }
     const userId=auth.currentUser?.uid;
     const actions=document.createElement('div');actions.className='artifact-card-actions';
-    if(userId){const open=document.createElement('button');open.type='button';open.className='text-button artifact-view-button';open.textContent='View Exhibit';open.addEventListener('click',()=>openMuseumExhibit(artifact,{trigger:open,isCurrent:()=>auth.currentUser?.uid===userId&&card.isConnected}));actions.append(open);}
+    if(userId){const open=document.createElement('button');open.type='button';open.className='text-button artifact-view-button';open.textContent='View exhibit';open.addEventListener('click',()=>openMuseumExhibit(artifact,{trigger:open,isCurrent:()=>auth.currentUser?.uid===userId&&card.isConnected}));actions.append(open);}
     if(userId&&typeof artifact.id==='string')actions.append(createDiscoveryPinControl({userId,kind:'artifact',id:artifact.id,showWallLink:false,isCurrent:()=>auth.currentUser?.uid===userId&&card.isConnected}));
     content.append(actions);
     card.append(icon, content); return card;
@@ -288,7 +281,7 @@ onAuthStateChanged(auth, user => {
     chapterExhibits.replaceChildren();
     chapterExhibits.hidden = true;
     showCollection(user && requestedExhibit && !requestedExhibitOpened ? 'artifacts' :
-        user && (requestedBadge || window.location.hash === '#badges') ? 'badges' : null, false);
+        user ? (requestedBadge || ['#badges', '#badgesTitle'].includes(window.location.hash) ? 'badges' : 'artifacts') : null, false);
     for (const view of [badgeView, artifactView]) { view.request++; resetCollection(view); }
     if (user) { loadAchievements(user); loadArtifacts(user); }
 });

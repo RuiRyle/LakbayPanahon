@@ -163,21 +163,6 @@
                             <h2 id="accountSettingsTitle">Account</h2>
                             <p>Update the name and avatar shown across your learning journey.</p>
                             <a href="my-profile.html" class="settings-profile-link"><span>Edit my profile</span><span aria-hidden="true">&#8594;</span></a>
-                            <details id="studentRecoverySettings" class="settings-student-recovery" hidden>
-                                <summary>Student account and backup key</summary>
-                                <p>Your sign-in name is <strong id="settingsStudentId"></strong>. Save it with your backup key so you can get back in after a class change.</p>
-                                <form id="studentRecoverySettingsForm" method="post">
-                                    <input name="studentId" autocomplete="username" type="hidden">
-                                    <label for="studentRecoveryCurrentPassphrase">Current passphrase</label>
-                                    <input id="studentRecoveryCurrentPassphrase" name="passphrase" type="password" autocomplete="current-password" maxlength="600" required>
-                                    <button type="submit" class="text-button lp-button lp-button-secondary">Make a new backup key</button>
-                                </form>
-                                <p id="studentRecoverySettingsStatus" role="status" aria-live="polite"></p>
-                                <div id="studentRecoverySettingsResult" hidden>
-                                    <p>Save this key privately. It works once and replaces your previous key.</p>
-                                    <code id="studentRecoverySettingsKey"></code>
-                                </div>
-                            </details>
                             <a href="#account-data-help" class="settings-help-shortcut">Privacy and account help <span aria-hidden="true">&#8595;</span></a>
                         </section>
                         <section class="settings-note-panel" aria-label="About these settings">
@@ -259,7 +244,6 @@
 
     <script type="module" src="../js/auth-guard.js"></script>
     <script type="module" src="../js/student-data-download.js"></script>
-    <script type="module" src="../js/student-recovery-settings.js"></script>
     <script type="module" src="../js/logout.js"></script>
     <script type="module" src="../js/page-transition.js"></script>
     <script type="module" src="../js/expedition-ui.js"></script>

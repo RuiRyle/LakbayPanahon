@@ -294,3 +294,65 @@ body.chapter-overview-page.lakbay-theme[data-role="student"] .mission-path-item:
 @media (max-width: 550px) {
     body.chapter-overview-page.lakbay-theme[data-role="student"] .chapter-header-art { min-height: 96px; max-height: 96px; }
 }
+
+body.chapter-overview-page.lakbay-theme[data-role="student"] #missionContent {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    max-width: 920px;
+    margin-inline: auto;
+}
+body.chapter-overview-page.lakbay-theme[data-role="student"] #missionContent
+:is(.mission-introduction-card, .mission-path-section, #missionDiscovery) {
+    grid-column: 1;
+    grid-row: auto;
+}
+body.chapter-overview-page.lakbay-theme[data-role="student"] #missionContent [hidden] { display: none; }
+body.chapter-overview-page.lakbay-theme[data-role="student"] .mission-chapter-header {
+    grid-template-columns: minmax(0, 1fr) minmax(130px, 30%);
+}
+body.chapter-overview-page.lakbay-theme[data-role="student"] .chapter-header-copy { padding: clamp(16px, 3vw, 24px); }
+body.chapter-overview-page.lakbay-theme[data-role="student"] .mission-chapter-header .chapter-header-art {
+    min-height: 140px;
+    height: auto;
+}
+.chapter-next-action {
+    padding: clamp(16px, 3vw, 24px);
+    border: 1px solid #a78e5c;
+    border-radius: var(--lp-radius-panel, 14px);
+    background: #122c40;
+}
+.chapter-next-action h2 { margin: 0 0 12px; color: #ffe4a6; font-size: clamp(1.15rem, 2vw, 1.45rem); }
+.chapter-next-action .begin-mission-button { display: inline-flex; align-items: center; min-height: 44px; }
+#chapterCompletionNote { margin: 0 0 10px; color: #d4e0e8; }
+.chapter-next-action[data-resume] {
+    border-inline-start: 4px solid #e9c575;
+    background: linear-gradient(120deg, #1b3d4b, #122c40 70%);
+}
+.chapter-next-action[data-resume] #chapterCompletionNote {
+    color: #f3e4bb;
+    font-weight: 600;
+}
+.mission-resume-position { margin: 0 0 12px; color: #d4e0e8; }
+#missionBriefingDetails { margin-top: 12px; }
+body.chapter-overview-page.lakbay-theme[data-role="student"] #allMissions {
+    padding: 0;
+    overflow: visible;
+}
+#allMissions > summary {
+    min-height: 44px;
+    padding: 12px 16px;
+    color: #f4daa2;
+    font-weight: 700;
+    cursor: pointer;
+}
+#allMissions[open] > summary { border-bottom: 1px solid #405a68; }
+#allMissions #missionPath { padding: 14px; }
+@media (max-width: 550px) {
+    body.chapter-overview-page.lakbay-theme[data-role="student"] .mission-chapter-header {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    body.chapter-overview-page.lakbay-theme[data-role="student"] .mission-chapter-header .chapter-header-art {
+        min-height: 100px;
+        max-height: 110px;
+    }
+}

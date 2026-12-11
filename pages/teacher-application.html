@@ -26,18 +26,18 @@
                 <img src="../assets/brand/lakbay-sun.svg" width="42" height="42" alt="">
                 <span>LakbayPanahon<small>Philippine History</small></span>
             </a>
-            <nav aria-label="Teacher application navigation">
+            <nav aria-label="Teacher Application navigation">
                 <a id="teacherSetupLogin" class="application-sign-in" href="login.html">Sign in</a>
-                <button id="teacherSetupLogout" type="button" class="logout-button" hidden>Log out</button>
+                <button id="teacherSetupLogout" type="button" class="logout-button" hidden>Log Out</button>
             </nav>
         </header>
 
         <main id="application-main" tabindex="-1">
             <header id="applicationStatusHeading" class="application-hero">
                 <div id="applicationHeadingContent" class="application-hero-copy">
-                    <a class="application-breadcrumb" href="teacher.html"><span aria-hidden="true">←</span> For Teachers</a>
-                    <h1 id="teacherSetupTitle" tabindex="-1">Create your teacher account</h1>
-                    <p id="teacherSetupDescription">Enter your account and teaching details to apply for classroom access.</p>
+                    <a class="application-breadcrumb" href="teacher.html">For Teachers</a>
+                    <h1 id="teacherSetupTitle" tabindex="-1">Create Your Teacher Account</h1>
+                    <p id="teacherSetupDescription">We will send a confirmation link to your email address.</p>
                 </div>
                 <p id="teacherSignedInAccount" class="application-signed-in" hidden>
                     <span class="application-account-icon" aria-hidden="true">
@@ -46,15 +46,15 @@
                     <span><strong>Signed in as</strong><span id="teacherSignedInEmail"></span></span>
                 </p>
             </header>
-            <ol class="application-steps" aria-label="Teacher application progress">
+            <ol class="application-steps" aria-label="Teacher Application progress">
                 <li data-application-step="apply" data-state="current" aria-current="step">
-                    <span class="application-step-number" aria-hidden="true">1</span><span><strong>Apply</strong><small>Submit teaching details</small><span class="application-step-complete" hidden>Completed</span></span>
+                    <span class="application-step-number" aria-hidden="true">1</span><span><strong>Create Account</strong><span class="application-step-complete" hidden>Completed</span></span>
                 </li>
                 <li data-application-step="email" data-state="pending">
-                    <span class="application-step-number" aria-hidden="true">2</span><span><strong>Confirm email</strong><small>Open your verification link</small><span class="application-step-complete" hidden>Completed</span></span>
+                    <span class="application-step-number" aria-hidden="true">2</span><span><strong>Confirm Email</strong><span class="application-step-complete" hidden>Completed</span></span>
                 </li>
                 <li data-application-step="review" data-state="pending">
-                    <span class="application-step-number" aria-hidden="true">3</span><span><strong>Review</strong><small>Check your classroom access</small><span class="application-step-complete" hidden>Completed</span></span>
+                    <span class="application-step-number" aria-hidden="true">3</span><span><strong>Submit Application</strong><span class="application-step-complete" hidden>Completed</span></span>
                 </li>
             </ol>
 
@@ -63,161 +63,163 @@
             </div>
             <button id="retryTeacherSetup" type="button" class="secondary" hidden>Retry loading application</button>
 
-            <section id="applicationWorkspace" class="application-layout">
-                <aside class="application-sidebar" aria-label="Application guidance and status">
-                    <section class="teacher-panel application-guide" aria-labelledby="applicationGuideTitle">
-                        <h2 id="applicationGuideTitle">Before you apply</h2>
-                        <ul class="application-checklist">
-                            <li><span class="interface-icon interface-icon--mail" aria-hidden="true"></span><span>Use an email address you can open to confirm your account.</span></li>
-                            <li><span class="interface-icon interface-icon--landmark" aria-hidden="true"></span><span>Have your school or organization name and your teaching role ready.</span></li>
-                            <li><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span><span>If you apply as a licensed teacher, have your PRC registration number and expiry date handy.</span></li>
-                        </ul>
-                        <a class="application-resume-link" id="teacherResumeLink" href="login.html">Already applied? Sign in <span aria-hidden="true">→</span></a>
-                    </section>
-
-                    <section class="teacher-panel application-email-card">
-                        <h2>Confirm your email</h2>
-                        <p id="teacherEmailStatus" class="application-email-status"></p>
-                        <p id="teacherEmailInstruction" class="teacher-note">Open the verification link and return here to see your application status.</p>
-                        <div class="teacher-actions application-side-actions">
-                            <button id="refreshTeacherEmail" type="button" class="secondary">Check confirmation</button>
-                            <button id="sendTeacherVerification" type="button" class="secondary">Send verification link</button>
+            <section id="applicationWorkspace" class="application-layout" hidden>
+                <aside class="application-sidebar" aria-label="Email confirmation and application status">
+                    <section class="teacher-panel application-email-card" aria-labelledby="teacherEmailHeading">
+                        <div class="application-email-main">
+                        <header class="application-email-heading">
+                            <span class="application-email-icon" aria-hidden="true"><span class="interface-icon interface-icon--mail"></span></span>
+                            <div>
+                                <h2 id="teacherEmailHeading">Check Your Inbox</h2>
+                                <p id="teacherEmailInstruction">Open the confirmation link in your inbox, then return here.</p>
+                            </div>
+                        </header>
+                        <div class="application-email-address">
+                            <div>
+                                <span class="application-email-label">Email Address</span>
+                                <p id="teacherEmailStatus" class="application-email-status"></p>
+                            </div>
+                            <span id="teacherEmailDelivery" class="application-email-delivery" role="status" hidden>Link Sent</span>
                         </div>
+                        <div class="application-email-action">
+                            <div id="teacherEmailFeedback"></div>
+                            <button id="refreshTeacherEmail" type="button">Check Email Confirmation</button>
+                            <p class="application-email-next"><strong>Next</strong> Attach proof of teaching and submit your application.</p>
+                        </div>
+                        </div>
+                        <footer id="teacherEmailHelp" class="application-email-help">
+                            <div>
+                                <h3>Can’t find the email?</h3>
+                                <p>Check your spam or junk folder. You can also request a new link.</p>
+                                <p id="teacherEmailCooldown" hidden>You can request another link one minute after sending.</p>
+                            </div>
+                            <button id="sendTeacherVerification" type="button" class="secondary" aria-describedby="teacherEmailCooldown">Send Confirmation Link</button>
+                        </footer>
                     </section>
 
-                    <section class="teacher-panel application-status-card">
-                        <h2>Application status</h2>
-                        <p id="teacherApplicationStatus" class="application-status-label"></p>
+                    <section class="teacher-panel application-status-card" aria-labelledby="teacherApplicationStatusHeading">
+                        <header class="application-status-heading">
+                            <h2 id="teacherApplicationStatusHeading"><span class="application-card-icon interface-icon interface-icon--book-open" aria-hidden="true"></span> Application Status</h2>
+                            <p id="teacherApplicationStatus" class="application-status-label" role="status"></p>
+                        </header>
                         <div id="teacherNextStep" class="application-next-step" hidden>
                             <h3 id="teacherNextStepTitle"></h3>
                             <p id="teacherNextStepDescription"></p>
                         </div>
                         <div class="application-feedback">
-                            <h3>Reviewer feedback</h3>
+                            <h3>Reviewer Feedback</h3>
                             <p id="teacherDecisionReason" class="application-decision"></p>
                         </div>
                         <p id="teacherEvidenceStatus" class="teacher-note"></p>
-                        <p id="applicationLiveStatus" class="teacher-note" role="status" hidden>Live updates paused. Use Check status to refresh and reconnect.</p>
+                        <p id="applicationLiveStatus" class="teacher-note" role="status" hidden>Live updates paused. Use Check Status to refresh and reconnect.</p>
                         <div class="teacher-actions application-side-actions">
-                            <a id="openApprovedWorkspace" href="teacher-dashboard.html" hidden>Open teacher dashboard</a>
-                            <button id="reviseTeacherApplication" type="button" class="secondary" hidden>Edit application</button>
-                            <button id="reloadApplication" type="button" class="secondary">Check status</button>
-                            <button id="viewTeacherEvidence" type="button" class="secondary" hidden>View evidence</button>
+                            <a id="openApprovedWorkspace" href="teacher-dashboard.html" hidden>Open Teacher Dashboard</a>
+                            <button id="reviseTeacherApplication" type="button" class="secondary" hidden>Edit Application</button>
+                            <button id="reloadApplication" type="button" class="secondary">Check Status</button>
+                            <button id="viewTeacherEvidence" type="button" class="secondary" hidden>View Evidence</button>
                         </div>
                     </section>
                 </aside>
 
                 <details id="teacherSetupDetails" class="application-form-card" data-editing="true" open>
-                    <summary class="application-details-toggle">View submitted details</summary>
+                    <summary class="application-details-toggle">View Submitted Application</summary>
                     <header class="application-form-heading">
-                        <h2 id="teacherApplicationFormTitle">Teacher application</h2>
+                        <img class="application-form-compass" src="../assets/icons/lucide/compass.svg" width="44" height="44" alt="">
+                        <h2 id="teacherApplicationFormTitle">Teacher Registration</h2>
                     </header>
-                    <form id="teacherApplicationForm" method="post" aria-labelledby="teacherSetupTitle">
+                    <form id="teacherApplicationForm" method="post" aria-labelledby="teacherApplicationFormTitle">
+                        <div id="teacherSignupProgress" class="teacher-signup-progress" hidden>
+                            <label for="teacherSignupBar">Sign-Up Progress</label>
+                            <output id="teacherSignupCount" for="teacherSignupBar" aria-hidden="true">0 of 2 ready</output>
+                            <progress id="teacherSignupBar" max="2" value="0" aria-valuetext="0 of 2 sections ready"></progress>
+                        </div>
                         <fieldset id="teacherSetupAccount" class="application-fieldset">
-                            <legend><span class="application-legend-icon interface-icon interface-icon--lock" aria-hidden="true"></span> Account details</legend>
                             <div class="application-columns registration-account-fields">
-                                <div class="teacher-name-fields">
-                                    <label>First name <input id="teacherFirstName" maxlength="100" autocomplete="given-name" required></label>
-                                    <label>Last name <input id="teacherLastName" maxlength="100" autocomplete="family-name" required></label>
-                                    <label><span>Middle name <span class="teacher-field-optional">(optional)</span></span><input id="teacherMiddleName" maxlength="100" autocomplete="additional-name"></label>
-                                </div>
-                                <label class="registration-email-field">Email address <input id="teacherEmail" type="email" autocomplete="email" required></label>
-                                <div id="teacherPasswordField" class="teacher-password-fields">
-                                    <div>
-                                        <label for="teacherPassword">Password</label>
-                                        <div class="password-field">
-                                            <input id="teacherPassword" type="password" minlength="15" autocomplete="new-password" aria-describedby="teacherPasswordHelp" required>
-                                            <button class="password-toggle" type="button" aria-controls="teacherPassword" aria-label="Show password">
-                                                <svg class="password-eye" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                                                    <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="password-eye-slash" d="m4 4 16 16"/>
-                                                </svg>
-                                            </button>
+                                <section class="teacher-signup-group" aria-labelledby="teacherNameHeading">
+                                    <h3 id="teacherNameHeading">Your Name</h3>
+                                    <div class="teacher-name-fields">
+                                        <label>First Name <input id="teacherFirstName" maxlength="100" autocomplete="given-name" required></label>
+                                        <label><span>Middle Name <small class="teacher-field-optional">(optional)</small></span><input id="teacherMiddleName" maxlength="100" autocomplete="additional-name"></label>
+                                        <label>Last Name <input id="teacherLastName" maxlength="100" autocomplete="family-name" required></label>
+                                    </div>
+                                </section>
+                                <section class="teacher-signup-group" aria-labelledby="teacherSignInHeading">
+                                    <h3 id="teacherSignInHeading">Your Sign-In Details</h3>
+                                    <label class="registration-email-field">Email Address <input id="teacherEmail" type="email" autocomplete="email" aria-describedby="teacherSignInEmailHelp" required><small id="teacherSignInEmailHelp">We’ll send a link here to confirm your email.</small></label>
+                                    <div id="teacherPasswordField" class="teacher-password-fields">
+                                        <div>
+                                            <label for="teacherPassword">Create a Password</label>
+                                            <div class="password-field">
+                                                <input id="teacherPassword" type="password" minlength="8" autocomplete="new-password" aria-describedby="teacherPasswordHelp" required>
+                                                <button class="password-toggle" type="button" aria-controls="teacherPassword" aria-label="Show password">
+                                                    <svg class="password-eye" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                                        <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="password-eye-slash" d="m4 4 16 16"/>
+                                                    </svg>
+                                                </button>
+                                            </div>
+                                            <small id="teacherPasswordHelp">Use at least 8 characters.</small>
+                                        </div>
+                                        <div>
+                                            <label for="teacherConfirmPassword">Confirm Password</label>
+                                            <div class="password-field">
+                                                <input id="teacherConfirmPassword" type="password" minlength="8" autocomplete="new-password" aria-describedby="teacherConfirmPasswordHelp" required>
+                                                <button class="password-toggle" type="button" aria-controls="teacherConfirmPassword" aria-label="Show password confirmation" data-password-label="password confirmation">
+                                                    <svg class="password-eye" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                                        <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="password-eye-slash" d="m4 4 16 16"/>
+                                                    </svg>
+                                                </button>
+                                            </div>
+                                            <small id="teacherConfirmPasswordHelp" role="status">Enter the same password again.</small>
                                         </div>
                                     </div>
-                                    <div>
-                                        <label for="teacherConfirmPassword">Confirm password</label>
-                                        <div class="password-field">
-                                            <input id="teacherConfirmPassword" type="password" minlength="15" autocomplete="new-password" required>
-                                            <button class="password-toggle" type="button" aria-controls="teacherConfirmPassword" aria-label="Show password confirmation" data-password-label="password confirmation">
-                                                <svg class="password-eye" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                                                    <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="password-eye-slash" d="m4 4 16 16"/>
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <small id="teacherPasswordHelp">Use at least 15 characters. A few words together are easier to remember.</small>
-                                </div>
+                                </section>
                             </div>
                         </fieldset>
 
-                        <fieldset class="application-fieldset">
-                            <legend><span class="application-legend-icon interface-icon interface-icon--landmark" aria-hidden="true"></span> Teaching details</legend>
-                            <label for="applicantType" class="application-route-field">Teacher type
-                                <select name="applicantType" id="applicantType" aria-describedby="applicationRouteHelp">
-                                    <option value="school_teacher">School teacher or staff</option>
-                                    <option value="licensed_teacher">Licensed teacher (PRC)</option>
-                                    <option value="student_teacher">Student teacher</option>
-                                    <option value="facilitator">Learning facilitator</option>
-                                </select>
-                            </label>
-                            <p id="applicationRouteHelp" class="application-route-note">Use the school or organization and role your institution can confirm.</p>
-                            <div class="application-columns application-teaching-fields">
-                                <label id="teacherApplicationName" hidden>Full name <input name="legalName" maxlength="100" autocomplete="name"></label>
-                                <label>School or organization <input name="institution" maxlength="150" required autocomplete="organization"></label>
-                                <label>Teaching role <input name="roleTitle" maxlength="100" required placeholder="e.g. Grade 5 history teacher"></label>
-                            </div>
-                            <div id="licensedTeacherFields" class="application-columns" hidden>
-                                <label>PRC registration number <input name="prcNumber" maxlength="12" inputmode="numeric" pattern="[0-9]{4,12}" title="Enter 4 to 12 digits"></label>
-                                <label>PRC license expiry date <input name="prcExpiry" type="date"></label>
-                            </div>
-                            <div id="endorsedTeacherFields" class="application-columns" hidden>
-                                <label>Supervisor or representative <input name="sponsorName" maxlength="100"></label>
-                                <label>Supervisor’s work contact <input name="sponsorContact" maxlength="150" placeholder="Work email or office contact"></label>
-                            </div>
+                        <fieldset id="teacherTeachingDetails" class="application-fieldset" hidden disabled>
+                            <input type="hidden" name="applicantType" value="general_teacher">
+                            <label id="teacherApplicationName" class="application-name-details" hidden>Full Name <input name="legalName" maxlength="100" autocomplete="name"></label>
                         </fieldset>
 
-                        <div class="application-fieldset application-optional-section">
-                            <details class="application-optional-details">
-                                <summary><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span><span>Add supporting details</span><small>Optional</small></summary>
+                        <div id="teacherSupportingDetails" class="application-fieldset application-optional-section" hidden>
+                            <section class="application-optional-details" aria-labelledby="teacherSupportingTitle">
+                                <h3 id="teacherSupportingTitle" class="application-support-heading"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Proof of Teaching <small>(required)</small></h3>
                                 <div class="application-optional-content">
-                                    <div class="application-columns">
-                                        <label>Work email <input name="workEmail" type="email" maxlength="150"></label>
-                                        <label>Institution website <input name="officialWebsite" type="url" maxlength="250" placeholder="https://"></label>
-                                    </div>
-                                    <label>City or municipality <input name="locality" maxlength="100" autocomplete="address-level2"></label>
-                                    <label>About your teaching <textarea name="statement" maxlength="1500" rows="3" placeholder="Share anything that helps the reviewer understand your role."></textarea></label>
+                                    <p class="application-proof-intro" id="teacherProofExamples">Attach one document that shows your name and teaching role. You can use a teacher ID, teaching certificate, appointment letter, or another document that confirms your role.</p>
                                     <div class="application-upload">
-                                        <label for="teacherEvidenceFile">Evidence image</label>
-                                        <p id="teacherEvidenceHelp">One JPG or PNG, up to 250 KB.</p>
-                                        <input id="teacherEvidenceFile" type="file" accept="image/jpeg,image/png" aria-describedby="teacherEvidenceHelp applicationFileName">
+                                        <label for="teacherEvidenceFile">Choose a Supporting File</label>
+                                        <p id="teacherEvidenceHelp">PDF or DOCX up to 500 KB. JPG or PNG up to 250 KB.</p>
+                                        <input id="teacherEvidenceFile" type="file" accept="application/pdf,.docx,image/jpeg,image/png" aria-describedby="teacherProofExamples teacherEvidenceHelp applicationFileName">
                                         <div class="application-file-status">
                                             <p id="applicationFileName" aria-live="polite"></p>
-                                            <button id="clearTeacherEvidenceFile" type="button" class="secondary" hidden>Clear selection</button>
+                                            <button id="clearTeacherEvidenceFile" type="button" class="secondary" hidden>Remove Selected File</button>
                                         </div>
                                     </div>
-                                    <label id="removeTeacherEvidenceLabel" class="application-check" hidden><input id="removeTeacherEvidence" type="checkbox"><span>Remove my saved evidence image</span></label>
-                                    <details class="application-privacy">
-                                        <summary>Evidence privacy</summary>
+                                    <label id="removeTeacherEvidenceLabel" class="application-check" hidden><input id="removeTeacherEvidence" type="checkbox"><span>Remove the previously uploaded file</span></label>
+                                    <div class="application-privacy">
+                                        <p><strong>File privacy.</strong> Only you and authorized administrators can view your file.</p>
                                         <p>Cover addresses, birth dates, signatures, and unrelated numbers unless needed for the review. Do not upload student records, passwords, or an unredacted full government ID.</p>
-                                        <p>Only you and authorized administrators can access your qualification details and evidence. Image access expires after 30 days. Images are removed after a review decision and during expired-evidence cleanup. Qualification details and review decisions remain until the account-data process removes them.</p>
-                                    </details>
+                                        <p>File access expires after 30 days. Files are removed after a review decision and during expired-evidence cleanup. Qualification details and review decisions remain until the account-data process removes them.</p>
+                                    </div>
                                 </div>
-                            </details>
+                            </section>
+                            <label class="application-review-note"><span>Note for the Reviewer <small class="teacher-field-optional">(optional)</small></span><textarea name="statement" maxlength="1500" rows="2"></textarea></label>
                         </div>
 
                         <footer class="application-submit-area">
-                            <label class="application-check application-acknowledgement">
-                                <input id="teacherQualificationAcknowledged" type="checkbox" required>
-                                <span>I confirm my details are accurate and I have permission to share any evidence I attach.</span>
+                            <label id="teacherAcknowledgementRow" class="application-check application-acknowledgement" hidden>
+                                <input id="teacherQualificationAcknowledged" type="checkbox" required disabled>
+                                <span>My information is accurate, and I have permission to share any file I attach.</span>
                             </label>
                             <div id="applicationFormFeedback"></div>
                             <p id="teacherRegisterMessage" class="form-message" role="status" aria-live="polite"></p>
                             <div class="teacher-actions application-submit-actions">
-                                <button id="cancelTeacherEdit" type="button" class="secondary" hidden>Cancel edits</button>
-                                <button id="saveTeacherDraft" type="button" class="secondary" hidden>Save draft</button>
-                                <button class="application-primary" type="submit" disabled>Create account and apply</button>
+                                <button class="application-primary" type="submit" disabled>Create Teacher Account</button>
+                                <button id="saveTeacherDraft" type="button" class="secondary" hidden>Save Draft</button>
+                                <button id="cancelTeacherEdit" type="button" class="secondary" hidden>Cancel Edits</button>
                             </div>
-                            <p id="teacherSubmitNote" class="registration-submit-note">We’ll send you a confirmation link after you submit.</p>
+                            <p id="teacherSubmitNote" class="registration-submit-note">Next, confirm your email.</p>
+                            <p class="application-resume-link" id="teacherResumeLink"><span>Already have an account?</span> <a href="login.html">Log In</a></p>
                         </footer>
                     </form>
                 </details>
@@ -226,7 +228,7 @@
         <footer class="application-page-footer">
             <span>LakbayPanahon</span>
             <a href="teacher.html">For Teachers</a>
-            <a href="login.html#account-help">Account help</a>
+            <a href="login.html#account-help">Account Help</a>
         </footer>
     </div>
     <script type="module" async src="../js/auth-ui.js"></script>

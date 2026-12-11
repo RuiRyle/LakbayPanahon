@@ -24,3 +24,12 @@ test('missing or invalid completion dates are never invented',()=>{
  assert.equal(context.completionDate({toDate:()=>new Date('invalid')}),'');
  assert.equal(context.completionDate({toDate:()=>null}),'');
 });
+test('recent chapter stamps appear first and undated stamps stay in the collection',()=>{
+ const chapters=['older','undated','recent'].map(id=>({id,ready:true,completed:true}));
+ const progress=chapters.map(({id},index)=>({
+  userId:'me',chapterId:id,completed:true,
+  completedAt:index===1?null:{toDate:()=>new Date(Date.UTC(2026,9,index+1))}
+ }));
+ const entries=context.passportEntries([{id:'era',chapters}],progress,'me');
+ assert.equal(Array.from(entries,entry=>entry.id).join(','),'recent,older,undated');
+});

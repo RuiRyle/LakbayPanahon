@@ -8,6 +8,15 @@
 .private-evidence-dialog { width:min(850px,calc(100% - 40px));box-sizing:border-box;position:fixed;inset:0;margin:auto;max-height:90vh;overflow:auto;background:#19364a;color:#f4ead4;border:1px solid #bfa96f;border-radius:16px;padding:20px; }
 body.lakbay-theme dialog.private-evidence-dialog[open] { animation:none;transform:none; }
 .private-evidence-dialog::backdrop { background:#081629e8; }
+.private-evidence-dialog [hidden] { display: none !important; }
+.private-evidence-dialog .teacher-evidence-download:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-inline-end: 12px;
+    color: #ffe2a2;
+    font-weight: 700;
+}
 @media(max-width:650px){.application-columns{grid-template-columns:1fr;}}
 
 body.teacher-application-page {
@@ -81,7 +90,7 @@ body.teacher-application-page .application-topbar {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 16px 24px;
-    min-height: clamp(170px, 18vw, 225px);
+    min-height: clamp(165px, 16vw, 200px);
     padding: clamp(16px, 2.15vw, 26px) clamp(20px, 3.5vw, 38px);
     border: 1px solid #b799625e;
     border-radius: 18px;
@@ -124,7 +133,7 @@ body.teacher-application-page .application-hero h1 {
     overflow-wrap: anywhere;
 }
 #teacherSetupDescription {
-    max-width: 48ch;
+    max-width: 52ch;
     margin: 0;
     color: #e4edf2;
     font-size: clamp(.93rem, 1.25vw, 1.06rem);
@@ -153,9 +162,12 @@ body.teacher-application-page .application-hero h1 {
 .application-steps {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    margin: 14px 0 clamp(18px, 2.6vw, 26px);
-    padding: 0;
+    gap: 5px;
+    margin: 12px 0 clamp(16px, 2.3vw, 24px);
+    padding: 5px;
+    border: 1px solid #5e7080;
+    border-radius: 13px;
+    background: #0c2234;
     list-style: none;
 }
 .application-steps li {
@@ -164,15 +176,14 @@ body.teacher-application-page .application-hero h1 {
     gap: 10px;
     min-width: 0;
     padding: 11px clamp(8px, 1.6vw, 18px);
-    border: 1px solid var(--apply-line);
-    border-radius: 11px;
-    background: var(--apply-surface);
+    border: 1px solid transparent;
+    border-radius: 8px;
     color: #d3e2e9;
     font-size: .9rem;
     line-height: 1.32;
 }
 .application-steps strong, .application-steps small { display: block; }
-.application-steps small { margin-top: 3px; color: #b8ccd6; font-size: .77rem; line-height: 1.4; }
+.application-steps small { margin-top: 3px; color: #c4d5dd; font-size: .83rem; line-height: 1.4; }
 .application-step-number {
     position: relative;
     display: grid;
@@ -184,8 +195,9 @@ body.teacher-application-page .application-hero h1 {
     font-size: .8rem;
     font-weight: 750;
 }
-.application-steps [data-state="current"] { color: #ffe5ae; border-color: #b0925f; background: #213547; box-shadow: inset 0 -2px #e8bf78; }
+.application-steps [data-state="current"] { color: #ffe5ae; border-color: #bd9e67; background: linear-gradient(135deg, #33414b, #20374a); box-shadow: inset 0 -3px #e8bf78; }
 .application-steps [data-state="current"] .application-step-number { border-color: #f4d498; color: #122433; background: #f4d498; }
+.application-steps [data-state="complete"] { border-color: #3e7069; background: #123331; }
 .application-steps [data-state="complete"] .application-step-number { border-color: #81b0a6; color: transparent; background: #254e49; }
 .application-steps [data-state="complete"] .application-step-number::after { position: absolute; color: #e0f5e9; content: "\2713"; }
 .application-step-complete:not([hidden]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -209,12 +221,42 @@ body.teacher-application-page .application-sidebar > .teacher-panel {
     box-shadow: var(--apply-shadow);
     overflow-wrap: anywhere;
 }
-.application-sidebar h2 {
+.application-sidebar h2, .application-guide > summary {
     margin: 0 0 15px;
     color: #ffedc9;
     font: 700 clamp(1.4rem, 2.1vw, 1.8rem) / 1.18 Georgia, serif;
 }
-body.teacher-application-page .application-sidebar > .application-guide { border-block-start: 3px solid #dcba79; }
+.application-sidebar h2 { display: flex; align-items: center; gap: 10px; }
+.application-card-icon { color: var(--apply-gold); }
+body.teacher-application-page .application-sidebar > .application-guide {
+    padding: 0;
+    border-color: #8b8166;
+    border-block-start: 3px solid #dcba79;
+}
+.application-guide > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    margin: 0;
+    padding: 17px 20px;
+    font-size: 1.36rem;
+    list-style: none;
+    cursor: var(--lakbay-cursor-hand, pointer);
+}
+.application-guide > summary::-webkit-details-marker { display: none; }
+.application-guide > summary::after {
+    flex: 0 0 7px;
+    height: 7px;
+    border-inline-end: 2px solid currentColor;
+    border-block-end: 2px solid currentColor;
+    transform: rotate(45deg);
+    content: "";
+}
+.application-guide[open] > summary::after { transform: rotate(225deg); }
+.application-guide > summary:focus-visible { outline-offset: -5px; }
+.application-guide-content { padding: 0 20px 20px; }
 .application-checklist {
     display: grid;
     gap: 12px;
@@ -233,6 +275,8 @@ body.teacher-application-page .application-sidebar > .application-guide { border
 }
 .application-checklist li + li { padding-block-start: 12px; border-block-start: 1px solid var(--apply-line); }
 .application-checklist .interface-icon { margin-block-start: .2em; color: var(--apply-gold); }
+.application-checklist strong { display: block; color: #fff0d6; line-height: 1.35; }
+.application-checklist strong + span { display: block; margin-block-start: 4px; }
 .application-resume-link {
     display: flex;
     align-items: center;
@@ -249,13 +293,12 @@ body.teacher-application-page .application-sidebar > .application-guide { border
     text-decoration: none;
 }
 .application-resume-link:hover { background: #2b4c56; }
-.application-sidebar :is(.teacher-note, .application-email-status, .application-next-step p, .application-feedback p) {
+.application-sidebar :is(.teacher-note, .application-next-step p, .application-feedback p) {
     margin: 4px 0 0;
     color: #cadce4;
     font-size: .89rem;
     line-height: 1.57;
 }
-.application-sidebar .application-email-status { margin-bottom: 8px; color: #fff0ce; font-weight: 750; }
 .application-sidebar .teacher-note:empty, .application-feedback:has(.application-decision:empty) { display: none; }
 .application-status-label {
     display: inline-flex;
@@ -270,6 +313,25 @@ body.teacher-application-page .application-sidebar > .application-guide { border
     font-weight: 720;
     line-height: 1.45;
 }
+body.teacher-application-page .application-sidebar > .application-status-card {
+    display: grid;
+    gap: 16px;
+    border-color: #5e7989;
+    border-block-start: 3px solid #e4bd77;
+    background: radial-gradient(ellipse at 0 0, #24424a, transparent 72%), #11283d;
+    box-shadow: var(--apply-shadow);
+}
+.application-status-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.application-status-heading h2 { margin: 0; }
+.application-status-card :is(.application-next-step, .application-feedback, .application-side-actions) { margin: 0; }
+.application-status-card .application-feedback { border-inline-start-color: #e6a48a; }
+.application-status-card [hidden] { display: none !important; }
 .application-status-card[data-status="submitted"] .application-status-label { border-color: #b99861; color: #ffe6b1; background: #4b3c23; }
 .application-status-card[data-status="approved"] .application-status-label { border-color: #7eb3a1; color: #dbf6e7; background: #245045; }
 .application-status-card:is([data-status="declined"], [data-status="needs_changes"]) .application-status-label { border-color: #c78b76; color: #ffe1d4; background: #513534; }
@@ -286,6 +348,17 @@ body.teacher-application-page .application-sidebar > .application-guide { border
 .application-side-actions > :is(a, button) { max-width: 100%; min-height: 44px; padding: 9px 13px; border-radius: 8px; white-space: normal; }
 
 body.teacher-application-page .application-form-card {
+    --apply-ink: #192c38;
+    --apply-muted: #485a62;
+    --apply-gold: #755022;
+    --apply-surface: #fff8ec;
+    --apply-field: #fffef9;
+    --apply-line: #d8c6a8;
+    --apply-control-line: #8c877a;
+    --lp-text: var(--apply-ink);
+    --lp-muted: var(--apply-muted);
+    --lp-action: #17534b;
+    --lp-action-ink: #fffaf0;
     grid-area: form;
     min-width: 0;
     margin: 0;
@@ -296,14 +369,137 @@ body.teacher-application-page .application-form-card {
     color: var(--apply-ink);
     background: var(--apply-surface);
     box-shadow: var(--apply-shadow);
+    color-scheme: light;
 }
 .teacher-application-page #teacherApplicationForm { display: block; max-width: none; margin: 0; }
 .application-form-heading {
-    padding: 20px var(--apply-inset);
+    position: relative;
+    padding: 17px var(--apply-inset);
     border-bottom: 1px solid var(--apply-line);
-    background: linear-gradient(115deg, #1d374c, #122a3f);
+    box-shadow: inset 4px 0 #2e6c5b;
+    background: linear-gradient(110deg, #e9eee0, #f3e7d0 76%);
 }
-body.teacher-application-page .application-form-heading h2 { margin: 0; font: 700 clamp(1.4rem, 2.3vw, 1.85rem) / 1.2 Georgia, serif; }
+body.teacher-application-page .application-form-heading h2 { margin: 0; color: var(--apply-ink); font: 700 clamp(1.4rem, 2.3vw, 1.85rem) / 1.2 Georgia, serif; }
+.application-form-heading p { margin: 4px 0 0; color: var(--apply-muted); font-size: .875rem; }
+body.teacher-application-page[data-setup-phase="details"] .application-form-heading h2 {
+    font: 650 clamp(1.35rem, 3vw, 1.75rem)/1.25 system-ui, sans-serif;
+    letter-spacing: -.02em;
+    text-transform: none;
+}
+.application-form-compass { display: none; }
+.teacher-signup-progress:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+    padding: 16px var(--apply-inset) 0;
+    color: var(--apply-ink);
+}
+.teacher-signup-progress output { color: var(--apply-muted); font-size: .875rem; }
+.teacher-signup-progress progress {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 10px;
+    accent-color: var(--apply-gold);
+}
+body.teacher-application-page #teacherApplicationForm [hidden] { display: none !important; }
+body.teacher-application-page #application-main {
+    max-width: 43rem;
+}
+.teacher-application-page[data-setup-phase="account"] .application-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "form";
+}
+.teacher-application-page[data-setup-phase="account"] .application-sidebar { display: none; }
+.teacher-application-page .application-hero {
+    min-height: 0;
+    padding-block: 16px 20px;
+}
+.teacher-application-page .application-hero h1 {
+    font-size: clamp(1.9rem, 4.1vw, 2.65rem);
+}
+.application-submit-area .application-resume-link:not([hidden]) {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: .45rem;
+    margin: 8px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--apply-muted);
+    font-size: .92rem;
+    font-weight: 400;
+}
+.application-resume-link a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--apply-gold);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.teacher-application-page[data-setup-phase="account"] .application-primary,
+.teacher-application-page .application-email-card #refreshTeacherEmail { width: 100%; }
+body.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) .application-form-card {
+    --apply-ink: #f0f5f7;
+    --apply-muted: #c1d2dd;
+    --apply-gold: #f1cd84;
+    --apply-surface: #11283d;
+    --apply-field: #0b2133;
+    --apply-line: #3d5868;
+    --apply-control-line: #698497;
+    --lp-action: #efcb84;
+    --lp-action-ink: #122538;
+    color-scheme: dark;
+}
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) .application-form-card
+    :is(.application-route-note, .application-optional-details, .application-privacy, .application-submit-area,
+    #licensedTeacherFields:not([hidden]), #endorsedTeacherFields:not([hidden])) {
+    background: #193449;
+}
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) #teacherApplicationForm :is(input, select, textarea):disabled {
+    background: #1b3548;
+}
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) #teacherApplicationForm .application-check input {
+    accent-color: #efcb84;
+}
+.teacher-application-page[data-setup-phase="details"] #teacherApplicationForm .secondary:hover:not(:disabled) {
+    background: #28465d;
+}
+.teacher-application-page[data-setup-phase="details"] .application-file-status p[data-error="true"] {
+    color: #ffc3ad;
+}
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) .application-form-heading {
+    text-align: center;
+    box-shadow: none;
+    background:
+        linear-gradient(180deg, #081a2ddd, #0c2236fa),
+        url("../assets/landing/hero-coastal-dawn.webp") center 54% / cover;
+}
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) .application-form-compass {
+    display: block;
+    box-sizing: border-box;
+    margin: 0 auto 9px;
+    padding: 8px;
+    border: 1px solid #f1cd84;
+    border-radius: 50%;
+    background: #f2d39a;
+}
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) #teacherApplicationForm .application-fieldset > legend {
+    color: var(--apply-gold);
+}
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) .application-form-card :is(button, a, input, textarea, select, summary):focus-visible {
+    outline-color: var(--apply-gold);
+}
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) #teacherApplicationForm :is(input, select, textarea)::placeholder {
+    color: #91a7b5;
+}
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) .password-field {
+    --password-toggle-color: #f1cd84;
+    --password-toggle-hover: #234057;
+}
 .application-details-toggle { padding: 14px var(--apply-inset); color: var(--apply-gold); font-weight: 750; cursor: var(--lakbay-cursor-hand, pointer); }
 .application-form-card[data-editing="true"] > .application-details-toggle,
 .application-form-card[data-editing="false"] :is(.application-submit-area, .application-form-heading) { display: none; }
@@ -327,13 +523,51 @@ body.teacher-application-page .application-form-heading h2 { margin: 0; font: 70
     color: var(--apply-ink);
     font: 750 1.06rem / 1.35 system-ui, sans-serif;
 }
-.application-legend-icon { color: var(--apply-gold); }
+.application-legend-badge {
+    display: inline-grid;
+    flex: 0 0 32px;
+    height: 32px;
+    place-items: center;
+    border: 1px solid #81a196;
+    border-radius: 8px;
+    color: #21574e;
+    background: #e0ede1;
+}
 .application-fieldset .application-columns { clear: both; gap: 15px 16px; }
-.teacher-name-fields { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 16px; }
-.teacher-name-fields > :last-child, .registration-email-field, .teacher-password-fields { grid-column: 1 / -1; }
-.teacher-password-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; align-content: start; }
-#teacherPasswordHelp { grid-column: 1 / -1; margin: 0; }
-#teacherApplicationName { grid-column: 1 / -1; }
+.teacher-signup-group { display: grid; grid-column: 1 / -1; min-width: 0; gap: 12px; }
+.teacher-signup-group + .teacher-signup-group { border-top: 1px solid var(--apply-line); padding-top: 16px; }
+.teacher-signup-group h3 { margin: 0; color: var(--apply-gold); font: 700 1rem/1.4 var(--lp-font-game); }
+.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) .application-form-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.teacher-application-page[data-setup-phase="account"] .teacher-signup-progress {
+    padding-block: 16px;
+    border-bottom: 1px solid var(--apply-line);
+    background: #162f44;
+}
+.teacher-application-page[data-setup-phase="account"] .teacher-signup-group {
+    padding: clamp(12px, 2.4vw, 19px);
+    border: 1px solid var(--apply-line);
+    border-radius: 12px;
+    background: #102436;
+}
+.teacher-application-page[data-setup-phase="account"] .teacher-signup-group h3 {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--apply-line);
+}
+.teacher-name-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+@media (max-width: 520px) {
+    .teacher-name-fields { grid-template-columns: minmax(0, 1fr); }
+}
+.registration-email-field, .teacher-password-fields { grid-column: 1 / -1; }
+.teacher-password-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-content: start; }
+.application-name-details { margin-block-start: 12px; }
+#teacherTeachingDetails:not(:has(.application-name-details:not([hidden]))) { padding: 0; border: 0; }
 .teacher-application-page #teacherApplicationForm label {
     display: grid;
     align-content: start;
@@ -346,7 +580,7 @@ body.teacher-application-page .application-form-heading h2 { margin: 0; font: 70
     line-height: 1.4;
 }
 .teacher-field-optional { color: var(--apply-muted); font-size: .81em; font-weight: 500; }
-.teacher-application-page #teacherApplicationForm :is(input:not([type="checkbox"]), select, textarea) {
+.teacher-application-page #teacherApplicationForm :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
     width: 100%;
     min-width: 0;
     min-height: 48px;
@@ -359,27 +593,85 @@ body.teacher-application-page .application-form-heading h2 { margin: 0; font: 70
     font: 400 1rem / 1.45 system-ui, sans-serif;
     transition: border-color 140ms ease, box-shadow 140ms ease;
 }
-.teacher-application-page #teacherApplicationForm :is(input, textarea)::placeholder { color: var(--apply-muted); }
+.teacher-application-page #teacherApplicationForm :is(input, textarea)::placeholder { color: #626e72; opacity: 1; }
 .teacher-application-page #teacherApplicationForm textarea { resize: vertical; }
-.teacher-application-page #teacherApplicationForm :is(input, select, textarea):focus-visible { border-color: var(--apply-gold); box-shadow: 0 0 0 3px #e8bf781f; }
+.teacher-application-page #teacherApplicationForm :is(input, select, textarea):focus-visible { border-color: #266357; box-shadow: 0 0 0 3px #2663571f; }
 .teacher-application-page #teacherApplicationForm [aria-invalid="true"] { border-color: #e59587; }
-.teacher-application-page #teacherApplicationForm :is(input, textarea, select):disabled { opacity: 1; color: var(--apply-muted); background: #193044; }
+.teacher-application-page #teacherApplicationForm :is(input, textarea, select):disabled { opacity: 1; color: var(--apply-muted); background: #eee8dd; }
 .teacher-application-page :is(button, a, input, textarea, select, summary, [tabindex="-1"]):focus-visible { outline: 2px solid #f6d38c; outline-offset: 3px; }
+.teacher-application-page .application-form-card :is(button, a, input, textarea, select, summary, [tabindex="-1"]):focus-visible { outline-color: #266357; }
 .teacher-application-page :is(input, textarea, select, [tabindex="-1"]) { scroll-margin-block-start: 86px; }
-.teacher-application-page .password-field { --password-toggle-color: var(--apply-gold); --password-toggle-hover: #27465e; margin-top: 6px; }
+.teacher-application-page .password-field { --password-toggle-color: #21574e; --password-toggle-hover: #e0ede1; margin-top: 6px; }
 body.teacher-application-page #teacherApplicationForm .password-field > input { padding-inline-end: 58px; }
-#teacherPasswordHelp, .application-route-note, .registration-submit-note {
+#teacherPasswordHelp, #teacherConfirmPasswordHelp, #teacherSignInEmailHelp, .application-route-note, .registration-submit-note {
     display: block;
     margin: 7px 0 0;
     color: var(--apply-muted);
-    font-size: .82rem;
+    font-size: .875rem;
     line-height: 1.55;
 }
+#teacherSignInEmailHelp { margin-block-start: 0; font-weight: 500; }
+.application-route-note {
+    padding: 9px 12px;
+    border-inline-start: 3px solid #6b9485;
+    border-radius: 0 6px 6px 0;
+    background: #e8efe4;
+}
 .teacher-application-page #teacherApplicationForm .application-route-field { clear: both; }
+.teacher-application-page #teacherApplicationForm .application-route-field label {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 10px;
+}
+.application-route-field input[type="radio"] { width: 18px; height: 18px; accent-color: #efcb84; }
 .teacher-application-page #teacherApplicationForm .application-teaching-fields { margin-block-start: 16px; }
-#licensedTeacherFields:not([hidden]), #endorsedTeacherFields:not([hidden]) { margin-top: 14px; padding: 14px; border: 1px solid var(--apply-line); border-radius: 10px; background: #183247; }
+#licensedTeacherFields:not([hidden]), #endorsedTeacherFields:not([hidden]) { margin-top: 14px; padding: 14px; border: 1px solid var(--apply-line); border-radius: 10px; background: #f7eedb; }
 .application-optional-section { padding-block: 15px; }
-.application-optional-details, .application-privacy { border: 1px solid var(--apply-line); border-radius: 10px; background: #142e44; }
+.teacher-application-page #teacherApplicationForm .application-review-note {
+    margin-block-start: 16px;
+}
+.application-optional-details, .application-privacy { border: 1px solid var(--apply-line); border-radius: 10px; background: #fcf1dc; }
+.application-support-heading {
+    margin: 0;
+    padding: 12px 15px;
+    border-bottom: 1px solid var(--apply-line);
+    color: var(--apply-ink);
+    font-size: 1rem;
+}
+.application-support-heading small {
+    margin-inline-start: .2rem;
+    color: var(--apply-muted);
+    font-size: .875rem;
+    font-weight: 500;
+}
+.application-support-heading .interface-icon {
+    margin-inline-end: .35rem;
+    color: var(--apply-gold);
+    vertical-align: middle;
+}
+.application-proof-intro {
+    max-width: 58ch;
+    margin: 0;
+    color: var(--apply-muted);
+    font-size: .94rem;
+    line-height: 1.55;
+}
+.teacher-application-page[data-setup-phase="details"] .application-upload {
+    padding: clamp(14px, 3vw, 20px);
+    border-color: #9b8457;
+}
+.teacher-application-page[data-setup-phase="details"] .application-upload [type="file"]::file-selector-button {
+    min-height: 34px;
+    padding-inline: 12px;
+    color: #122538;
+    background: #efcb84;
+    font-weight: 700;
+}
+.teacher-application-page[data-setup-phase="details"] :is(.application-support-heading, #teacherApplicationForm label, #teacherApplicationForm button) {
+    letter-spacing: normal;
+    text-transform: none;
+}
 .application-optional-details > summary, .application-privacy > summary {
     min-height: 44px;
     padding: 12px 14px;
@@ -407,24 +699,24 @@ body.teacher-application-page #teacherApplicationForm .password-field > input { 
 }
 .application-optional-details[open] > summary::after { transform: rotate(225deg); }
 .application-optional-details > summary .interface-icon { color: var(--apply-gold); }
-.application-optional-details > summary small { color: var(--apply-muted); font-weight: 500; }
+.application-optional-details > summary small { padding: 2px 7px; border: 1px solid var(--apply-line); border-radius: 20px; background: #fff8eb; color: var(--apply-muted); font-weight: 650; }
 .application-optional-details[open] > summary, .application-privacy[open] > summary { border-bottom: 1px solid var(--apply-line); }
 .application-optional-content { display: grid; gap: 14px; padding: 15px; }
-.application-upload { min-width: 0; padding: 12px; border: 1px dashed var(--apply-control-line); border-radius: 8px; background: #0f2539; }
+.application-upload { min-width: 0; padding: 12px; border: 1px dashed var(--apply-control-line); border-radius: 8px; background: var(--apply-field); }
 .application-upload p, .application-privacy p { color: var(--apply-muted); font-size: .86rem; line-height: 1.55; }
 .application-upload p { margin: 5px 0 9px; overflow-wrap: anywhere; }
 .application-privacy p { margin: 12px 14px; }
-.application-upload [type="file"]::file-selector-button { margin-inline-end: 8px; padding: 5px 8px; border: 1px solid var(--apply-control-line); border-radius: 5px; color: var(--apply-gold); background: #1d3a50; cursor: var(--lakbay-cursor-hand, pointer); }
+.application-upload [type="file"]::file-selector-button { margin-inline-end: 8px; padding: 5px 8px; border: 1px solid var(--apply-control-line); border-radius: 5px; color: #21574e; background: #e0ede1; cursor: var(--lakbay-cursor-hand, pointer); }
 .application-file-status p:empty { display: none; }
-.application-file-status p[data-error="true"] { color: #ffb8ae; }
+.application-file-status p[data-error="true"] { color: #8b352b; }
 .teacher-application-page #teacherApplicationForm .application-check { display: flex; align-items: flex-start; gap: 11px; font-weight: 550; }
-.teacher-application-page #teacherApplicationForm .application-check input { flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; margin: 0; accent-color: var(--lp-action); }
-.application-submit-area { padding: 19px var(--apply-inset) 22px; background: #0d2135; }
+.teacher-application-page #teacherApplicationForm .application-check input { flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; margin: 0; accent-color: #21574e; }
+.application-submit-area { padding: 19px var(--apply-inset) 22px; background: #f3e7d0; }
 .teacher-application-page #teacherApplicationForm .application-acknowledgement { margin-bottom: 15px; }
-.application-submit-area .application-submit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; margin: 0; gap: 9px; }
+.application-submit-area .application-submit-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; margin: 0; gap: 9px; }
 .application-submit-actions button, #applicationFormFeedback button { min-height: 45px; padding: 9px 16px; border-radius: 8px; font-size: .9rem; }
-body.teacher-application-page #teacherApplicationForm .secondary { border: 1px solid var(--apply-control-line); color: var(--apply-gold); background: #172f46; box-shadow: none; }
-body.teacher-application-page #teacherApplicationForm .secondary:hover:not(:disabled) { background: #23425a; }
+body.teacher-application-page #teacherApplicationForm .secondary { border: 1px solid var(--apply-control-line); color: var(--apply-ink); background: var(--apply-field); box-shadow: none; }
+body.teacher-application-page #teacherApplicationForm .secondary:hover:not(:disabled) { background: #e0ede1; }
 body.teacher-application-page :is(.application-primary, #openApprovedWorkspace, #refreshTeacherEmail) {
     display: inline-flex;
     min-height: 46px;
@@ -440,24 +732,179 @@ body.teacher-application-page :is(.application-primary, #openApprovedWorkspace, 
 }
 body.teacher-application-page .application-primary {
     min-width: min(100%, 13rem);
+    border-color: #17534b;
+    color: #fffaf0;
+    background: #17534b;
+    box-shadow: 0 2px 0 #14372e;
 }
 body.teacher-application-page :is(.application-primary, #openApprovedWorkspace, #refreshTeacherEmail):hover:not(:disabled) { filter: brightness(1.12); }
-.registration-submit-note { text-align: end; }
+body.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) .application-submit-actions .application-primary {
+    min-height: 50px;
+    width: 100%;
+    padding: 12px 20px;
+    border: 1px solid #e9c887;
+    border-radius: 10px;
+    background: #efcb84;
+    color: #122538;
+    box-shadow: none;
+    font-size: 1rem;
+    line-height: 1.35;
+}
+body.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="details"]) .application-submit-actions .application-primary:disabled {
+    opacity: 1;
+    border-color: #5c6c76;
+    background: #263d4c;
+    color: #c4d1da;
+    cursor: default;
+}
+.registration-submit-note { margin-block-start: 10px; }
 
-.teacher-application-page[data-setup-phase="account"] :is(.application-status-card, .application-email-card),
+body.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase="email"]) .application-sidebar > .application-status-card,
+.teacher-application-page[data-setup-phase="account"] .application-email-card,
 .teacher-application-page:not([data-setup-phase="account"]) .application-guide,
 .teacher-application-page:not([data-setup-phase="email"]) .application-email-card,
-.teacher-application-page[data-application-state="none"]:not([data-setup-phase="account"]) .application-sidebar,
+.teacher-application-page[data-application-state="none"][data-setup-phase="details"] .application-sidebar,
 .teacher-application-page[data-setup-phase="email"] .application-form-card { display: none; }
-.teacher-application-page:is([data-setup-phase="email"], [data-setup-phase="review"]) .application-layout {
+.teacher-application-page:is([data-setup-phase="email"], [data-setup-phase="details"], [data-setup-phase="review"]) .application-layout {
     width: min(100%, 770px);
     margin-inline: auto;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "sidebar" "form";
 }
-.teacher-application-page[data-setup-phase="email"] .application-sidebar > .application-email-card { border-inline-start: 3px solid #e4bd77; }
+body.teacher-application-page .application-sidebar > .application-email-card {
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #557787;
+    border-radius: 16px;
+    background: #11283d;
+    box-shadow: var(--apply-shadow);
+}
+.application-email-main {
+    padding: clamp(18px, 4vw, 32px);
+    background: radial-gradient(ellipse at 0 0, #24424a, transparent 70%);
+}
+.application-email-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(12px, 3vw, 18px);
+}
+.application-email-icon {
+    display: grid;
+    width: clamp(42px, 8vw, 56px);
+    aspect-ratio: 1;
+    place-items: center;
+    border: 1px solid #ad925e;
+    border-radius: 13px;
+    background: #534532;
+    color: #ffe0a0;
+}
+.application-email-icon .interface-icon { width: 24px; height: 24px; }
+.application-sidebar .application-email-heading h2 { margin: 0 0 5px; }
+.application-email-heading p,
+.application-email-steps p,
+.application-email-help p { margin: 0; color: #cedfe6; font-size: .9375rem; line-height: 1.55; }
+.application-email-card .application-email-next {
+    margin: 12px 0 0;
+    color: #cedfe6;
+    font-size: .9rem;
+    line-height: 1.5;
+}
+.application-email-next strong { color: var(--apply-gold); margin-inline-end: .35rem; }
+.application-email-action {
+    padding-top: 2px;
+}
+.application-email-address {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 9px 16px;
+    margin-block: 18px 16px;
+    padding: 12px 15px;
+    border: 1px solid #617c8a;
+    border-radius: 10px;
+    background: #0b2031;
+}
+.application-email-address > div { min-width: 0; }
+.application-email-label { display: block; color: #c9dae3; font-size: .875rem; }
+.application-email-status { margin: 2px 0 0; color: #fff2d7; font-weight: 750; overflow-wrap: anywhere; }
+.application-email-delivery {
+    padding: 4px 9px;
+    border: 1px solid #658e77;
+    border-radius: 6px;
+    color: #dcf4e2;
+    background: #234638;
+    font-size: .875rem;
+    font-weight: 700;
+}
+.application-email-steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 0;
+    list-style: none;
+    counter-reset: verification;
+}
+.application-email-steps li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 9px;
+    padding: 11px;
+    border: 1px solid #506b7b;
+    border-radius: 9px;
+    background: #112c3f;
+    counter-increment: verification;
+}
+.application-email-steps li::before {
+    display: grid;
+    width: 27px;
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: 50%;
+    color: #ffe1a6;
+    background: #463d2e;
+    content: counter(verification);
+    font-weight: 750;
+}
+.application-email-steps li > div > strong { display: block; color: #fff2d7; line-height: 1.45; }
+.application-email-steps p { margin-block-start: 4px; }
+body.teacher-application-page .application-email-card #refreshTeacherEmail,
+body.teacher-application-page .application-email-card #sendTeacherVerification { padding: 10px 16px; min-height: 46px; }
+body.teacher-application-page .application-email-card[data-delivery="awaiting"] #refreshTeacherEmail {
+    border-color: #9aafba;
+    color: #edf4f7;
+    background: #18384a;
+    box-shadow: none;
+}
+body.teacher-application-page .application-email-card[data-delivery="awaiting"] #sendTeacherVerification {
+    border-color: var(--lp-action);
+    color: var(--lp-action-ink);
+    background: var(--lp-action);
+}
+.application-email-help {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 9px 16px;
+    margin: 0;
+    padding: 15px clamp(18px, 4vw, 32px);
+    border-block-start: 1px solid #39576a;
+    background: #0d2234;
+}
+.application-email-help h3 { margin: 0 0 3px; color: #fff0cf; font-size: 1rem; }
+.application-email-help #teacherEmailCooldown { margin-block-start: 3px; color: #ffe1a6; font-size: .875rem; }
+.application-email-card #teacherEmailFeedback:has(p:empty) { display: none; }
+
+@media (max-width: 560px) {
+    .application-email-steps { grid-template-columns: minmax(0, 1fr); }
+    .application-email-card :is(#refreshTeacherEmail, #sendTeacherVerification) { width: 100%; }
+}
 .teacher-application-page[data-setup-phase="details"][data-application-state="none"] .application-layout {
-    width: min(100%, 850px);
+    width: 100%;
     margin-inline: auto;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "form";
@@ -473,6 +920,8 @@ body.teacher-application-page :is(.application-primary, #openApprovedWorkspace, 
     line-height: 1.55;
 }
 .teacher-application-page :is(.application-message[data-error="true"], #teacherRegisterMessage.error) { color: #ffe2d7; border-color: #bd897b; background: #553737; }
+.teacher-application-page .application-form-card :is(.application-message, #teacherRegisterMessage) { color: #21453d; border-color: #7e9e8f; background: #e8efe4; }
+.teacher-application-page .application-form-card :is(.application-message[data-error="true"], #teacherRegisterMessage.error) { color: #812e25; border-color: #bb8275; background: #f9e5db; }
 .teacher-application-page :is(.application-message, #teacherRegisterMessage):empty { display: none; }
 #retryTeacherSetup, #applicationFormFeedback button { margin-bottom: 12px; }
 
@@ -492,8 +941,8 @@ body.teacher-application-page :is(.application-primary, #openApprovedWorkspace, 
 .application-page-footer a { color: #eed4a1; text-underline-offset: 3px; }
 
 @media (max-width: 800px) {
-    .application-layout, .teacher-application-page[data-setup-phase="account"] .application-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "form" "sidebar"; }
-    .teacher-application-page[data-setup-phase="details"] .application-layout { grid-template-areas: "sidebar" "form"; }
+    .application-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sidebar" "form"; }
+    .application-guide > summary { padding-block: 12px; font-size: 1.18rem; }
     .application-hero::before { background-image: url("../assets/landing/hero-coastal-dawn-mobile.webp"); background-position: center 52%; }
     .application-hero::after { background: linear-gradient(90deg, #0b2031f2, #0b20317a), linear-gradient(0deg, #0b2031bb, transparent 75%); }
 }
@@ -505,13 +954,11 @@ body.teacher-application-page :is(.application-primary, #openApprovedWorkspace, 
     .teacher-application-page #application-main { width: calc(100% - 24px); }
     .application-hero { min-height: 0; padding: 16px 18px 19px; border-radius: 14px; }
     .application-steps { margin-top: 12px; }
-    .application-steps li { flex-direction: column; justify-content: flex-start; align-items: center; gap: 5px; padding: 9px 5px; text-align: center; font-size: .75rem; }
+    .application-steps li { flex-direction: column; justify-content: flex-start; align-items: center; gap: 5px; padding: 7px 4px; text-align: center; font-size: .84rem; }
     .application-step-number { width: 25px; height: 25px; flex-basis: 25px; font-size: .73rem; }
     .application-steps small { display: none; }
     .teacher-password-fields, .teacher-application-page .application-columns { grid-template-columns: minmax(0, 1fr); }
     .application-submit-area .application-submit-actions, .application-sidebar .application-side-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
-    .application-submit-actions .application-primary { grid-row: 1; }
-    .registration-submit-note { text-align: start; }
 }
 @media (prefers-reduced-motion: no-preference) {
     body.teacher-application-page:not(.lakbay-reduce-motion) .application-hero::before { animation: teacher-application-landscape 1.2s ease-out both; }

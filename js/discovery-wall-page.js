@@ -30,7 +30,7 @@ function renderWallEntry(pin,item,userId,isCurrent){
     const card=document.createElement('article');card.className='discovery-wall-card';
     if(item?.artifact)card.append(createArtifactArtwork(item.artifact,'discovery-wall-authored-icon'));
     else card.append(createExplorerArt(pin.kind==='artifact'?'artifact':'journal'));
-    const type=document.createElement('span');type.className='eyebrow';type.textContent=pin.kind==='artifact'?'EARNED KEEPSAKE':'SAVED DISCOVERY';
+    const type=document.createElement('span');type.className='eyebrow';type.textContent=pin.kind==='artifact'?'ARTIFACT':'SAVED CLUE';
     const heading=document.createElement('h3');heading.textContent=item?.title||'Discovery unavailable';
     const copy=document.createElement('p');copy.textContent=item?.copy||'This discovery could not be opened. Refresh to retry, or remove its pin.';
     card.append(type,heading,copy);
@@ -48,12 +48,12 @@ async function loadDiscoveryWall(){
     const saved=readDiscoveryPins(userId);
     if(!saved.available){status.textContent='Your pins could not be read in this browser. Your journal and collections are still available.';refresh.disabled=false;restoreFocus();return;}
     if(pinCount)pinCount.textContent=`${saved.pins.length} ${saved.pins.length===1?'pin':'pins'} saved on this browser.`;
-    if(!saved.pins.length){status.textContent='Make this space yours. Pin up to three earned artifacts or saved journal discoveries using Pin to My Profile.';refresh.disabled=false;restoreFocus();return;}
+    if(!saved.pins.length){status.textContent='Pick an artifact or saved clue, then choose Pin to My Profile.';refresh.disabled=false;restoreFocus();return;}
     status.textContent='Opening your pinned discoveries...';
     const results=await Promise.allSettled(saved.pins.map(pin=>pinnedDiscovery(userId,pin)));
     if(!isCurrent())return;
     results.forEach((result,index)=>renderWallEntry(saved.pins[index],result.status==='fulfilled'?result.value:null,userId,isCurrent));
-    status.textContent=results.some(result=>result.status==='rejected'||!result.value)?'Some pinned discoveries could not be opened. Refresh to retry.':'Your discoveries, chosen by you.';
+    status.textContent=results.some(result=>result.status==='rejected'||!result.value)?'Some pinned discoveries could not be opened. Refresh to retry.':'';
     refresh.disabled=false;
     restoreFocus();
 }

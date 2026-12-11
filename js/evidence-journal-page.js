@@ -98,30 +98,36 @@ function renderEvidenceJournal(){
         const message=journalText('div','');
         message.className='journal-empty-message lp-status-panel';
         message.dataset.state=journalEntries.length?'no-matches':'empty';
-        message.append(
-            journalText('strong',journalEntries.length?'No discoveries match these filters':'No saved clues yet'),
-            journalText('span',journalEntries.length?'Clear your filters to see all saved clues.':'Open a clue in a lesson, then choose Save Opened Clues to add it here.')
-        );
         journalHost.append(message);
         if (journalEntries.length) {
+            message.append(journalText('strong', 'No clues match your search or filters'),
+                journalText('span', 'Clear your search and filters to see all saved clues.'));
             const reset=journalText('button','Clear filters');
             reset.type='button';
             reset.className='lp-button lp-button-secondary';
             reset.addEventListener('click',resetJournalFilters);
             message.append(reset);
         } else {
+            const guide = journalText('div', '');
+            guide.className = 'journal-first-clue';
+            const steps = journalText('ol', '');
+            const saveStep = journalText('li', '');
+            saveStep.append('Select ', journalText('strong', 'Save Opened Clues'), '. Your clue will appear here.');
+            steps.append(journalText('li', 'Open the geography lesson and select a clue.'), saveStep);
+            const start = journalText('a','Open geography lesson');
+            start.className = 'primary-button';
+            start.href = 'story.html?chapter=era1-prologue&mission=prologue-mission1';
+            guide.append(journalText('h3', 'Save your first clue'), steps, start);
+
             const example = journalText('div','');
             example.className = 'journal-starter-preview';
             const icon = journalText('span','');
             icon.className = 'interface-icon interface-icon--book-open';
             icon.setAttribute('aria-hidden','true');
             const copy = journalText('div','');
-            copy.append(journalText('strong','Example of a saved clue'),journalText('p','A map’s legend tells you what its symbols mean.'));
+            copy.append(journalText('strong','Sample clue'),journalText('p','A map’s legend tells you what its symbols mean.'));
             example.append(icon,copy);
-            const start = journalText('a','Open the geography lesson');
-            start.className = 'lp-button lp-button-primary';
-            start.href = 'story.html?chapter=era1-prologue&mission=prologue-mission1';
-            message.append(example, start);
+            message.append(guide, example);
         }
         return;
     }
@@ -136,13 +142,13 @@ function renderEvidenceJournal(){
         context.append(icon,journalText('small',entry.missionTitle),journalText('span',entry.chapterTitle||'Saved chapter'));
         card.append(journalText('h3',entry.title),context,journalText('p',entry.discovery));
         if(entry.available){
-            const link=journalText('a','Revisit the Explanation');
+            const link=journalText('a','Review lesson');
             link.className='text-button';
             link.href='story.html?'+new URLSearchParams({chapter:entry.chapterId,mission:entry.missionId,fromJournal:'1',...(entry.topic?{reviewTopic:entry.topic}:{})});
             link.addEventListener('click',()=>{if(auth.currentUser?.uid===uid)storeJournalReturn(uid,entry.id);});
             card.append(link);
         }
-        const menu=document.createElement('details');menu.className='journal-entry-actions';menu.append(journalText('summary','Discovery actions'));
+        const menu=document.createElement('details');menu.className='journal-entry-actions';menu.append(journalText('summary','Clue options'));
         const remove=journalText('button','Remove from Journal');remove.type='button';remove.className='text-button';
         const removalStatus=journalText('p','');
         removalStatus.className='lp-status-panel';
@@ -225,7 +231,7 @@ async function loadEvidenceJournal(){
     }catch{
         if(current()){
             journalLoadState='error';
-            journalNotice('error','Your journal could not load. Check your connection, then choose Refresh Journal.');
+            journalNotice('error','Your journal could not load. Check your connection, then choose Refresh journal.');
         }
     }
     finally{if(current()){journalRefresh.disabled=false;journalHost.setAttribute('aria-busy','false');}}
