@@ -41,7 +41,8 @@ function queueGuardianMail(db, tx, { email, username, code, mode, expires }) {
     link.searchParams.set('mode', mode);
     link.hash = new URLSearchParams({ username, code }).toString();
     const confirm = mode === 'guardian-confirm';
-    tx.create(db.collection('studentGuardianMail').doc(), {
+    const ref = db.collection('studentGuardianMail').doc();
+    tx.create(ref, {
         to: [email],
         message: {
             subject: confirm ? 'Confirm a LakbayPanahon recovery email' : 'Reset a LakbayPanahon student password',
@@ -50,6 +51,7 @@ function queueGuardianMail(db, tx, { email, username, code, mode, expires }) {
         },
         expiresAt: new Date(expires)
     });
+    return ref;
 }
 
 module.exports = { recoveryCredentials, matchesAnswer, queueGuardianMail };

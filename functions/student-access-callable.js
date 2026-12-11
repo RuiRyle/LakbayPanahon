@@ -36,7 +36,19 @@ function passphraseFor(value) {
     return value;
 }
 
-function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMail = false, clientAddress = request => request.ip }) {
+function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMail = false, sendGuardianMail, clientAddress = request => request.ip }) {
+    async function deliverGuardianMail(mail) {
+        if (!mail || !sendGuardianMail) return;
+        try {
+            const entry = (await mail.get()).data();
+            if (!entry) return;
+            const status = await sendGuardianMail(entry, mail.id);
+            await mail.delete();
+            if (status !== 'sent') console.warn('Guardian recovery email delivery was not confirmed.');
+        } catch {
+            console.warn('Guardian recovery email processing did not complete.');
+        }
+    }
     const ref = (collection, id) => db.collection(collection).doc(id);
     const accountRef = id => ref('studentAccessAccounts', id);
     const usernameRef = username => ref('studentAccessUsernames', digest('student-username:' + username));
@@ -177,9 +189,9 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
         const uid = 'lp_student_' + randomBytes(18).toString('hex');
         const salt = randomBytes(16).toString('hex');
         const hash = (await deriveKey(passphrase, salt, 64)).toString('hex');
-        const previous = await db.runTransaction(async tx => {
+        const result = await db.runTransaction(async tx => {
             const [account, reserved] = await Promise.all([tx.get(target), tx.get(entry)]);
-            if (account.exists) return account.data();
+            if (account.exists) return {previous: account.data()};
             if (reserved.exists) throw new HttpsError('already-exists', 'That username is taken. Try another one.');
             const code = recovery.guardianEmail ? newCode() : null;
             const expires = now() + resetCodeLifetimeMs;
@@ -192,10 +204,10 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
                 ...(code ? { guardianVerificationHash: codeHash(code), guardianVerificationExpires: expires,
                     guardianMailSentAt: now() } : {}) });
             tx.create(entry, { studentId });
-            if (code) queueGuardianMail(db, tx, { email: recovery.guardianEmail, username, code, mode: 'guardian-confirm', expires });
-            return null;
+            return {mail: code ? queueGuardianMail(db, tx, { email: recovery.guardianEmail, username, code, mode: 'guardian-confirm', expires }) : null};
         });
-        return previous ? resume(previous) : { username, guardianPending: Boolean(recovery.guardianEmail),
+        await deliverGuardianMail(result.mail);
+        return result.previous ? resume(result.previous) : { username, guardianPending: Boolean(recovery.guardianEmail),
             ...(recovery.recoveryQuestion ? { recoveryQuestion: recovery.recoveryQuestion } : {}) };
     }
 
@@ -206,7 +218,7 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
             return {};
         }
         const target = accountRef(studentId);
-        await db.runTransaction(async tx => {
+        const mail = await db.runTransaction(async tx => {
             const record = (await tx.get(target)).data();
             const profile = record?.uid ? (await tx.get(ref('users', record.uid))).data() : null;
             if (!activeStudent(profile) || record.status !== 'active' || !record.guardianEmail ||
@@ -228,9 +240,10 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
                 ? { guardianResetHash: codeHash(code), guardianResetExpires: expires }
                 : { guardianVerificationHash: codeHash(code), guardianVerificationExpires: expires };
             tx.update(target, { ...fields, guardianMailSentAt: now() });
-            queueGuardianMail(db, tx, { email: record.guardianEmail, username: record.username, code,
+            return queueGuardianMail(db, tx, { email: record.guardianEmail, username: record.username, code,
                 mode: record.guardianVerified ? 'guardian-reset' : 'guardian-confirm', expires });
         });
+        await deliverGuardianMail(mail);
         return {};
     }
 

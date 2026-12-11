@@ -5,7 +5,7 @@ const test = require('node:test');
 const { randomUUID } = require('node:crypto');
 const { studentAccessHandler } = require('../functions/student-access-callable');
 
-function fixture(guardianMail = true) {
+function fixture(guardianMail = true, sendGuardianMail) {
     let time = 1_800_000_000_000;
     const docs = new Map();
     const revoked = [];
@@ -14,7 +14,7 @@ function fixture(guardianMail = true) {
         collection: name => ({
             doc: (id = randomUUID()) => {
                 const path = name + '/' + id;
-                return { path, get: async () => snapshot(path) };
+                return { id, path, get: async () => snapshot(path), delete: async () => docs.delete(path) };
             },
             where: (field, operator, value) => ({
                 async get() {
@@ -47,7 +47,7 @@ function fixture(guardianMail = true) {
         createCustomToken: async uid => 'session:' + uid,
         revokeRefreshTokens: async uid => { revoked.push(uid); }
     };
-    const handle = studentAccessHandler({ db, auth, guardianMail, now: () => time, timestamp: () => time });
+    const handle = studentAccessHandler({ db, auth, guardianMail, sendGuardianMail, now: () => time, timestamp: () => time });
     const account = {
         action: 'register', registrationKey: randomUUID(), username: 'student_test', passphrase: 'ocean-map-72',
         firstName: 'Sample', middleName: '', lastName: 'Student', question: 'food', answer: 'Pizza'
@@ -129,6 +129,28 @@ test('guardian must confirm the email before receiving an expiring, single-use r
     const expiringLink = app.latestMail();
     app.advance(30 * 60_000 + 1);
     await rejectsWith(app.call({ ...reset, code: expiringLink.code }), 'permission-denied');
+});
+
+test('configured delivery sends confirmation and reset after commit and clears queued links', async () => {
+    const deliveries = [];
+    const app = fixture(true, async (entry, id) => {
+        assert.ok(app.docs.has('studentGuardianMail/' + id));
+        assert.deepEqual(entry.to, ['guardian@example.com']);
+        const url = new URL(entry.message.text.split('\n\n')[1]);
+        deliveries.push({mode: url.searchParams.get('mode'), ...Object.fromEntries(new URLSearchParams(url.hash.slice(1)))});
+        return 'sent';
+    });
+    const signup = {...app.account, guardianEmail: 'guardian@example.com'};
+    await app.call(signup);
+    await app.call(signup);
+    assert.equal(deliveries.length, 1);
+    assert.equal(deliveries[0].mode, 'guardian-confirm');
+    await app.call({...deliveries[0], action: 'guardian-confirm'});
+    await app.call({username: signup.username, action: 'guardian-request'});
+    assert.equal(deliveries.length, 2);
+    assert.equal(deliveries[1].mode, 'guardian-reset');
+    assert.equal(app.latestMail(), undefined);
+    await app.call({...deliveries[1], action: 'guardian-reset', passphrase: 'new-ocean-map-72'});
 });
 
 test('question ticket authorizes one reset and expires after ten minutes', async () => {

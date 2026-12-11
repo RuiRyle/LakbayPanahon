@@ -1,6 +1,8 @@
 const {queueTeacherApprovalEmail} = require('./teacher-approval-email');
+const {mailjetDelivery} = require('./mailjet-delivery');
 
 function teacherApprovalMailjet({db, auth, HttpsError, apiKey, secretKey, sender, fetchMail = fetch}) {
+    const sendMail = mailjetDelivery({apiKey, secretKey, sender, fetchMail});
     return async request => {
         const actorId = request.auth?.uid;
         if (!actorId) throw new HttpsError('unauthenticated', 'Sign in as an administrator.');
@@ -30,30 +32,7 @@ function teacherApprovalMailjet({db, auth, HttpsError, apiKey, secretKey, sender
             return {entry};
         });
         if (!claim.entry) return claim;
-        const {to, message} = claim.entry;
-        let status = 'unconfirmed';
-        try {
-            const response = await fetchMail('https://api.mailjet.com/v3.1/send', {
-                method: 'POST',
-                headers: {
-                    Authorization: 'Basic ' + Buffer.from(apiKey + ':' + secretKey).toString('base64'),
-                    'Content-Type': 'application/json'
-                },
-                signal: AbortSignal.timeout(10000),
-                body: JSON.stringify({Messages: [{
-                    From: {Email: sender, Name: 'LakbayPanahon'},
-                    To: to.map(Email => ({Email})),
-                    Subject: message.subject,
-                    TextPart: message.text,
-                    HTMLPart: message.html,
-                    CustomID: reviewId
-                }]})
-            });
-            if (response.ok && (await response.json()).Messages?.[0]?.Status === 'success') status = 'sent';
-            else if (response.status >= 400 && response.status < 500) status = 'rejected';
-        } catch {
-            // Mailjet may have accepted the email before the response was lost.
-        }
+        const status = await sendMail(claim.entry, reviewId);
         await mail.update({deliveryStatus: status});
         return {status};
     };

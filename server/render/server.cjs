@@ -13,8 +13,8 @@ function configuration(env){
  const origins=(env.ASSESSMENT_ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean);
  if(!origins.length||!origins.every(value=>{try{const u=new URL(value);return u.origin===value&&(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname));}catch{return false;}}))throw Error('Explicit website origins are required.');
  if(env.GOOGLE_APPLICATION_CREDENTIALS!=='/etc/secrets/firebase-service-account.json')throw Error('Configure the Render secret file path.');
- return {enabled:true,origins,studentAccessEnabled:env.STUDENT_ACCESS_ENABLED==='true',guardianMail:env.STUDENT_GUARDIAN_MAIL_ENABLED==='true',
-  approvalMail:[env.MAILJET_API_KEY,env.MAILJET_SECRET_KEY,env.MAILJET_SENDER_EMAIL].every(value=>Boolean(value?.trim()))};
+ const approvalMail=[env.MAILJET_API_KEY,env.MAILJET_SECRET_KEY,env.MAILJET_SENDER_EMAIL].every(value=>Boolean(value?.trim()));
+ return {enabled:true,origins,studentAccessEnabled:env.STUDENT_ACCESS_ENABLED==='true',guardianMail:approvalMail&&env.STUDENT_GUARDIAN_MAIL_ENABLED==='true',approvalMail};
 }
 function createApp({express,config,callables={},studentAccessConfig}){
  const app=express();app.disable('x-powered-by');
@@ -62,12 +62,16 @@ function productionCallables(config,env){
  if(config.studentAccessEnabled){
   const {getAuth}=serviceRequire('firebase-admin/auth');
   const {studentAccessHandler}=require('../../functions/student-access-callable');
+  const {mailjetDelivery}=require('../../functions/mailjet-delivery');
+  const sendGuardianMail=config.guardianMail?mailjetDelivery({
+   apiKey:env.MAILJET_API_KEY,secretKey:env.MAILJET_SECRET_KEY,sender:env.MAILJET_SENDER_EMAIL
+  }):undefined;
   const clientAddress=request=>{
    // Render's Cloudflare ingress sets the client address used for rate limits.
    const client=request.headers['cf-connecting-ip'];
    return process.env.RENDER==='true'&&typeof client==='string'&&isIP(client)?client:request.ip;
   };
-  callables[studentAccessName]=onCall(options,studentAccessHandler({db,auth:getAuth(),timestamp,clientAddress,guardianMail:config.guardianMail}));
+  callables[studentAccessName]=onCall(options,studentAccessHandler({db,auth:getAuth(),timestamp,clientAddress,guardianMail:config.guardianMail,sendGuardianMail}));
  }
  const studentAccessConfig=async()=>{
   const key=(await db.doc('learningSettings/bayaniAI').get()).data()?.appCheckSiteKey;
