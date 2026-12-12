@@ -1,6 +1,10 @@
 const mailCollection = 'teacherApprovalMail';
 const receiptCollection = 'teacherApprovalEmailReceipts';
 const loginUrl = 'https://lakbaypanahon.web.app/pages/login.html';
+const approvalNotice = 'Your teacher application has been approved, and your LakbayPanahon account is ready to use.';
+const nextSteps = 'Sign in with the email address you used to apply. From your teacher dashboard, you can create your Grade 5 class, invite students, and assign learning missions.';
+const closing = 'Thank you for bringing Philippine history to your classroom.';
+const signature = 'Your Lakbay Panahon Team';
 
 function qualifies(profile) {
     return profile?.role === 'teacher'
@@ -57,8 +61,15 @@ async function queueTeacherApprovalEmail({db, auth, uid, before, after}) {
             to: [account.email],
             message: {
                 subject: 'Your LakbayPanahon teacher account is ready',
-                text: 'Your teacher application was approved. You can now log in to create a class, invite students, and assign missions.\n\nLog in: ' + loginUrl,
-                html: '<p>Your teacher application was approved. You can now log in to create a class, invite students, and assign missions.</p><p><a href="' + loginUrl + '">Log in to LakbayPanahon</a></p>'
+                text: ['Hello,', approvalNotice, nextSteps, `Sign in to LakbayPanahon\n${loginUrl}`, closing, signature].join('\n\n'),
+                html: [
+                    '<p>Hello,</p>',
+                    `<p>${approvalNotice}</p>`,
+                    `<p>${nextSteps}</p>`,
+                    `<p><a href="${loginUrl}">Sign in to LakbayPanahon</a></p>`,
+                    `<p>${closing}</p>`,
+                    `<p>${signature}</p>`
+                ].join('\n')
             }
         });
         transaction.create(receiptRef, { userId: uid, revision: approved.revision });

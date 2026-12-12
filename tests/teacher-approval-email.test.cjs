@@ -70,6 +70,13 @@ test('queues one email per approval, including retries after delivery cleanup', 
     const mail = f.records.get('teacherApprovalMail/review-1');
     assert.deepEqual(mail.to, [f.email]);
     assert.match(mail.message.text, /https:\/\/lakbaypanahon\.web\.app\/pages\/login\.html/);
+    assert.equal(mail.message.subject, 'Your LakbayPanahon teacher account is ready');
+    for (const body of [mail.message.text, mail.message.html]) {
+        assert.match(body, /Your teacher application has been approved/);
+        assert.match(body, /Sign in with the email address you used to apply/);
+        assert.match(body, /Your Lakbay Panahon Team/);
+    }
+    assert.match(mail.message.html, /href="https:\/\/lakbaypanahon\.web\.app\/pages\/login\.html"/);
     await f.queue();
     assert.equal(f.records.get('teacherApprovalMail/review-1'), mail);
     f.records.delete('teacherApprovalMail/review-1');
