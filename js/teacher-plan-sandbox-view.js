@@ -40,15 +40,26 @@ function validSampleCard(number) {
     return total%10===0;
 }
 
-export function renderSandboxPaymentDetails(parent,subscribe) {
+export function renderDemoPaymentDetails(parent,subscribe) {
+    return renderSandboxPaymentDetails(parent,subscribe,true);
+}
+
+export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
     const form=add(parent,'form',null,'teacher-payment-preview-form');
     form.autocomplete='off';
+    if(demo)add(form,'p','Enter fictional details only. No money will be charged.','teacher-payment-hint');
     const samples=[
         {name:'Card number',example:'4000 0000 0000 1000',pattern:'(?:[0-9] ?){16,19}',hint:'Enter the full card number, usually 16 digits.',requiredHint:'Enter the card number.',wide:true,format:'card'},
         {name:'Expiration date',example:'02/30',pattern:'(?:0[1-9]|1[0-2])\\/?[0-9]{2}',hint:'Enter a valid month and year, such as 02/30.',requiredHint:'Enter the expiration date.',format:'expiry'},
         {name:'Security code',example:'123',pattern:'[0-9]{3}',hint:'Enter the 3-digit code on the back of the card.',requiredHint:'Enter the security code.'},
         {name:'Cardholder name',example:'Alex Rivera',requiredHint:'Enter the name shown on the card.',wide:true,format:'name'}
     ];
+    if(demo){
+        Object.assign(samples[0],{example:'16 digits',pattern:'(?:[0-9] ?){16}',hint:'Enter exactly 16 digits.'});
+        Object.assign(samples[2],{example:'CVV',hint:'Enter any three digits.'});
+        samples[1].example='MM/YY';
+        samples[3].example='Full name';
+    }
     const fields=add(form,'div',null,'teacher-payment-fields');
     const inputs=samples.map(({name,example,pattern,hint,requiredHint,wide,format},index)=>{
         const field=add(fields,'div',null,wide?'teacher-payment-field teacher-payment-field-wide':'teacher-payment-field');
@@ -63,7 +74,8 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
             input.addEventListener('input',event=>{
                 const value=input.value;
                 const isExpiry=format==='expiry';
-                const digits=value.replace(/\D/g,'');
+                const rawDigits=value.replace(/\D/g,'');
+                const digits=demo&&!isExpiry?rawDigits.slice(0,16):rawDigits;
                 const addSlash=isExpiry&&digits.length===2&&!event.inputType?.startsWith('delete');
                 const splitMonth=isExpiry&&(digits.length>2||addSlash);
                 const formatted=isExpiry
@@ -90,6 +102,14 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
         message.setAttribute('aria-live','polite');
         input.setAttribute('aria-describedby',message.id);
         let touched=false;
+        if(demo)form.addEventListener('reset',()=>{
+            touched=false;
+            input.setCustomValidity('');
+            input.removeAttribute('aria-invalid');
+            field.removeAttribute('data-complete');
+            message.hidden=true;
+            message.textContent='';
+        });
         function validate(){
             const value=input.value.trim();
             let error='';
@@ -97,7 +117,7 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
             else if(input.validity.patternMismatch)error=hint;
             else if(format==='card'){
                 const number=value.replaceAll(' ','');
-                if(!validSampleCard(number))error='Check the number on your Visa, Mastercard or JCB card.';
+                if(!demo&&!validSampleCard(number))error='Check the number on your Visa, Mastercard or JCB card.';
             }
             else if(format==='name'&&(!/\p{L}/u.test(value)||!/^[\p{L}\p{M} .’'\-]+$/u.test(value))){
                 error='Enter the cardholder’s name using letters, spaces, periods, hyphens or apostrophes.';
@@ -126,8 +146,8 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
     const actions=add(form,'div',null,'teacher-payment-confirm');
     const amount=add(actions,'dl',null,'teacher-payment-confirm-amount');
     add(amount,'dt','Due today');
-    add(amount,'dd',testPrice);
-    add(actions,'p','Renews monthly until canceled.','teacher-payment-hint');
+    add(amount,'dd',demo?currency.format(0):testPrice);
+    add(actions,'p',demo?'One month of Plus. No automatic renewal.':'Renews monthly until canceled.','teacher-payment-hint');
     const pay=add(actions,'button','Subscribe to Plus','teacher-payment-primary');
     pay.type='submit';
     const canSubscribe=()=>inputs.every(input=>input.value.trim()&&input.validity.valid);
@@ -135,6 +155,15 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
         const ready=canSubscribe();
         form.toggleAttribute('data-ready',ready);
     };
+    if(demo){
+        parent.closest('dialog')?.addEventListener('close',()=>{
+            form.reset();
+            feedback.hidden=true;
+            feedback.textContent='';
+            pay.textContent='Subscribe to Plus';
+            syncSubscribe();
+        });
+    }
     syncSubscribe();
     form.addEventListener('input',syncSubscribe);
     form.addEventListener('submit',async event=>{
@@ -145,7 +174,7 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
         pay.setAttribute('aria-busy','true');
         pay.textContent='Confirming…';
         feedback.hidden=false;
-        feedback.textContent='Checking your payment.';
+        feedback.textContent=demo?'Activating Plus…':'Checking your payment.';
         feedback.dataset.state='pending';
         try {await subscribe();}
         catch(error){
@@ -250,7 +279,7 @@ export function renderPaymentHistory(parent,history,source) {
     function renderEntry(list,item){
         const entry=add(list,'li',null,'teacher-plan-history-entry');
         const payment=add(entry,'div',null,'teacher-plan-history-payment');
-        add(payment,'strong',item.kind==='renewal'?'Subscription renewal':'Initial payment');
+        add(payment,'strong',item.source==='demo'?'Plus activation':item.kind==='renewal'?'Subscription renewal':'Initial payment');
         add(payment,'span',item.source==='xendit'?'Xendit':'LakbayPanahon');
         const paymentDate=add(entry,'div',null,'teacher-plan-history-date');
         add(paymentDate,'time',date.format(item.at)).dateTime=new Date(item.at).toISOString();
@@ -258,7 +287,7 @@ export function renderPaymentHistory(parent,history,source) {
         else if(item.source==='xendit')add(paymentDate,'span',time.format(item.at));
         add(entry,'strong',currency.format(item.amount/100),'teacher-plan-history-amount');
         const failedLabel=item.source==='xendit'?'Failed':'Declined';
-        const status=add(entry,'span',item.status==='paid'?'Paid':failedLabel,'teacher-plan-history-status');
+        const status=add(entry,'span',item.source==='demo'?'No charge':item.status==='paid'?'Paid':failedLabel,'teacher-plan-history-status');
         status.dataset.status=item.status==='paid'?'paid':'failed';
     }
 }

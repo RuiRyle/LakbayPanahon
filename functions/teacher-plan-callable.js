@@ -1,4 +1,4 @@
-const {teacherBillingSandbox,sandboxAccessUntil}=require('./teacher-billing-sandbox');
+const {teacherBillingSandbox,sandboxAccessUntil,nextMonth}=require('./teacher-billing-sandbox');
 const {teacherXenditTest}=require('./teacher-xendit-test');
 const {approvedTeacherName}=require('./approved-teacher-name');
 
@@ -53,7 +53,7 @@ function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, san
                 .filter(entry => ['paid','failed'].includes(entry?.status) && Number.isFinite(entry.at) && Number.isSafeInteger(entry.amount))
                 .map(({status, kind, amount, at, scheduled}) => ({status,kind:kind === 'renewal' ? 'renewal' : 'initial',amount,at,scheduled:scheduled === true}));
             return {...account, state:data.state ?? null, periodEnd:data.periodEnd ?? null,
-                provider:data.provider === 'xendit' ? 'Xendit Test' : 'Billing sandbox', history};
+                provider:data.provider === 'xendit' ? 'Xendit Test' : data.provider === 'demo' ? 'Demo' : 'Billing sandbox', history};
         });
         return {rows, nextCursor:snapshot.size > pageSize ? page.at(-1).id : null, available:true};
     }
@@ -98,6 +98,28 @@ function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, san
         const uid = request.auth?.uid;
         const {action, classId, studentId, requestedAt, section, description, status} = request.data ?? {};
         if (!uid) reject('Sign in to manage your classes.', 'unauthenticated');
+        if (action === 'activateDemoPlus') {
+            if (!hostedTestEnabled || Object.keys(request.data).length !== 1) reject('Demo activation is unavailable.');
+            const ref=db.doc(`teacherSandboxSubscriptions/${uid}`);
+            return db.runTransaction(async tx=>{
+                const [config,profile,application,pilot,snapshot]=await Promise.all([
+                    tx.get(settings),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`teacherApplications/${uid}`)),
+                    tx.get(db.doc(`teacherPlans/${uid}`)),tx.get(ref)
+                ]);
+                if(config.data()?.enabled!==true || config.data()?.publicTestCheckout!==true) reject('Subscriptions are unavailable.');
+                const identity=request.auth.token;
+                if(identity?.email_verified!==true || !isApprovedTeacher(profile.data(),application.data(),identity.email))
+                    reject('An approved teacher account is required.','permission-denied');
+                const previous=snapshot.data(), now=Date.now();
+                if(pilot.data()?.expiresAt?.toMillis()>now) reject('Plus is already active.');
+                if(['demo','xendit'].includes(previous?.provider)&&sandboxAccessUntil(previous,now))
+                    return {periodEnd:previous.periodEnd};
+                const periodEnd=nextMonth(now,new Date(now+8*3600000).getUTCDate());
+                const history=[{source:'demo',status:'paid',kind:'initial',at:now,amount:0},...(previous?.history??[])].slice(0,12);
+                tx.set(ref,{provider:'demo',state:'active',periodStart:now,periodEnd,history,revision:(previous?.revision??0)+1});
+                return {periodEnd};
+            });
+        }
         if (action === 'xenditTestBilling') {
             if (!sandboxEnabled) {
                 if (!hostedTestEnabled) reject('Test checkout is temporarily unavailable.', 'unavailable');
@@ -171,12 +193,12 @@ function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, san
             await tx.get(teacherLock);
             if (action === 'create' || status === 'active') {
                 const pilot = (await tx.get(db.doc(`teacherPlans/${uid}`))).data();
-                const eligibleForDemo = xendit && hostedTestEnabled && (
+                const eligibleForDemo = hostedTestEnabled && (
                     configuration.data().publicTestCheckout === true ||
                     (await tx.get(testerRef(uid))).data()?.enabled === true
                 );
                 const demoSubscription = sandbox || eligibleForDemo ? (await tx.get(db.doc(`teacherSandboxSubscriptions/${uid}`))).data() : null;
-                const testAccess = (sandbox || demoSubscription?.provider === 'xendit') && sandboxAccessUntil(demoSubscription);
+                const testAccess = (sandbox || (xendit && demoSubscription?.provider === 'xendit') || (demoSubscription?.provider === 'demo' && configuration.data().publicTestCheckout === true)) && sandboxAccessUntil(demoSubscription);
                 const limit = pilot?.expiresAt?.toMillis() > Date.now() || testAccess ? 5 : 1;
                 const classes = await tx.get(db.collection('classes').where('teacherId', '==', uid).where('status', '==', 'active').limit(limit));
                 if (classes.size >= limit) reject(`Your plan allows ${limit} active ${limit === 1 ? 'class' : 'classes'}. Archive a class to make room.`, 'resource-exhausted', {reason:'active-class-limit'});

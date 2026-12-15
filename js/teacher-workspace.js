@@ -1244,8 +1244,8 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const plan=node('div',null,summary,'teacher-payment-order-hero');
     node('h4','Teacher Lakbay Plus',plan,'teacher-payment-plan-name').id='teacherPaymentPlanName';
     const price=node('p',null,plan,'teacher-payment-price');
-    node('strong','₱199.00',price);
-    node('span','per month',price);
+    node('strong',teacherPlan.hostedTest==='demo'?'₱0.00':'₱199.00',price);
+    node('span',teacherPlan.hostedTest==='demo'?'for one month':'per month',price);
     const planTerms=node('div',null,summary,'teacher-payment-order-body');
     const benefits=node('ul',null,planTerms,'teacher-payment-benefits');
     node('li','Up to 5 active classes',benefits);
@@ -1255,6 +1255,7 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const paymentHeader=node('div',null,checkout,'teacher-payment-card-header');
     node('span',null,paymentHeader,'teacher-payment-card-icon').setAttribute('aria-hidden','true');
     node('h4','Payment method',paymentHeader);
+    if(teacherPlan.hostedTest!=='demo'){
     const networks=node('ul',null,paymentHeader,'teacher-payment-networks');
     networks.setAttribute('aria-label','Accepted cards');
     for(const network of ['Visa','Mastercard','JCB']){
@@ -1265,6 +1266,7 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
         logo.height=80;
         logo.src=`../assets/payment/${network.toLowerCase()}.svg`;
         logo.addEventListener('error',()=>item.replaceChildren(network),{once:true});
+    }
     }
     const paymentDetails=node('div',null,checkout,'teacher-payment-details');
     const receipt=node('section',null,dialog,'teacher-payment-receipt');
@@ -1378,7 +1380,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
     const planFact=node('dl',null,planName,'teacher-plan-fact');
     if(premium){
         const pilot=!sandboxPremium;
-        const renewing=!pilot&&billing?.provider!=='xendit'&&billing?.state==='active';
+        const renewing=!pilot&&!['demo','xendit'].includes(billing?.provider)&&billing?.state==='active';
         const endsAt=pilot?teacherPlan.pilotExpiresAt||teacherPlan.expiresAt:billing?.periodEnd||teacherPlan.expiresAt;
         node('dt',pilot?'Pilot access ends':renewing?'Next renewal':'Plus access through',planFact);
         const dateValue=node('dd',null,planFact);
@@ -1521,7 +1523,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         return actions;
     };
     card('free','Teacher Lakbay Free','Teach and track progress in one active class.','₱0');
-    const premiumActions=card('premium','Teacher Lakbay Plus','Manage more classes and export learning reports.',billing?'₱199':null);
+    const premiumActions=card('premium','Teacher Lakbay Plus','Manage more classes and export learning reports.',billing?(teacherPlan.hostedTest==='demo'?'₱0':'₱199'):null);
     const shared=node('section',null,planOptions,'teacher-plan-shared');
     node('h3','Included in Both Plans',shared).id='teacherSharedFeaturesTitle';
     shared.setAttribute('aria-labelledby','teacherSharedFeaturesTitle');
@@ -1540,7 +1542,17 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         node('h4',title,copy);
         node('p',description,copy);
     }
-    if(xendit){
+    if(teacherPlan.hostedTest==='demo'){
+        if(!premium)cardCheckout(premiumActions,'Subscribe to Plus',async()=>{
+            await billingClient.teacherPlanRequest({action:'activateDemoPlus'});
+            const latest=await billingClient.loadTeacherPlan({checkoutTimeout:60000});
+            if(generation!==epoch||!summary.isConnected)return;
+            teacherPlan=latest;
+            return latest;
+        },billingView.renderDemoPaymentDetails,()=>{
+            if(generation===epoch&&summary.isConnected)syncPlanControls();
+        });
+    }else if(xendit){
         const order=billing.provider==='xendit'?billing:null;
         const state=order?.state??'free';
         const details={

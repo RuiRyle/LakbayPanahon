@@ -40,6 +40,7 @@ function createApp({express,config,callables={},studentAccessConfig}){
    siteKey:config.enabled?await studentAccessConfig():null,
    testCheckoutEnabled:config.teacherTestCheckout===true,
    embeddedTestCheckout:config.teacherTestCheckout===true,
+   simulatedPlusAvailable:config.teacherTestCheckout===true,
    demoPlusEnabled:config.teacherTestCheckout===true,
    publicTestCheckoutSupported:config.teacherTestCheckout===true
   });
