@@ -66,6 +66,18 @@ function fixture(guardianMail = true, sendGuardianMail) {
 
 const rejectsWith = (promise, code) => assert.rejects(promise, error => error.code === code);
 
+test('student registration stores only supported optional suffixes', async () => {
+    for (const nameSuffix of [undefined, '', 'Jr.', 'III']) {
+        const app = fixture();
+        await app.call({...app.account, nameSuffix});
+        const profile = [...app.docs].find(([path]) => path.startsWith('users/'))[1];
+        assert.equal(profile.nameSuffix, nameSuffix || undefined);
+        assert.equal(profile.lastName, app.account.lastName);
+    }
+    const app = fixture();
+    await rejectsWith(app.call({...app.account, nameSuffix:'123'}), 'invalid-argument');
+});
+
 test('username signup is retryable and accepts a one-word answer', async () => {
     const app = fixture();
     await rejectsWith(app.call({ ...app.account, answer: '   ' }), 'invalid-argument');

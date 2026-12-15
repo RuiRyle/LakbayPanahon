@@ -62,12 +62,14 @@ function productionCallables(config,env){
  const {assessmentHandlers}=require('../../functions/assessment-callables');
  const db=getFirestore(),timestamp=()=>FieldValue.serverTimestamp();
  const handlers=assessmentHandlers(db,timestamp),options={enforceAppCheck:true,cors:config.origins};
- const callables=Object.fromEntries(Object.entries(names).map(([name,method])=>[name,onCall(options,handlers[method])]));
+ const {duringService}=require('../../functions/maintenance');
+ const protectedCall=handler=>onCall(options,duringService(db,HttpsError,handler));
+ const callables=Object.fromEntries(Object.entries(names).map(([name,method])=>[name,protectedCall(handlers[method])]));
  const {teacherPlanHandler}=require('../../functions/teacher-plan-callable');
  const {teacherEmailSyncHandler}=require('../../functions/teacher-email-sync');
  const {getAuth}=serviceRequire('firebase-admin/auth');
- callables[teacherEmailName]=onCall(options,teacherEmailSyncHandler({db,auth:getAuth(),HttpsError}));
- callables[teacherPlanName]=onCall(options,teacherPlanHandler({db,HttpsError,timestamp,timestampFromMillis:Timestamp.fromMillis}));
+ callables[teacherEmailName]=protectedCall(teacherEmailSyncHandler({db,auth:getAuth(),HttpsError}));
+ callables[teacherPlanName]=protectedCall(teacherPlanHandler({db,HttpsError,timestamp,timestampFromMillis:Timestamp.fromMillis}));
  if(config.approvalMail){
   const {teacherApprovalMailjet}=require('../../functions/teacher-approval-mailjet');
   callables[approvalMailName]=onCall(options,teacherApprovalMailjet({db,auth:getAuth(),HttpsError,
@@ -84,7 +86,7 @@ function productionCallables(config,env){
    const client=request.headers['cf-connecting-ip'];
    return process.env.RENDER==='true'&&typeof client==='string'&&isIP(client)?client:request.ip;
   };
-  callables[studentAccessName]=onCall(options,studentAccessHandler({db,auth:getAuth(),timestamp,clientAddress,guardianMail:config.guardianMail,sendGuardianMail}));
+  callables[studentAccessName]=protectedCall(studentAccessHandler({db,auth:getAuth(),timestamp,clientAddress,guardianMail:config.guardianMail,sendGuardianMail}));
  }
  const studentAccessConfig=async()=>{
   const key=(await db.doc('learningSettings/bayaniAI').get()).data()?.appCheckSiteKey;

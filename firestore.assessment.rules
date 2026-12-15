@@ -2,7 +2,24 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function serviceOpen() {
+      let settings = /databases/$(database)/documents/learningSettings/maintenance;
+      return !exists(settings) || get(settings).data.enabled == false
+        || request.time < get(settings).data.updatedAt + duration.value(get(settings).data.get('delaySeconds', 0), 's');
+    }
+    function signedIn() { return request.auth != null && serviceOpen(); }
+    match /learningSettings/maintenance {
+      allow get: if true;
+      allow create, update: if activeAdmin()
+        && request.resource.data.keys().hasOnly(['enabled', 'updatedAt', 'delaySeconds', 'message'])
+        && request.resource.data.get('delaySeconds', 0) is int
+        && request.resource.data.get('delaySeconds', 0) >= 0
+        && request.resource.data.get('delaySeconds', 0) <= 86400
+        && request.resource.data.get('message', '') is string
+        && request.resource.data.get('message', '').size() <= 160
+        && request.resource.data.enabled is bool
+        && request.resource.data.updatedAt == request.time;
+    }
     function activeStudent() {
       return signedIn()
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student'
@@ -10,7 +27,7 @@ service cloud.firestore {
     }
     function ownRecord() { return resource.data.userId == request.auth.uid; }
     function activeAdmin() {
-      return signedIn()
+      return request.auth != null
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
     }
@@ -813,7 +830,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/accountModeration/$(request.resource.data.moderationEventId)).data.userId == userId;
       allow read: if activeAdmin();
       allow update: if validModeration(userId);
-      allow read: if signedIn() && request.auth.uid == userId;
+      allow get: if request.auth != null && request.auth.uid == userId;
       allow get: if teacherCanReport(userId);
       allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.keys().hasOnly([
@@ -830,10 +847,9 @@ service cloud.firestore {
         && request.resource.data.get('middleName', '').size() <= 100
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.createdAt == request.time
-        && ((request.resource.data.role == 'student' && request.resource.data.status == 'active'
-            && !request.resource.data.keys().hasAny(['nameSuffix']))
-          || (request.resource.data.role == 'teacher' && request.resource.data.status == 'pending'
-            && request.resource.data.get('nameSuffix','') in ['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']));
+        && request.resource.data.get('nameSuffix','') in ['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+        && ((request.resource.data.role == 'student' && request.resource.data.status == 'active')
+          || (request.resource.data.role == 'teacher' && request.resource.data.status == 'pending'));
       // Names can be edited; rewards require a paired first-completion write.
       allow update: if signedIn() && request.auth.uid == userId && rewardUpdate();
       allow update: if signedIn() && request.auth.uid == userId

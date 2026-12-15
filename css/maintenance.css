@@ -1,0 +1,161 @@
+.admin-workspace .maintenance-control {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    margin-block:16px;
+    padding:18px clamp(16px,2vw,28px);
+    border:1px solid #416979;
+    border-radius:18px;
+    background:linear-gradient(110deg,#163e46,#102a40);
+    color:#f4f8fb;
+}
+.admin-workspace .maintenance-control[data-enabled="true"] {
+    background:linear-gradient(110deg,#423a2e,#152f41);
+    border-color:#ba9759;
+}
+.maintenance-control .maintenance-copy h2 { margin:0; font-size:1.25rem; color:inherit }
+.maintenance-control .maintenance-copy p { margin:5px 0 0; line-height:1.5; font-size:.95rem; color:#c9dde5 }
+.admin-workspace .maintenance-control button {
+    display:inline-flex;
+    flex:none;
+    align-items:center;
+    justify-content:center;
+    width:auto;
+    min-height:46px;
+    gap:12px;
+    padding:8px 14px;
+    border:1px solid #587987;
+    border-radius:24px;
+    color:#fff;
+    background:#0b2234;
+    font-weight:700;
+    cursor:pointer;
+}
+.maintenance-control button:disabled { opacity:.65; cursor:wait }
+.maintenance-control button:hover:enabled { border-color:#ffda88 }
+#loginContent.maintenance-active:not(.maintenance-admin-login) > :not(.maintenance-notice),
+#loginContent.maintenance-active :is(.auth-next-links,#finishAccountSetup),
+#loginContent .maintenance-notice[hidden],
+#loginContent.maintenance-admin-login :is(.form-heading,.maintenance-notice p,.maintenance-notice img) { display:none!important }
+#loginContent .maintenance-notice {
+    text-align:center;
+    color:#f6f5ec;
+    border-radius:20px;
+    padding:clamp(20px,4vw,34px) 20px;
+    background:radial-gradient(ellipse at top,#305556,#102d40 70%);
+    border:1px solid #99865c;
+}
+#loginContent .maintenance-notice img { margin:0 auto 14px; display:block }
+#loginContent .maintenance-notice h2 { margin:0; color:#ffe1a0; font:700 clamp(1.45rem,3vw,2rem)/1.2 Georgia,serif }
+#loginContent .maintenance-notice p { margin:14px 0; line-height:1.55; font-size:1rem; color:#e2eff5 }
+#loginContent .maintenance-notice button {
+    background:#102737;
+    border:1px solid #77919a;
+    border-radius:12px;
+    padding:10px 18px;
+    color:#ffe1a0;
+    font:inherit;
+    font-weight:700;
+    cursor:pointer;
+    min-height:44px;
+}
+#loginContent.maintenance-admin-login .maintenance-notice { padding:12px; margin-bottom:16px }
+#loginContent.maintenance-admin-login .maintenance-notice h2 { font-size:1.15rem; margin-bottom:8px }
+:is(.maintenance-notice,.maintenance-control) button:focus-visible { outline:3px solid #ffda88; outline-offset:4px }
+@media (max-width:540px) {
+    .admin-workspace .maintenance-control { flex-wrap:wrap; gap:12px }
+    .maintenance-copy { flex:1 1 190px }
+}
+
+
+body .maintenance-bar {
+    --accent:#f6d58b;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    box-sizing:border-box;
+    padding:13px clamp(12px,2vw,24px);
+    margin:12px 16px;
+    background:linear-gradient(110deg,#25474c,#102b40);
+    border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);
+    border-left:4px solid var(--accent);
+    border-radius:15px;
+    text-align:left;
+    color:var(--accent);
+    font:700 16px/1.35 system-ui,sans-serif;
+    overflow-wrap:anywhere;
+    grid-column:1/-1;
+}
+body .maintenance-bar[data-level=soon] { --accent:#ffc28b; background:linear-gradient(110deg,#403733,#142e40) }
+body .maintenance-bar[data-level=urgent] { --accent:#ffb3ac; background:linear-gradient(110deg,#502e36,#25283b) }
+body .maintenance-bar p { margin:3px 0 0; font:400 14px/1.45 system-ui,sans-serif; color:#edf5fa }
+body .maintenance-bar time,.maintenance-control time {
+    margin-left:auto;
+    color:var(--accent,#ffdb92);
+    background:#091f30;
+    padding:7px 12px;
+    border-radius:12px;
+    font:700 18px/1.4 ui-monospace,monospace;
+    white-space:nowrap;
+}
+.maintenance-control time { display:inline-block; font-size:16px; padding:3px 8px }
+body .maintenance-bar.compact { margin:4px auto; padding:6px 12px; max-width:820px; font-size:14px }
+body .maintenance-bar.compact :is(img,p) { display:none }
+body dialog:is(.maintenance-schedule,.maintenance-warning) {
+    box-sizing:border-box;
+    width:min(480px,92vw);
+    max-height:90dvh;
+    overflow:auto;
+    margin:auto;
+    border:1px solid #839486;
+    border-radius:22px;
+    padding:clamp(18px,4vw,30px);
+    background:linear-gradient(140deg,#1b424b,#0e2438 75%);
+    box-shadow:0 20px 80px #0007;
+    color:#f6f7f4;
+    text-align:left;
+}
+:is(.maintenance-schedule,.maintenance-warning)::backdrop { background:#041522cc; backdrop-filter:blur(4px) }
+body :is(.maintenance-schedule,.maintenance-warning) h2 { color:#ffe0a1; margin:0; font:700 1.55rem/1.25 Georgia,serif }
+body :is(.maintenance-schedule,.maintenance-warning) p { color:#d3e4ee; line-height:1.5; margin:12px 0 18px; font-size:15px }
+body .maintenance-schedule label { display:block; font-size:15px; color:white; font-weight:bold; margin:14px 0 6px }
+body .maintenance-schedule :is(input,select,textarea) {
+    display:block; width:100%; min-width:0; box-sizing:border-box; padding:12px;
+    margin-top:7px; color:white; background:#0b2032; border:1px solid #668392; border-radius:10px;
+    font:400 16px/1.4 system-ui,sans-serif; appearance:auto; color-scheme:dark;
+}
+body .maintenance-schedule textarea::placeholder { color:#abc1cd }
+body.admin-workspace dialog.maintenance-schedule form { display:block; height:auto; min-height:0 }
+body.admin-workspace dialog.maintenance-schedule form p { display:block; max-height:none; height:auto; overflow:visible; white-space:normal }
+.maintenance-duration:not([hidden]),.maintenance-schedule footer { display:flex; gap:10px; justify-content:flex-end }
+body :is(.maintenance-schedule,.maintenance-warning) button {
+    width:auto; padding:10px 14px; min-height:44px; border:1px solid #e6bd78;
+    background:#ffda91; color:#0d283c; border-radius:11px; font-weight:700; cursor:pointer;
+}
+body .maintenance-schedule button[type=button] { color:#eef6ff; background:#163748; border-color:#658492 }
+@media(max-width:650px){
+    body .maintenance-bar { margin:8px; padding:10px; font-size:14px; gap:8px }
+    body .maintenance-bar img { display:none }
+    body .maintenance-bar time { font-size:15px; padding:6px }
+    body .maintenance-bar p { font-size:13px }
+    .maintenance-schedule footer { flex-wrap:wrap }
+}
+@media(prefers-reduced-motion:no-preference){
+    .maintenance-bar,.maintenance-schedule[open],.maintenance-warning[open] { animation:maintenance-enter .3s ease-out }
+    @keyframes maintenance-enter { from { opacity:0; transform:translateY(-8px) } }
+}
+body.admin-workspace dialog.maintenance-schedule form[hidden] { display:none!important }
+.admin-workspace .maintenance-control[data-phase="open"] {
+    border-color:#925d51;
+    background:linear-gradient(110deg,#302931,#112a3c);
+}
+.admin-workspace .maintenance-control[data-phase="open"] button,
+body .maintenance-schedule .maintenance-review button[type="submit"] {
+    color:#fff1e8;
+    border:1px solid #e49680;
+    background:#823c36;
+}
+body .maintenance-schedule .maintenance-review button:disabled { opacity:.5; cursor:not-allowed }
+body .maintenance-schedule .maintenance-review footer { margin-top:20px }
+body.admin-workspace .maintenance-schedule form .maintenance-impact { color:#ffccae; font-weight:700 }

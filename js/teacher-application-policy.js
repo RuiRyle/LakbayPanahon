@@ -52,9 +52,11 @@ export function registeredTeacherName(profile){
  return Object.values(teacherNameParts(profile)).filter(Boolean).join(' ');
 }
 
-export function approvedTeacherName(application){
+export function approvedTeacherName(application,profile){
  if(application?.status!=='approved')return 'Teacher';
- return application.nameCorrection?.name || application.legalName || 'Teacher';
+ return application.nameCorrection?.name || application.legalName ||
+    [profile?.firstName,profile?.middleName,profile?.lastName,profile?.nameSuffix]
+        .filter(part=>typeof part==='string'&&part.trim()).map(part=>part.trim()).join(' ') || 'Teacher';
 }
 
 export function teacherNameCorrectionDetails(name,reason){

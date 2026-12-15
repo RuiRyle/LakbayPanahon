@@ -7,10 +7,16 @@ function prepareLocalBackend(){
  const parent=path.join(root,'build');fs.mkdirSync(parent,{recursive:true});
  const folder=fs.mkdtempSync(path.join(parent,'local-assessment-dev-')),functions=path.join(folder,'functions');fs.mkdirSync(functions);
  const files=[];
- for(const file of [...relativeFiles,'student-access-callable.js','student-self-recovery.js','teacher-plan-callable.js','teacher-billing-sandbox.js','teacher-xendit-test.js','approved-teacher-name.js','teacher-email-sync.js']){
+ for(const file of [...relativeFiles,'student-access-callable.js','student-self-recovery.js','teacher-plan-callable.js','teacher-billing-sandbox.js','teacher-xendit-test.js','approved-teacher-name.js','teacher-email-sync.js','maintenance.js']){
   const source=path.join(file==='index.js'?path.join(base,'functions'):path.join(root,'functions'),file);
   const target=path.join(functions,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target,fs.constants.COPYFILE_EXCL);
-  if(file==='index.js')fs.appendFileSync(target,`
+  if(file==='index.js'){
+   const entry=fs.readFileSync(target,'utf8').replace('const { onCall, HttpsError }','const { onCall: firebaseOnCall, HttpsError }');
+   if(!entry.includes('onCall: firebaseOnCall'))throw Error('Unexpected callable entry point');
+   fs.writeFileSync(target,entry.replace('initializeApp();',`initializeApp();
+const {duringService}=require('./maintenance');
+const onCall=(options,handler)=>firebaseOnCall(options,duringService(getFirestore(),HttpsError,handler));`));
+   fs.appendFileSync(target,`
 if (process.env.FUNCTIONS_EMULATOR === 'true' && process.env.GCLOUD_PROJECT === 'demo-lakbay-local' &&
     process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     const { getAuth } = require('firebase-admin/auth');
@@ -30,6 +36,7 @@ if (process.env.FUNCTIONS_EMULATOR === 'true' && process.env.GCLOUD_PROJECT === 
     }));
 }
 `);
+  }
   files.push({file:'functions/'+file,sha256:hash(fs.readFileSync(target))});
  }
  const rules=require('./admin-review-rules.cjs').prepare();fs.copyFileSync(rules,path.join(folder,'firestore.rules'));files.push({file:'firestore.rules',sha256:hash(fs.readFileSync(rules))});

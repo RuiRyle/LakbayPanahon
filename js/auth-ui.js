@@ -12,6 +12,7 @@ import {
     auth,
     db
 } from "./firebase-config.js";
+import {maintenanceActive, maintenanceMessage, showMaintenanceLogin, watchMaintenance} from './maintenance.js';
 import {isTeacherName,isTeacherNameSuffix,registeredTeacherName,TEACHER_NAME_HINT} from "./teacher-application-policy.js?v=20261214-teacher-suffix";
 import {syncTeacherSignInEmail} from "./teacher-email-client.js";
 
@@ -199,6 +200,11 @@ function initializeAuthUI() {
                 }
 
 
+                const nameSuffix = document.getElementById('studentNameSuffix')?.value || '';
+                if (!isTeacherNameSuffix(nameSuffix)) {
+                    showMessage(message, 'Select a listed suffix or choose None.', 'error');
+                    return;
+                }
                 if ([firstName,middleName,lastName].some(name=>name.length>100)) {
                     showMessage(message,"Names must be 100 characters or fewer.","error");return;
                 }
@@ -251,6 +257,7 @@ function initializeAuthUI() {
                     // CREATE FIREBASE AUTH ACCOUNT
                     // ==================================
 
+                    if (await maintenanceActive()) return window.location.replace('login.html?reason=maintenance');
                     await prepareAuthPersistence();
                     if (auth.currentUser !== signedInUser) {
                         throw Object.assign(Error("Your session changed. Sign in again before finishing your student profile."), {code:"registration/session-changed"});
@@ -278,7 +285,7 @@ function initializeAuthUI() {
                         }
                     } else {
                         try {
-                            await setDoc(profileRef,{firstName,middleName,lastName,email:user.email || email,role:"student",status:"active",createdAt:serverTimestamp()});
+                            await setDoc(profileRef,{firstName,middleName,lastName,...(nameSuffix ? {nameSuffix} : {}),email:user.email || email,role:"student",status:"active",createdAt:serverTimestamp()});
                         } catch (error) {
                             // A lost acknowledgement must not recreate or overwrite an accepted profile.
                             current();
@@ -465,6 +472,7 @@ function initializeAuthUI() {
             if (accountFields) teacherForm.dataset.creating = "true";
             setButtonLoading(submitButton, true, "Submitting application...");
             try {
+                if (await maintenanceActive()) return window.location.replace('login.html?reason=maintenance');
                 await prepareAuthPersistence();
                 if (auth.currentUser?.uid !== signedInUser?.uid) {
                     throw Object.assign(Error("Your session changed. Sign in again before submitting."), {code: "registration/session-changed"});
@@ -537,6 +545,10 @@ function initializeAuthUI() {
     }
 
     const loginForm = document.getElementById("loginForm");
+    if (loginForm) showMaintenanceLogin();
+    else watchMaintenance(enabled => {
+        if (enabled) window.location.replace('login.html?reason=maintenance');
+    });
     let loginBusy = false;
     if (loginForm) {
         const submitButton = loginForm.querySelector('button[type="submit"]');
@@ -578,6 +590,7 @@ function initializeAuthUI() {
                 await prepareAuthPersistence(document.getElementById("rememberMe")?.checked === true);
                 let user;
                 if (useUsername) {
+                    if (await maintenanceActive()) throw Object.assign(Error(maintenanceMessage), {code:'auth/maintenance'});
                     const { studentAccessRequest } = await import('./student-access-client.js');
                     const { token } = await studentAccessRequest({ action: 'sign-in', username: identity, passphrase: password });
                     ({ user } = await signInWithCustomToken(auth, token));
@@ -590,6 +603,10 @@ function initializeAuthUI() {
                 checkSession();
 
                 const profile = await getDocFromServer(doc(db, "users", user.uid));
+                checkSession();
+                if ((profile.data()?.role !== 'admin' || profile.data()?.status !== 'active') && await maintenanceActive()) {
+                    throw Object.assign(Error(maintenanceMessage), {code:'auth/maintenance'});
+                }
                 checkSession();
                 if (!profile.exists()) {
                     if (finishSetup && !useUsername) {
@@ -648,6 +665,7 @@ function initializeAuthUI() {
                     else if (['functions/resource-exhausted', 'functions/failed-precondition', 'app/verification-unavailable'].includes(error.code)) feedback = error.message;
                     else if (error.code !== 'auth/session-persistence-unavailable') feedback = 'Username sign-in is temporarily unavailable. Try again in a moment.';
                 }
+                if (error.code === 'auth/maintenance') feedback = maintenanceMessage;
                 if (session && auth.currentUser === session) {
                     try {
                         await signOut(auth);

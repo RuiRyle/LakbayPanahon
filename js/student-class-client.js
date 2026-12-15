@@ -87,7 +87,7 @@ export async function joinStudentClass(value, confirmClass) {
             if(previous.classId!==data.classId)throw Error('Cancel your pending class request before requesting another.');
             return {classId:data.classId,pending:true};
         }
-        const displayName=[profile?.firstName,profile?.lastName].filter(Boolean).join(' ').trim() ||
+        const displayName=[profile?.firstName,profile?.lastName,profile?.nameSuffix].filter(Boolean).join(' ').trim() ||
             profile?.displayName || profile?.name || 'Student account ' + user.uid.slice(-8);
         tx.set(request,{ userId:user.uid,classId:data.classId,joinCode:code,
             displayName:displayName.slice(0,120),status:'pending',requestedAt:serverTimestamp() });

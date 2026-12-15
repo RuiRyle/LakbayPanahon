@@ -86,6 +86,7 @@ async function initializeUsernameSignup() {
             await studentAccessRequest({
                 action: 'register', registrationKey, username: username.value,
                 firstName: byId('firstName').value, middleName: byId('middleName').value, lastName: byId('lastName').value,
+                ...(byId('studentNameSuffix')?.value ? {nameSuffix:byId('studentNameSuffix').value} : {}),
                 passphrase: password.value, guardianEmail: email.disabled ? '' : email.value,
                 question: question.disabled ? '' : question.value, answer: answer.disabled ? '' : answer.value
             });

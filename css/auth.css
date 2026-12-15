@@ -777,7 +777,7 @@ input {
 
 
 .input-wrapper input,
-:is(#studentSignupUsername, #studentRecoveryQuestion, #studentRecoveryAnswer, #studentAccessQuestion) {
+:is(#studentSignupUsername, #studentNameSuffix, #studentRecoveryQuestion, #studentRecoveryAnswer, #studentAccessQuestion) {
     width: 100%;
     height: 49px;
 
@@ -808,23 +808,23 @@ input {
     color: #a4a9b2;
 }
 
-:is(#studentSignupUsername, #studentRecoveryQuestion, #studentRecoveryAnswer, #studentAccessQuestion) {
+:is(#studentSignupUsername, #studentNameSuffix, #studentRecoveryQuestion, #studentRecoveryAnswer, #studentAccessQuestion) {
     font-size: 1rem;
 }
 
-:is(#studentSignupUsername, #studentRecoveryQuestion, #studentRecoveryAnswer, #studentAccessQuestion):focus-visible {
+:is(#studentSignupUsername, #studentNameSuffix, #studentRecoveryQuestion, #studentRecoveryAnswer, #studentAccessQuestion):focus-visible {
     outline: 2px solid var(--lp-gold, #e8c77e);
     outline-offset: 2px;
 }
 
-body.lakbay-theme .auth-page :is(#studentSignupUsername, #studentRecoveryAnswer, #studentRecoveryQuestion, #studentAccessQuestion) {
+body.lakbay-theme .auth-page :is(#studentSignupUsername, #studentRecoveryAnswer, #studentNameSuffix, #studentRecoveryQuestion, #studentAccessQuestion) {
     color-scheme: dark;
     background-color: #0b2036;
     color: #f3f6fc;
     border-color: #476184;
 }
 
-body.lakbay-theme .auth-page :is(#studentRecoveryQuestion, #studentAccessQuestion) option {
+body.lakbay-theme .auth-page :is(#studentNameSuffix, #studentRecoveryQuestion, #studentAccessQuestion) option {
     background-color: #0b2036;
     color: #f3f6fc;
 }
@@ -2184,7 +2184,8 @@ body.lakbay-theme .auth-page.auth-portal.auth-register .register-form-section {
 
 @media (min-width: 601px) {
     .auth-page.auth-register #studentRegisterForm .register-name-row {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: end;
     }
 }
 

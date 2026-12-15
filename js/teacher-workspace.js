@@ -122,12 +122,9 @@ classNavigation.setAttribute('aria-label','Teacher workspace');
 document.body.prepend(sidebar);
 for (const child of [...sidebar.children]) if (!child.matches('.teacher-brand, .teacher-tabs')) classPicker.append(child);
 document.querySelector('.teacher-layout').before(classPicker);
+if (lessonLibraryPage) $('refreshTeacher')?.closest('.teacher-actions')?.remove();
 const refreshButton = $('refreshTeacher');
 if (refreshButton) {
-    if (lessonLibraryPage) {
-        refreshButton.textContent = 'Refresh';
-        refreshButton.setAttribute('aria-label', 'Refresh lesson library');
-    }
     const refreshControl = refreshButton.closest('.teacher-actions');
     refreshControl.classList.add('teacher-refresh');
     document.querySelector('.teacher-topbar').append(refreshControl);
@@ -1713,6 +1710,8 @@ function renderSavedAvatar(){
     const avatarId=teacherAccountData?.profile.avatarId;
     const avatar=teacherAccountData?.avatars.find(item=>item.id===avatarId);
     accountAvatar.textContent=avatar?.kind==='emoji'?avatar.icon:avatarInitial();
+    const headerAvatar=document.querySelector('.teacher-identity-avatar');
+    if(headerAvatar&&teacherAccountData?.avatars.length)headerAvatar.textContent=accountAvatar.textContent;
 }
 async function loadAccountDetails(){
     const user=auth.currentUser;
@@ -1727,7 +1726,7 @@ async function loadAccountDetails(){
         const verified=data.application?.status==='approved'&&data.application.revision===data.profile.teacherVerifiedRevision;
         accountHeroBadge.textContent=verified?'Teaching access approved':'Teacher account';
         accountHeroBadge.dataset.state=verified?'approved':'pending';
-        accountNameBaseline=approvedTeacherName(data.application);
+        accountNameBaseline=approvedTeacherName(data.application,data.profile);
         renderApprovedAccountName();
         if(data.nameRequest?.status==='pending'&&data.nameRequest.name===correctionName.value.trim()&&data.nameRequest.reason===correctionReason.value.trim()){
             resetNameCorrectionForm();
@@ -3091,7 +3090,7 @@ const classReportPrepare=button('Load report',classReportToolbar,()=>{
                 results.forEach((result,index)=>{
                     const {userId}=group[index];
                     const report=result.status==='fulfilled'?result.value:null;
-                    const name=[report?.profile?.firstName,report?.profile?.lastName].filter(Boolean).join(' ');
+                    const name=[report?.profile?.firstName,report?.profile?.lastName,report?.profile?.nameSuffix].filter(Boolean).join(' ');
                     students.push({name:name||names.get(userId)||'Student account '+userId.slice(-8),report});
                 });
                 classReportLoading.value=students.length;
@@ -4119,7 +4118,7 @@ function renderDashboardActivity(results, batch, total) {
     results.forEach((result, index) => {
         if (result.status !== 'fulfilled') return;
         const report = result.value, member = batch[index];
-        const name = [report.profile?.firstName, report.profile?.lastName].filter(Boolean).join(' ') || names.get(member.userId) || 'Student';
+        const name = [report.profile?.firstName, report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ') || names.get(member.userId) || 'Student';
         const signals = quizReviewSignals(report.attempts);
         const latest = new Map();
         for (const attempt of signals.attempts) {
@@ -4239,7 +4238,7 @@ function renderDashboardCheckins() {
             const report = result.status === 'fulfilled' ? result.value : null;
             const signals = report ? quizReviewSignals(report.attempts) : null;
             const row = node('article', null, signals?.review.length ? output : other, 'teacher-dashboard-entry');
-            const name = [report?.profile?.firstName, report?.profile?.lastName].filter(Boolean).join(' ') || names.get(member.userId) || 'Student account ' + member.userId.slice(-8);
+            const name = [report?.profile?.firstName, report?.profile?.lastName,report?.profile?.nameSuffix].filter(Boolean).join(' ') || names.get(member.userId) || 'Student account ' + member.userId.slice(-8);
             node('strong', name, row);
             const supportLabel=quizSupportLabel(signals);row.dataset.state=supportLabel.state;
             node('span',supportLabel.label,row,'teacher-result-label');
@@ -4898,7 +4897,7 @@ async function refresh(classId = lessonLibraryPage?null:selected || (routeName =
     const generation=epoch,overview=routeName==='overview';
     const result=await loadTeacherClasses({includeProfile:overview});
     if (generation !== epoch) return;
-    if(overview)accountNameBaseline=approvedTeacherName(result.application);
+    if(overview)accountNameBaseline=approvedTeacherName(result.application,result.profile);
     const next=overview?result.classes:result;
     classes = next.sort((a, b) => a.name.localeCompare(b.name));
     classListLoaded = true;
@@ -6040,7 +6039,7 @@ function renderRoster() {
                 const generation=epoch,classId=selected;
                 const report=await loadIndividualLearningReport(classId,member.userId);
                 if(generation!==epoch||detail!==currentClass)return;
-                const name=[report.profile?.firstName,report.profile?.lastName].filter(Boolean).join(' ')||studentName||'Student';
+                const name=[report.profile?.firstName,report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ')||studentName||'Student';
                 names.set(member.userId,name);
                 if(showProgress){
                     if(report.profile)rosterAvatarIds.set(member.userId,report.profile.avatarId||null);
@@ -6463,7 +6462,7 @@ async function renderReport(name, report, returnURL=null) {
             const fresh=await loadTeacherStudent(classId,report.userId);
             await checkReportAccess();
             if(generation!==epoch||selected!==classId||!root.isConnected||!root.querySelector('.teacher-report-exports')?.isSameNode(actions))return;
-            const rows=learningReportRows({studentName:[fresh.profile?.firstName,fresh.profile?.lastName].filter(Boolean).join(' ')||name,className,report:fresh,missions});
+            const rows=learningReportRows({studentName:[fresh.profile?.firstName,fresh.profile?.lastName,fresh.profile?.nameSuffix].filter(Boolean).join(' ')||name,className,report:fresh,missions});
             if(kind==='csv')downloadLearningReport(rows);else printLearningReport(rows);
         },'Learning report prepared from freshly loaded records.');
         if(hasPremiumTools()) {
@@ -8450,7 +8449,7 @@ onAuthStateChanged(auth, async user => {
                     const generation=epoch,classId=selected,currentClass=detail;
                     const report=await loadIndividualLearningReport(classId,reportStudent);
                     if(generation!==epoch||detail!==currentClass)return;
-                    const studentName=[report.profile?.firstName,report.profile?.lastName].filter(Boolean).join(' ')||names.get(reportStudent)||'Student';
+                    const studentName=[report.profile?.firstName,report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ')||names.get(reportStudent)||'Student';
                     await renderReport(studentName,report,reportReturnDestination(classId,reportStudent,reportParams));
                 });
             }else{

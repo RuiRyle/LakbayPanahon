@@ -6,6 +6,8 @@
 import { mountStudentProfile, syncStudentProfileOwner } from "./student-profile.js";
 import { findStudentClass } from "./student-class-client.js";
 import { syncTeacherSignInEmail } from "./teacher-email-client.js";
+import {maintenanceActive, mountMaintenanceControl, watchMaintenance} from './maintenance.js';
+import {approvedTeacherName} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 import {
     auth,
     db
@@ -54,6 +56,36 @@ let guardRedirecting = false;
 let rejectingAccount = false;
 let recoveryDialog;
 let disposeWorkspaceNotifications;
+let teacherIdentity;
+function showTeacherIdentity(application, profile, isCurrent) {
+    const header = document.querySelector('.teacher-topbar');
+    if (!header) return;
+    const name = approvedTeacherName(application, profile);
+    const title = header.querySelector('.student-page-title-copy');
+    if (title) title.dataset.teacherName = name;
+    const link = document.createElement('a');
+    link.className = 'teacher-identity';
+    link.href = 'teacher-settings.html#account-profile';
+    link.title = 'View profile · ' + name;
+    link.setAttribute('aria-label', 'View profile for ' + name);
+    link.innerHTML = '<span class="teacher-identity-avatar" aria-hidden="true"></span><span class="teacher-identity-copy"><strong></strong><small>Teacher</small></span>';
+    link.querySelector('strong').textContent = name;
+    const avatar = link.firstElementChild;
+    avatar.textContent = Array.from(name.trim())[0]?.toUpperCase() || 'T';
+    header.append(link);
+    teacherIdentity = link;
+    if (typeof profile.avatarId === 'string' && profile.avatarId && !profile.avatarId.includes('/')) {
+        const initial = avatar.textContent;
+        getDocFromServer(doc(db, 'avatars', profile.avatarId)).then(snapshot => {
+            const item = snapshot.data();
+            if (isCurrent() && avatar.textContent === initial && item?.status === 'active' &&
+                item.kind === 'emoji' && typeof item.icon === 'string' && item.icon.length < 30) {
+                avatar.textContent = item.icon;
+            }
+        }).catch(() => { /* The initial remains available offline. */ });
+    }
+}
+let stopMaintenance;
 let verifiedStudent = null;
 const studentAccessListeners = new Set();
 
@@ -70,6 +102,11 @@ function setVerifiedStudent(value) {
 }
 
 function lockProtectedPage() {
+    document.querySelector('.student-page-title-copy[data-teacher-name]')?.removeAttribute('data-teacher-name');
+    teacherIdentity?.remove();
+    teacherIdentity = undefined;
+    stopMaintenance?.();
+    stopMaintenance = undefined;
     disposeWorkspaceNotifications?.();
     disposeWorkspaceNotifications = undefined;
     document.body.classList.remove("authenticated");
@@ -137,6 +174,19 @@ async function checkPageAccess(user) {
         // A previously cached active profile cannot authorize a protected page.
         const snapshot = await getDocFromServer(doc(db, "users", user.uid));
         if (!isCurrent()) return;
+        if (snapshot.data()?.role !== 'admin') {
+            const closed = await maintenanceActive();
+            if (!isCurrent()) return;
+            if (closed) {
+                await rejectAccount(generation, 'login.html?reason=maintenance');
+                return;
+            }
+            stopMaintenance = watchMaintenance(enabled => {
+                    if (!enabled || !isCurrent() || window.self !== window.top) return;
+                    lockProtectedPage();
+                    void rejectAccount(generation, 'login.html?reason=maintenance');
+            }, undefined, true);
+        }
         if (requiredRole === "teacher" && snapshot.exists() && snapshot.data().role === "teacher" &&
             ["active", "pending"].includes(snapshot.data().status)) {
             const profile=snapshot.data();
@@ -150,6 +200,7 @@ async function checkPageAccess(user) {
                 await syncTeacherSignInEmail(user);
                 if(!isCurrent())return;
             }
+            showTeacherIdentity(approval, profile, isCurrent);
         }
         if (!snapshot.exists() || snapshot.data().status !== "active") {
             await rejectAccount(generation);
@@ -170,6 +221,7 @@ async function checkPageAccess(user) {
                 return;
             }
         }
+        if (profile.role === 'admin') stopMaintenance = mountMaintenanceControl(user, isCurrent);
         document.body.classList.add("authenticated");
         document.querySelectorAll(".student-app, .chapter-challenge-page, .teacher-shell").forEach(root => { root.inert = false; });
         if (profile.role === "student") {

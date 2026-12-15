@@ -146,7 +146,7 @@ function applyStudentIdentity(profile) {
     const createdAt = profile.createdAt?.toDate?.();
     const memberSince = createdAt && Number.isFinite(createdAt.getTime())
         ? createdAt.toLocaleDateString("en-PH", {month:"long", year:"numeric"}) : "Not available";
-    const pageFields={profilePageName:[profile.firstName||profile.name,profile.middleName,profile.lastName].filter(Boolean).join(' ')||'Student',profilePageFirstName:profile.firstName||'Not provided',profilePageMiddleName:profile.middleName||'Not provided',profilePageLastName:profile.lastName||'Not provided',profilePageEmail:profile.email||'Not available',profilePageMemberSince:memberSince};
+    const pageFields={profilePageName:[profile.firstName||profile.name,profile.middleName,profile.lastName,profile.nameSuffix].filter(Boolean).join(' ')||'Student',profilePageFirstName:profile.firstName||'Not provided',profilePageMiddleName:profile.middleName||'Not provided',profilePageLastName:profile.lastName||'Not provided',profilePageEmail:profile.email||'Not available',profilePageMemberSince:memberSince};
     for(const [id,value] of Object.entries(pageFields)){const element=document.getElementById(id);if(element)element.textContent=value||'Not provided';}
     renderProfileLearningStats(profile);
     for (const id of ["topStudentName", "studentFirstName"]) {

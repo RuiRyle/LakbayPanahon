@@ -1,7 +1,12 @@
 import { navigatePage } from './route-navigation.js';
+import {watchMaintenance} from './maintenance.js';
 import { studentAccessAvailable } from './student-access-configuration.js';
 import { studentTabStorage } from './student-session-storage.js';
 import { initializeSelfRecovery, selfRecoveryModes } from './student-self-recovery.js';
+
+watchMaintenance(enabled => {
+    if (enabled) window.location.replace('login.html?reason=maintenance');
+});
 
 const modes = {
     backup: {

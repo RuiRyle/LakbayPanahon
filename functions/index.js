@@ -1,5 +1,5 @@
 
-const { onCall, HttpsError } = require(
+const { onCall: firebaseOnCall, HttpsError } = require(
     "firebase-functions/v2/https"
 );
 
@@ -12,6 +12,8 @@ const { getFirestore } = require(
 );
 
 initializeApp();
+const {duringService} = require('./maintenance');
+const onCall = (options, handler) => firebaseOnCall(options, duringService(getFirestore(), HttpsError, handler));
 
 const { onDocumentUpdated } = require('firebase-functions/v2/firestore');
 const { getAuth } = require('firebase-admin/auth');

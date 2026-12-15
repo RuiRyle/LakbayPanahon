@@ -739,19 +739,44 @@ body.teacher-application-page:is([data-setup-phase="account"], [data-setup-phase
 }
 .teacher-signup-progress output { font-variant-numeric: tabular-nums; }
 .teacher-application-page[data-setup-phase="account"] .teacher-signup-group {
-    padding: clamp(11px, 2vw, 17px);
-    border: 1px solid var(--apply-line);
-    border-radius: 10px;
-    background: #102436;
+    padding: clamp(14px, 2vw, 20px);
+    border: 1px solid #416072;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #163744, #102638 68%);
+    gap: 16px;
 }
-.teacher-application-page[data-setup-phase="account"] .teacher-signup-group h3 {
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--apply-line);
+body.teacher-application-page[data-setup-phase="account"] #teacherSetupAccount h3 {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    color:#fff4db;
+    font-size:1.17rem;
 }
-.teacher-name-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(100px,.65fr); gap: 12px 16px; }
-@media (max-width: 760px) {
-    .teacher-name-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+body[data-setup-phase="account"] .teacher-signup-group h3 svg {
+    width:32px;
+    height:32px;
+    padding:6px;
+    stroke:var(--apply-gold);
+    stroke-width:1.8;
+    stroke-linecap:round;
+    fill:none;
+    background:#edc57214;
+    border:1px solid #edc57255;
+    border-radius:10px;
 }
+.teacher-name-guidance { margin:-7px 0 0; font-size:.93rem; line-height:1.45; color:var(--apply-muted); }
+.teacher-name-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; gap:16px; }
+body[data-setup-phase="account"] #teacherSignupBar {
+    appearance:none;
+    background:#345264;
+    border:0;
+    border-radius:8px;
+    height:6px;
+    overflow:hidden;
+}
+#teacherSignupBar::-webkit-progress-bar { background:transparent }
+#teacherSignupBar::-webkit-progress-value { background:var(--apply-gold); border-radius:8px }
+#teacherSignupBar::-moz-progress-bar { background:var(--apply-gold); border-radius:8px }
 @media (max-width: 520px) {
     .teacher-name-fields { grid-template-columns: minmax(0, 1fr); }
 }

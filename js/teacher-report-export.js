@@ -80,7 +80,7 @@ export function classroomReportRows({className,students,missions,generatedAt=new
             rows.push(row);
             continue;
         }
-        const {report}=student,name=[report.profile?.firstName,report.profile?.lastName].filter(Boolean).join(' ')||student.name;
+        const {report}=student,name=[report.profile?.firstName,report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ')||student.name;
         const completed=new Set(savedMissionCompletions(report.progress,missionKeys).map(record=>missionKey(record.chapterId,record.missionId))).size;
         const attempts=report.attempts.filter(a=>missionKeys.has(a.chapterId+'|'+a.missionId)&&reportTime(a.completedAt)!==null&&reportTime(a.completedAt)>0&&reportTime(a.completedAt)<=generatedAt.getTime()).sort((a,b)=>reportTime(b.completedAt)-reportTime(a.completedAt));
         const latest=attempts[0],ambiguous=latest&&attempts[1]?.completedAt.toMillis()===latest.completedAt.toMillis();

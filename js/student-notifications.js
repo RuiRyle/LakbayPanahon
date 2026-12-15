@@ -154,7 +154,7 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
  const host=document.createElement('div');
  host.className='student-notifications';
  if(profileButton)profileButton.before(host);
- else container.append(host);
+ else container.insertBefore(host,container.querySelector('.teacher-identity'));
  const toggle=element('button','student-notification-toggle',host);
  toggle.type='button';
  toggle.setAttribute('aria-controls','studentNotificationsPanel');

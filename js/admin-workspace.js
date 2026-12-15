@@ -430,7 +430,7 @@ async function accounts(clear=true, pageCursors=null) {
     for(const account of result.rows) {
         const teacher=applicationQueue||account.role==='teacher';
         const displayName=applicationQueue&&account.status==='approved'&&account.legalName?approvedTeacherName(account):
-            (teacher?registeredTeacherName(account):[account.firstName,account.middleName,account.lastName].filter(Boolean).join(' '))||'Unnamed account';
+            (teacher?registeredTeacherName(account):[account.firstName,account.middleName,account.lastName,account.nameSuffix].filter(Boolean).join(' '))||'Unnamed account';
         const contact=accountContact(account);
         const emailFirst=teacher&&Boolean(account.email);
         const primary=emailFirst?contact:displayName,secondary=emailFirst&&!applicationQueue?'Teacher account':emailFirst?displayName:contact;
@@ -689,7 +689,7 @@ async function openAccount(uid) {
     document.querySelectorAll('#adminAccounts button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.userId===uid)));
     const application=reviewSnapshot?.data(),approved=application?.status==='approved';
     const displayName=approved?approvedTeacherName(application):
-        (selected.role==='teacher'?registeredTeacherName(selected):[selected.firstName,selected.middleName,selected.lastName].filter(Boolean).join(' '))||'Unnamed account';
+        (selected.role==='teacher'?registeredTeacherName(selected):[selected.firstName,selected.middleName,selected.lastName,selected.nameSuffix].filter(Boolean).join(' '))||'Unnamed account';
     const emailFirst=selected.role==='teacher'&&Boolean(selected.email);
     $('accountName').textContent=emailFirst?selected.email:displayName;
     $('accountEmail').textContent=emailFirst?(approved?'Approved name':'Name at registration')+' · '+displayName:accountContact(selected);

@@ -9488,3 +9488,64 @@ body.classroom-home-page[data-classroom-view]:not([data-classroom-view="overview
     }
     .classroom-home-page #classroomHeroStats .classroom-stat-icon { width: 2rem; height: 2rem; border-radius: 8px; }
 }
+
+/* Signed-in teacher profile shortcut */
+body[data-role="teacher"] .teacher-topbar .teacher-identity {
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    flex:0 1 auto;
+    min-width:0;
+    max-width:min(24vw,260px);
+    padding:5px 16px 5px 6px;
+    border-radius:30px;
+    border:1px solid #52727b;
+    background:linear-gradient(110deg,#21464e,#142e43);
+    color:#f8f4ea;
+    text-decoration:none;
+}
+.teacher-identity-avatar {
+    display:grid;
+    place-items:center;
+    flex:none;
+    width:38px;
+    height:38px;
+    border-radius:50%;
+    border:1.5px solid #e7c17a;
+    background:#10283a;
+    color:#ffe0a0;
+    font:700 21px/1 Georgia,serif;
+}
+.teacher-identity-copy { display:grid; gap:2px; min-width:0 }
+.teacher-topbar .teacher-identity-copy strong {
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+    font:700 .94rem/1.25 system-ui,sans-serif;
+}
+.teacher-identity-copy small { color:#b9d6db; font:500 .75rem/1.2 system-ui,sans-serif }
+body[data-role="teacher"] .teacher-topbar .teacher-identity:hover { border-color:#efc881; background:#234855 }
+@media(max-width:720px){
+    body[data-role="teacher"] .teacher-topbar .teacher-identity { max-width:30vw; padding:4px 9px 4px 4px; gap:6px }
+    .teacher-identity-avatar { width:34px; height:34px; font-size:18px }
+    .teacher-topbar .teacher-identity-copy strong { font-size:.81rem }
+    .teacher-identity-copy small { display:none }
+}
+@media(max-width:540px){
+    body[data-role="teacher"] .teacher-topbar .teacher-identity { flex:none; padding:3px }
+    .teacher-identity-copy { display:none }
+    .teacher-topbar:has(.teacher-identity) .student-page-title-copy { min-width:0 }
+    .teacher-topbar:has(.teacher-identity) .student-page-title-copy small { display:none }
+    .teacher-topbar:has(.teacher-identity) .student-page-title-copy::before {
+        content:attr(data-teacher-name);
+        display:block;
+        color:#f3d192;
+        font:600 .78rem/1.35 system-ui,sans-serif;
+        overflow:hidden;
+        white-space:nowrap;
+        text-overflow:ellipsis;
+    }
+}
+@media(prefers-reduced-motion:no-preference){
+    .teacher-identity { transition:border-color .18s ease,background-color .18s ease }
+}

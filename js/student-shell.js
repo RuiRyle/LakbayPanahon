@@ -1,4 +1,5 @@
 import "./student-audio-host.js";
+import {maintenanceActive, watchMaintenance} from './maintenance.js';
 import {studentRouteForPage, shellUrlForPage} from './student-shell-route.js';
 import {auth, db} from './firebase-config.js';
 import {findStudentClass, joinStudentClass, leaveStudentClass, watchStudentClassRequest, cancelStudentClassRequest} from './student-class-client.js';
@@ -22,6 +23,7 @@ const signOutButton = document.getElementById('studentJoinSignOut');
 const leaveEndedClass = document.getElementById('studentLeaveEndedClass');
 const cancelRequest = document.getElementById('studentCancelClassRequest');
 let stopWatchingRequest;
+let stopMaintenance;
 let disposeJoinNotifications;
 let loadTimer;
 let accessCheck = 0;
@@ -85,6 +87,8 @@ frame.addEventListener('error', () => {
 
 async function openStudentWorkspace(user) {
     const request = ++accessCheck;
+    stopMaintenance?.();
+    stopMaintenance = undefined;
     disposeJoinNotifications?.();
     disposeJoinNotifications = undefined;
     stopWatchingRequest?.();
@@ -112,6 +116,18 @@ async function openStudentWorkspace(user) {
                 account?.role === 'admin' ? 'admin-dashboard.html' : 'login.html');
             return;
         }
+        const endSession = async () => {
+            if (!current()) return;
+            ++accessCheck;
+            mayLoadRoute = false;
+            frame.hidden = joinScreen.hidden = frame.inert = true;
+            try { await signOut(auth); }
+            finally { window.location.replace('login.html?reason=maintenance'); }
+        };
+        const closed = await maintenanceActive();
+        if (!current()) return;
+        if (closed) return endSession();
+        stopMaintenance = watchMaintenance(enabled => { if (enabled) void endSession(); });
         const classroom = await findStudentClass(user);
         if (!current()) return;
         if (!classroom?.active) {

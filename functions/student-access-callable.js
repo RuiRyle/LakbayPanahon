@@ -186,6 +186,12 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
             }
             names[field] = value;
         }
+        if (data.nameSuffix !== undefined && data.nameSuffix !== '') {
+            if (!['Jr.', 'Sr.', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'].includes(data.nameSuffix)) {
+                throw new HttpsError('invalid-argument', 'Select a listed suffix or choose None.');
+            }
+            names.nameSuffix = data.nameSuffix;
+        }
         await limit('student-registration', address, 60);
         const registrationHash = digest('student-registration:' + data.registrationKey);
         const studentId = 'LP-' + registrationHash.slice(0, 12).toUpperCase();

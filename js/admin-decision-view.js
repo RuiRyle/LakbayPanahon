@@ -61,7 +61,7 @@ export function mountDecisionRecords(host, initialRecords, {
     const action = record => describeAdminDecision(record,reviews.get(record.id));
     const identity = record => {
         const profile = profiles.get(record.userId);
-        const name = [profile?.firstName,profile?.lastName].filter(Boolean).join(' ');
+        const name = [profile?.firstName,profile?.lastName,profile?.nameSuffix].filter(Boolean).join(' ');
         const studentId = profile?.role === 'student' && /^LP-[A-F0-9]{12}$/.test(profile.studentId || '') ? profile.studentId : '';
         return {
             name:name || profile?.email || studentId || record.userId || 'Account unavailable',
