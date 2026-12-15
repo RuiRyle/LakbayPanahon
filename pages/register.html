@@ -335,7 +335,20 @@
                                 </svg>
                             </button>
                         </div>
-                        <p id="studentRecoveryAnswerHelp" class="input-help">Pick a question first. Then enter your answer. Keep it private and remember which question you picked.</p>
+                        <p id="studentRecoveryAnswerHelp" class="input-help">Keep your answer private and remember which question you picked.</p>
+                        <label for="studentConfirmRecoveryAnswer">Confirm your private answer</label>
+                        <div class="input-wrapper password-field">
+                            <input type="password" id="studentConfirmRecoveryAnswer" placeholder="Enter your answer again" autocomplete="off" maxlength="180" disabled>
+                            <button type="button" id="studentConfirmRecoveryAnswerToggle" class="password-toggle"
+                                aria-controls="studentConfirmRecoveryAnswer" aria-label="Show recovery answer confirmation"
+                                data-password-label="recovery answer confirmation" disabled>
+                                <svg class="password-eye" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/>
+                                    <circle cx="12" cy="12" r="2.5"/>
+                                    <path class="password-eye-slash" d="m4 4 16 16"/>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                     <p id="studentGuardianStatus" class="input-help" hidden>Ask your parent or guardian to open the confirmation link we email them. They can help you reset your password after they confirm.</p>
                 </section>
@@ -432,7 +445,7 @@
 
 
 <script type="module" src="../js/auth-ui.js"></script>
-<script type="module" src="../js/student-username-signup.js"></script>
+<script type="module" src="../js/student-username-signup.js?v=20261215-confirm-answer"></script>
 <script type="module" src="../js/student-signup-progress.js"></script>
 
     <script type="module" src="../js/page-transition.js"></script>

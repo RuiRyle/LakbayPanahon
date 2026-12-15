@@ -62,7 +62,8 @@ export async function readTeacherEvidence(uid,application){
  return data;
 }
 export async function saveTeacherApplication(values,{submit=false,file=null,removeEvidence=false,expectedRevision=0,expectedStatus=null,expectedReviewId=null}={}){
- const fields=applicationFields(values,submit),s=applicationSession();await applicant(s);
+ const fields=applicationFields(values,submit),s=applicationSession();
+ const profile=await applicant(s);
  if(submit)await refreshTeacherEmail();
  s.check();
  let evidence=null;
@@ -101,6 +102,13 @@ export async function saveTeacherApplication(values,{submit=false,file=null,remo
    const stored=image?.data();
    if(stored?.revision!==intended.revision||stored.data!==evidence.data||stored.mime!==evidence.mime)throw error;
   }
+  return {profile,application:saved};
  }
  s.check();
+ // The transaction has committed, but serverTimestamp placeholders have no local date.
+ const committedAt=Timestamp.fromDate(new Date());
+ return {profile,application:{
+  ...intended,updatedAt:committedAt,
+  evidenceUploadedAt:evidence?committedAt:intended.evidenceUploadedAt
+ }};
 }

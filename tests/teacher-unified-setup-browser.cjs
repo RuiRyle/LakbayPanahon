@@ -1,6 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawnSync}=require('node:child_process'),{createHash}=require('node:crypto');const root=path.resolve(__dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'lakbay-unified-setup-'));const read=f=>fs.readFileSync(path.join(root,f),'utf8'),strip=f=>read(f).replace(/import[\s\S]*?from\s*['"][^'"]+['"];?/g,'').replace(/export /g,'');
 let mocks=read('tests/teacher-workspace-browser.cjs').match(/const mocks = `([\s\S]*?)`;/)[1];mocks=mocks.replace("const setDoc = async(ref,data)=>{records.set(ref.name+'/'+ref.id,data);};","const setDoc = async(ref,data)=>{if(ref.name==='users'&&ref.id==='new-teacher'&&holdProfile)await new Promise(r=>releaseProfile=r);records.set(ref.name+'/'+ref.id,data);};");
 mocks+=`\nauth.currentUser=null;let holdProfile=true,releaseProfile,verified=false,creations=0,emailLinks=0;const onSnapshot=()=>()=>{};const browserSessionPersistence={},browserLocalPersistence={},setPersistence=async()=>{},reload=async u=>{u.emailVerified=verified;},getIdToken=async()=>{},sendEmailVerification=async()=>{emailLinks++;},sendPasswordResetEmail=async()=>{},deleteDoc=async ref=>records.delete(ref.name+'/'+ref.id);const createUserWithEmailAndPassword=async(_,email)=>{creations++;auth.currentUser={uid:'new-teacher',email,emailVerified:false};for(const f of listeners)await f(auth.currentUser);return{user:auth.currentUser};};window.confirm=()=>true;\n`;
+mocks+='\nconst maintenanceActive=async()=>false,watchMaintenance=()=>()=>{};\n';
 const exercise=`
 const checks=[],check=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
 const waitFor=async(fn,label)=>{for(let i=0;i<200;i++){if(fn())return;await new Promise(r=>setTimeout(r,5));}throw Error('Timed out '+label+' '+document.getElementById('applicationMessage').textContent+' '+JSON.stringify({errors:window.fixtureErrors,phase:document.body.dataset.setupPhase,registering,busy,emailLinks,authReady:fallback(),feedback:document.getElementById('teacherRegisterMessage').textContent}));};
@@ -29,9 +30,20 @@ const fallback=()=>document.getElementById('teacherApplicationForm').dataset.cre
  get('teacherQualificationAcknowledged').checked=true;f.requestSubmit();
  check(!records.has(appKey)&&get('applicationMessage').textContent.includes('Attach proof of teaching'),'application cannot be submitted without proof');
  const attachProof=()=>{const files=new DataTransfer();files.items.add(new File(['%PDF-1.7'],'certificate.pdf',{type:'application/pdf'}));const input=get('teacherEvidenceFile');input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));};
+ // Simulate losing connectivity immediately after the first successful write.
+ const saveRecord=records.set.bind(records);
+ records.set=(key,value)=>{
+  const result=saveRecord(key,value);
+  if(key===appKey&&value.status==='submitted')readFailure=true;
+  return result;
+ };
  attachProof();f.requestSubmit();await waitFor(()=>document.body.dataset.setupPhase==='review'&&!busy,'review step');
+ const statusBounds=get('teacherApplicationStatus').getBoundingClientRect();
+ check(readFailure&&statusBounds.height>0&&statusBounds.top>=0&&statusBounds.bottom<=innerHeight,'first submission shows the review status even when subsequent reads fail');
+ readFailure=false;
+ delete records.set;
  check(records.get(userKey).nameSuffix==='Jr.'&&records.get(appKey).legalName.endsWith(' Jr.')&&records.get(appKey).status==='submitted'&&get('openApprovedWorkspace').hidden,'pending teacher sees status and cannot open the dashboard');
- check(get('teacherSetupTitle').textContent==='Application Submitted'&&get('teacherApplicationStatus').textContent==='Awaiting Review'&&get('teacherReviewStepLabel').textContent==='Under Review'&&get('teacherReviewStepLabel').closest('li').getAttribute('aria-current')==='step','submitted application keeps Step 3 active while under review');
+ check(get('teacherSetupTitle').textContent==='Application Submitted'&&get('teacherApplicationStatus').textContent==='Awaiting Review'&&get('teacherReviewStepLabel').textContent==='Awaiting Review'&&get('teacherReviewStepLabel').closest('li').getAttribute('aria-current')==='step','submitted application keeps Step 3 active while awaiting review');
  check(!get('teacherApprovalEmailNotice').hidden&&get('teacherApprovalEmailAddress').textContent===auth.currentUser.email&&get('teacherApprovalEmailNotice').textContent.includes('Spam or Junk'),'review notice names the approval email address and mentions spam and junk folders');
  f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,10));
  check(records.get(appKey).revision===1,'the hidden form cannot submit another revision');

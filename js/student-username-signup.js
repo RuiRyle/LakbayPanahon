@@ -14,6 +14,8 @@ async function initializeUsernameSignup() {
     const question = byId('studentRecoveryQuestion');
     const answer = byId('studentRecoveryAnswer');
     const answerToggle = byId('studentRecoveryAnswerToggle');
+    const repeatAnswer = byId('studentConfirmRecoveryAnswer');
+    const repeatToggle = byId('studentConfirmRecoveryAnswerToggle');
     const password = byId('studentPassword');
     const confirmation = byId('studentConfirmPassword');
     const notice = byId('studentRegisterMessage');
@@ -34,32 +36,40 @@ async function initializeUsernameSignup() {
     byId('studentSignupPrivacy').textContent =
         'We save your name, username and learning progress. Your teacher can see your class activity. We use your parent or guardian’s email, if you add it, to help you get back into your account. Keep your password and recovery answer private.';
 
-    function hideAnswer() {
+    function clearAnswers() {
+        answer.value = repeatAnswer.value = '';
+        repeatAnswer.setCustomValidity('');
         answer.type = 'password';
+        repeatAnswer.type = 'password';
         answerToggle.setAttribute('aria-label', 'Show recovery answer');
+        repeatToggle.setAttribute('aria-label', 'Show recovery answer confirmation');
     }
+
+    function validateAnswers() {
+        const mismatch = repeatAnswer.value && repeatAnswer.value !== answer.value;
+        repeatAnswer.setCustomValidity(mismatch ? 'Your answers don’t match. Enter the same answer twice.' : '');
+    }
+    answer.addEventListener('input', validateAnswers);
+    repeatAnswer.addEventListener('input', validateAnswers);
 
     function syncRecovery() {
         const usesEmail = !email.disabled && Boolean(email.value.trim());
         byId('studentRecoveryQuestionGroup').hidden = usesEmail;
         byId('studentGuardianStatus').hidden = !usesEmail;
-        question.required = answer.required = !usesEmail;
+        question.required = answer.required = repeatAnswer.required = !usesEmail;
         question.disabled = usesEmail;
         answerToggle.disabled = answer.disabled = usesEmail || !question.value;
+        repeatToggle.disabled = repeatAnswer.disabled = answer.disabled;
         if (usesEmail) question.value = '';
-        if (answer.disabled) {
-            answer.value = '';
-            hideAnswer();
-        }
+        if (answer.disabled) clearAnswers();
     }
     email.addEventListener('input', syncRecovery);
     question.addEventListener('change', () => {
-        answer.value = '';
-        hideAnswer();
+        clearAnswers();
         syncRecovery();
     });
     form.addEventListener('reset', () => {
-        hideAnswer();
+        clearAnswers();
         queueMicrotask(syncRecovery);
     });
     syncRecovery();
@@ -85,6 +95,7 @@ async function initializeUsernameSignup() {
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
+        validateAnswers();
         if (submit.disabled || !form.reportValidity()) return;
         if (password.value !== confirmation.value) {
             message('Your passwords don’t match.', true);

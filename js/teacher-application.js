@@ -64,7 +64,7 @@ function renderApplicationJourney(){
  $('teacherApprovalEmailNotice').hidden=!underReview;
  $('teacherApprovalEmailAddress').textContent=underReview?(application.email||'the email address you used to apply'):'';
  $('teacherReviewStepLabel').textContent=phase==='review'
-  ? ready?'Application Approved':submitted?'Under Review':state==='approved'?'Awaiting Activation':'Application Review'
+  ? ready?'Application Approved':submitted?'Awaiting Review':state==='approved'?'Awaiting Activation':'Application Review'
   : 'Submit Application';
  for(const step of document.querySelectorAll('[data-application-step]')){
   const key=step.dataset.applicationStep;
@@ -303,10 +303,13 @@ function submitApplication({values,options}){
  const generation=epoch;
  let emailFailed=false;
  return task(async()=>{
-  await saveTeacherApplication(values,options);
+  const result=await saveTeacherApplication(values,options);
   if(generation!==epoch)return;
+  stopApplicationWatch?.();
+  stopApplicationWatch=null;
+  clearTimeout(applicationRefresh);
   try{
-   await load();
+   await load({result});
   }catch{
    if(generation!==epoch)return;
    applicationConflict=true;
@@ -316,7 +319,10 @@ function submitApplication({values,options}){
   if(generation===epoch&&verificationPending()&&auth.currentUser.emailVerified!==true&&!lastVerificationSent){
    try{await sendVerificationLink();}catch{emailFailed=true;}
   }
-  if(generation===epoch)$('teacherSetupTitle').focus();
+  if(generation===epoch){
+   $('teacherSetupTitle').focus({preventScroll:true});
+   $('applicationStatusHeading').scrollIntoView({block:'start'});
+  }
  },()=>emailFailed?'Application submitted. Select Send Confirmation Link to try sending the email again.':'','Submitting your application...');
 }
 form.addEventListener('submit',event=>{
