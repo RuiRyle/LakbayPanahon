@@ -98,8 +98,12 @@ function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, san
         const {action, classId, studentId, requestedAt, section, description, status} = request.data ?? {};
         if (!uid) reject('Sign in to manage your classes.', 'unauthenticated');
         if (action === 'xenditTestBilling') {
-            if (!sandboxEnabled && (!hostedTestEnabled || (await testerRef(uid).get()).data()?.enabled !== true)) {
-                reject('This account does not have access to test checkout.', 'permission-denied');
+            if (!sandboxEnabled) {
+                if (!hostedTestEnabled) reject('Test checkout is temporarily unavailable.', 'unavailable');
+                const [config,tester]=await Promise.all([settings.get(),testerRef(uid).get()]);
+                if (config.data()?.publicTestCheckout !== true && tester.data()?.enabled !== true) {
+                    reject('This account does not have access to test checkout.', 'permission-denied');
+                }
             }
             if (!xendit) reject('Test checkout is temporarily unavailable.', 'unavailable');
             return xendit(uid,request.auth.token,request.data);

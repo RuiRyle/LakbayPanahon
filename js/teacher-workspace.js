@@ -1496,7 +1496,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         if(price){
             const line=node('p',null,article,'teacher-plan-price');
             node('strong',price,line);
-            node('span','per month',line);
+            node('span',isPremium&&xendit?'per month (simulated)':'per month',line);
         }
         const benefits=node('dl',null,article,'teacher-plan-benefits');
         for(const [label,freeValue,premiumValue] of planFeatures){
@@ -1537,7 +1537,9 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
                 ?'Finish checkout in the Xendit tab, then return here.'
                 :'Card checkout will be available once the previous checkout expires.'],
             pending:['Confirming payment','You can close the checkout tab. Your plan will update here when Xendit confirms your payment.'],
-            active:['Teacher Lakbay Plus is active','You can now create up to five active classes and download CSV reports.'],
+            active:teacherPlan.hostedTest==='public'
+                ?['Test subscription confirmed','Your test payment was successful. Your regular LakbayPanahon plan stays the same.']
+                :['Teacher Lakbay Plus is active','You can now create up to five active classes and download CSV reports.'],
             initial_failed:['Payment failed','Try again with another card.'],
             past_due:['Renewal payment failed','Your classes and student progress are still available. Start a new checkout to restore Lakbay Plus.'],
             expired:['Subscription ended','You can subscribe again anytime.']

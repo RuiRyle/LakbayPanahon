@@ -7,12 +7,16 @@ import {studentAccessEndpoint as serviceURL} from './student-access-configuratio
 const sandboxAvailable = firebaseEnvironment?.mode === 'emulator' && firebaseEnvironment.studentAccess === true;
 export const xenditTestAvailable = sandboxAvailable && firebaseEnvironment.xenditTest === true;
 
-async function hostedTestAvailable(uid) {
+async function hostedTestAvailable(uid, publicTestEnabled) {
     try {
         const tester = await getDocFromServer(doc(db, 'teacherCheckoutTesters', uid));
-        if (tester.data()?.enabled !== true) return false;
+        const designated=tester.data()?.enabled===true;
+        if (!designated&&!publicTestEnabled) return false;
         const response=await fetch(serviceURL+'/teacher-plan-config',{signal:AbortSignal.timeout(4000)});
-        return response.ok && (await response.json()).testCheckoutEnabled === true;
+        const config=response.ok?await response.json():null;
+        if(config?.testCheckoutEnabled!==true)return false;
+        if(designated)return 'designated';
+        return config.publicTestCheckoutSupported===true?'public':false;
     } catch {
         return false;
     }
@@ -25,7 +29,8 @@ async function readPlan(teacherId) {
     const enabled = settings.data()?.enabled;
     if (typeof enabled !== 'boolean') throw Error('Could not verify your plan. Open My Plan and try again.');
     const target = teacherId || user.uid;
-    const hostedTest = enabled && !teacherId && !sandboxAvailable && await hostedTestAvailable(user.uid);
+    const hostedTest = enabled && !teacherId && !sandboxAvailable &&
+        await hostedTestAvailable(user.uid,settings.data()?.publicTestCheckout===true);
     const testCheckout = !teacherId && (sandboxAvailable || hostedTest);
     const [membership, subscription] = enabled ? await Promise.all([
         getDocFromServer(doc(db, 'teacherPlans', target)),
@@ -39,7 +44,7 @@ async function readPlan(teacherId) {
 
 function planSummary(enabled, plan, sandbox, hostedTest=false) {
     const pilotExpiresAt = plan?.expiresAt?.toMillis() ?? 0;
-    const sandboxExpiry = ['active','ending'].includes(sandbox?.state) ? sandbox.periodEnd : 0;
+    const sandboxExpiry = hostedTest!=='public'&&['active','ending'].includes(sandbox?.state) ? sandbox.periodEnd : 0;
     const expiresAt = Math.max(pilotExpiresAt,sandboxExpiry??0);
     const premium = expiresAt > Date.now();
     return {enabled, premium, expiresAt, revision:plan?.revision ?? 0, classLimit: premium ? 5 : 1, studentLimit: 50,

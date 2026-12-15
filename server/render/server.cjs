@@ -36,7 +36,11 @@ function createApp({express,config,callables={},studentAccessConfig}){
   const origin=req.headers.origin;
   if(!config.origins.includes(origin))return res.sendStatus(403);
   res.vary('Origin').set('Access-Control-Allow-Origin',origin);
-  return res.json({siteKey:config.enabled?await studentAccessConfig():null,testCheckoutEnabled:config.teacherTestCheckout===true});
+  return res.json({
+   siteKey:config.enabled?await studentAccessConfig():null,
+   testCheckoutEnabled:config.teacherTestCheckout===true,
+   publicTestCheckoutSupported:config.teacherTestCheckout===true
+  });
  });
  const routes=config.studentAccessEnabled?[...Object.keys(names),studentAccessName]:Object.keys(names);
  if(config.approvalMail)routes.push(approvalMailName);
