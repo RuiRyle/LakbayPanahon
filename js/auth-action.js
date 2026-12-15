@@ -23,6 +23,17 @@ const save = form.querySelector("button[type=submit]");
 const retry = $("authActionRetry");
 const confirm = $("authActionConfirm");
 const next = $("authActionContinue");
+const isTeacherVerification = mode === "verifyEmail" && returnToTeacherSetup();
+const teacherApplicationLink = {
+    label: "Return to Your Application",
+    destination: "teacher-application.html"
+};
+if (isTeacherVerification) {
+    page.dataset.flow = "teacher-confirmation";
+    $("teacherVerificationHeader").hidden = false;
+    $("teacherVerificationStep").hidden = false;
+    $("teacherVerificationIcon").hidden = false;
+}
 let busy = false;
 
 function showFeedback(text = "") {
@@ -39,9 +50,14 @@ function render(state, heading, guidance, { label = "Go to log in", destination 
     form.hidden = state !== "password";
     password.disabled = repeat.disabled = save.disabled = form.hidden;
     retry.hidden = state !== "retry";
-    confirm.hidden = state !== "recover" && state !== "change-email";
-    confirm.textContent = state === "change-email" ? "Confirm new email" : "Restore previous email";
-    next.hidden = !["done", "unavailable", "retry", "recover", "change-email"].includes(state);
+    const confirmLabels = {
+        verify: "Verify Email",
+        "change-email": "Confirm new email",
+        recover: "Restore previous email"
+    };
+    confirm.hidden = !confirmLabels[state];
+    confirm.textContent = confirmLabels[state] || "";
+    next.hidden = state === "done" ? isTeacherVerification : !["unavailable", "retry", "recover", "change-email"].includes(state);
     next.textContent = label;
     next.href = destination;
     showFeedback();
@@ -55,6 +71,9 @@ function unavailable() {
         render("unavailable", "Request a new reset link", "This password reset link is invalid, expired, or has already been used.", {
             label: "Get a new reset link", destination: "login.html?view=reset"
         });
+    } else if (isTeacherVerification) {
+        render("unavailable", "This confirmation link is no longer valid",
+            "Return to your application to check your confirmation status or request a new link.", teacherApplicationLink);
     } else if(mode === "verifyAndChangeEmail") {
         render("unavailable", "Request a new email change link", "This link is invalid, expired, or has already been used. Log in to check which email is active in Security.");
     } else {
@@ -68,9 +87,10 @@ function handleCheckError(error) {
         return;
     }
     const limited = ["auth/too-many-requests", "auth/quota-exceeded"].includes(error.code);
-    render("retry", "We couldn’t check your link", limited
+    const guidance = limited
         ? "Too many attempts. Wait a few minutes, then try again."
-        : "Check your connection and try again. You can also reopen the link from your email.");
+        : "Check your connection and try again. You can also reopen the link from your email.";
+    render("retry", "We couldn’t check your link", guidance, isTeacherVerification ? teacherApplicationLink : undefined);
 }
 
 function maskedAddress(address) {
@@ -108,26 +128,15 @@ async function checkLink() {
                 unavailable();
                 return;
             }
-            if (mode === "verifyEmail") {
+            if (isTeacherVerification) {
+                const email = maskedAddress(result.data.email);
+                render("verify", "Verify your email", email
+                    ? `Confirm that ${email} is your email address to continue your teacher application.`
+                    : "Confirm your email address to continue your teacher application.");
+            } else if (mode === "verifyEmail") {
                 await applyActionCode(auth, code);
                 code = null;
-                if (returnToTeacherSetup()) {
-                    await auth.authStateReady();
-                    const canContinue = auth.currentUser?.email?.toLowerCase() === result.data.email?.toLowerCase()
-                        && Boolean(auth.currentUser);
-                    page.dataset.flow = "teacher-confirmation";
-                    if (canContinue) {
-                        render("done", "Email Confirmed", "Next, attach proof of teaching and submit your application.", {
-                            label: "Continue to Your Application", destination: "teacher-application.html"
-                        });
-                    } else {
-                        render("done", "Email Confirmed", "Log in with the email you just confirmed. We’ll take you to your teacher application.", {
-                            label: "Log In to Continue", destination: "login.html"
-                        });
-                    }
-                } else {
-                    render("done", "Email confirmed", "You can use your confirmed email address to log in to LakbayPanahon.");
-                }
+                render("done", "Email confirmed", "You can use your confirmed email address to log in to LakbayPanahon.");
             } else if(mode === "verifyAndChangeEmail") {
                 const email = maskedAddress(result.data.email);
                 render("change-email", "Confirm your new sign-in email", email
@@ -196,7 +205,10 @@ confirm.addEventListener("click", async () => {
     try {
         await applyActionCode(auth, code);
         code = null;
-        if(mode === "verifyAndChangeEmail"){
+        if (isTeacherVerification) {
+            render("done", "Your email is now verified",
+                "Return to your teacher registration tab to complete Step 3. Attach your proof of teaching and submit your application.");
+        } else if(mode === "verifyAndChangeEmail"){
             render("done", "Sign-in email updated", "Log in with your new email and your current password.");
         }else{
             render("done", "Sign-in email restored", "Use your restored email address to log in. You can request a password reset from the login page if you need one.");

@@ -1618,17 +1618,6 @@ body.lakbay-theme .auth-action-page .reset-flow-heading h1 {
 .auth-action-page .auth-action-form input { padding-inline-start: 14px; }
 .auth-action-page .auth-action-controls { display: grid; gap: 10px; }
 .auth-action-page .auth-action-controls > a { text-decoration: none; }
-.auth-action-page[data-flow="teacher-confirmation"][data-state="done"] #authActionContinue {
-    min-height: 48px;
-    border-color: #efcb84;
-    background: #efcb84;
-    color: #122538;
-    font-weight: 750;
-}
-.auth-action-page[data-flow="teacher-confirmation"][data-state="done"] #authActionContinue:hover {
-    background: #ffe2a6;
-    color: #122538;
-}
 .auth-action-page .form-message:not(:empty) { margin-block: 12px; }
 .auth-action-page[data-state="done"] .reset-flow-icon {
     color: #e2f2d8;

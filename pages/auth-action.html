@@ -11,9 +11,16 @@
     <link rel="stylesheet" href="../css/navy-gold-theme.css">
     <link rel="stylesheet" href="../css/password-field.css">
     <link rel="stylesheet" href="../css/page-transition.css">
+    <link rel="stylesheet" href="../css/teacher-email-verification.css">
 </head>
 <body class="lakbay-theme">
     <main class="auth-page auth-portal auth-action-page">
+        <header id="teacherVerificationHeader" class="teacher-verification-header" hidden>
+            <a href="../index.html" class="teacher-verification-brand">
+                <img src="../assets/brand/lakbay-sun.svg" width="38" height="38" alt="">
+                <span>LakbayPanahon<small>Philippine History</small></span>
+            </a>
+        </header>
         <aside class="auth-showcase login-harbor" aria-label="LakbayPanahon">
             <div class="login-harbor-art" aria-hidden="true"></div>
             <a href="../index.html" class="auth-logo">
@@ -26,11 +33,18 @@
         <section class="auth-form-section" aria-labelledby="authActionTitle">
             <div class="auth-form-container">
                 <a href="login.html" class="back-home">← Back to log in</a>
+                <p id="teacherVerificationStep" class="teacher-verification-step" hidden>Teacher Application · Step 2 of 3</p>
                 <div class="form-heading reset-flow-heading">
                     <div class="reset-flow-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
                             <rect x="4" y="10" width="16" height="11" rx="3"/>
                             <path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>
+                        </svg>
+                    </div>
+                    <div id="teacherVerificationIcon" class="teacher-verification-icon" aria-hidden="true" hidden>
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <g class="verification-envelope"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></g>
+                            <path class="verification-check" d="m5 12 4 4L19 6"/>
                         </svg>
                     </div>
                     <h1 id="authActionTitle" tabindex="-1">Checking your link</h1>
@@ -73,6 +87,6 @@
         </section>
     </main>
     <script type="module" src="../js/password-field.js"></script>
-    <script type="module" src="../js/auth-action.js?v=20261214-email-change"></script>
+    <script type="module" src="../js/auth-action.js?v=20261215-verification-message"></script>
 </body>
 </html>

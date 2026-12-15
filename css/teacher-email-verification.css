@@ -1,0 +1,118 @@
+body.lakbay-theme .auth-page.auth-portal[data-flow="teacher-confirmation"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    min-height: 100svh;
+    background: radial-gradient(ellipse at top, #234653, transparent 48rem), #091a2b;
+}
+
+.teacher-verification-header {
+    padding: 14px max(18px, calc((100% - 1120px) / 2));
+    border-bottom: 1px solid #9e85534d;
+    background: #0a1d2b;
+}
+
+.teacher-verification-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #fff3d7;
+    font: 700 1.18rem/1.15 Georgia, serif;
+    text-decoration: none;
+}
+
+.teacher-verification-brand small {
+    display: block;
+    margin-top: 4px;
+    color: #f1d79b;
+    font: 500 .75rem/1.2 system-ui, sans-serif;
+}
+
+body.lakbay-theme .auth-page.auth-portal[data-flow="teacher-confirmation"] :is(.auth-showcase, .back-home, .reset-flow-icon) {
+    display: none !important;
+}
+
+.auth-action-page[data-flow="teacher-confirmation"] #authActionTitle:focus {
+    outline: none;
+}
+
+body.lakbay-theme .auth-page.auth-portal[data-flow="teacher-confirmation"] .auth-form-section {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    width: auto;
+    padding: clamp(18px, 5vw, 64px);
+    background: transparent;
+}
+
+body.lakbay-theme .auth-page.auth-portal[data-flow="teacher-confirmation"] .auth-form-container {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 38rem;
+    padding: clamp(20px, 5vw, 46px);
+    padding-top: clamp(90px, 17vw, 155px);
+    border: 1px solid #b799627a;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #11283d15 0, #11283df5 90px, #11283d 155px),
+        url("../assets/landing/hero-coastal-dawn.webp") center 42% / cover no-repeat, #11283d;
+    box-shadow: 0 20px 50px #02091280;
+}
+
+.teacher-verification-step {
+    margin: 0 0 18px;
+    color: #f1d79b;
+    font-size: .86rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.teacher-verification-icon {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 16px;
+    border: 1px solid #b79962;
+    border-radius: 16px;
+    color: #ffe3a7;
+    background: #192c3b;
+}
+
+.auth-action-page[data-flow="teacher-confirmation"] .reset-flow-heading {
+    margin: 0 0 22px;
+    text-align: center;
+}
+
+body.lakbay-theme .auth-action-page[data-flow="teacher-confirmation"] .reset-flow-heading h1 {
+    margin-inline: auto;
+    color: #fff3d7;
+    font: 700 clamp(1.75rem, 5vw, 2.65rem)/1.12 Georgia, serif;
+    text-wrap: balance;
+}
+
+.auth-action-page[data-flow="teacher-confirmation"] #authActionDescription {
+    margin-inline: auto;
+    max-width: 38ch;
+    color: #dce9f1;
+    line-height: 1.6;
+}
+
+.auth-action-page .verification-check,
+.auth-action-page[data-state="done"] .verification-envelope {
+    display: none;
+}
+
+.auth-action-page[data-state="done"] .verification-check {
+    display: inline;
+}
+
+.auth-action-page[data-flow="teacher-confirmation"] .auth-action-controls > :is(a, button) {
+    min-height: 44px;
+    justify-content: center;
+    text-align: center;
+}
+
+.auth-action-page[data-flow="teacher-confirmation"] :is(a, button):focus-visible {
+    outline: 2px solid #ffe3a7;
+    outline-offset: 4px;
+}
