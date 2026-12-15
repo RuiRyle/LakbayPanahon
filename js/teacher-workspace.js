@@ -1221,7 +1221,7 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const branding=node('div',null,header,'teacher-payment-brand');
     node('span',null,branding,'teacher-payment-brand-mark').setAttribute('aria-hidden','true');
     const headerCopy=node('div',null,branding);
-    const heading=node('h3','Subscription checkout',headerCopy);
+    const heading=node('h3',renderDetails?'Subscription checkout':'Xendit test checkout',headerCopy);
     heading.id='teacherPaymentHeading';
     heading.tabIndex=-1;
     dialog.setAttribute('aria-labelledby',heading.id);
@@ -1239,7 +1239,7 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const benefits=node('ul',null,planTerms,'teacher-payment-benefits');
     node('li','Up to 5 active classes',benefits);
     node('li','CSV downloads and printable reports',benefits);
-    if(!renderDetails)node('p','Renews monthly until canceled.',planTerms,'teacher-payment-terms');
+    if(!renderDetails)node('p','Simulated monthly subscription. No real charges.',planTerms,'teacher-payment-terms');
     const checkout=node('div',null,layout,'teacher-payment-checkout');
     const paymentHeader=node('div',null,checkout,'teacher-payment-card-header');
     node('span',null,paymentHeader,'teacher-payment-card-icon').setAttribute('aria-hidden','true');
@@ -1289,7 +1289,7 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
             } finally {close.disabled=false;}
         });
     }else{
-        node('p','Continue to Xendit and use sample card details.',paymentDetails,'teacher-payment-hint');
+        node('p','Continue to Xendit and use test card details only.',paymentDetails,'teacher-payment-hint');
         const proceed=button('Continue to Xendit',paymentDetails,()=>{
             dialog.close();
             void continuePayment();
@@ -1422,7 +1422,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
     const classAction=node('a','Manage Classes',capacityActions,'teacher-plan-class-link');
     classAction.href=teacherRoutes.classes;
     const billingClient=billing&&await import('./teacher-plan-client.js');
-    const xendit=billingClient?.xenditTestAvailable;
+    const xendit=billingClient?.xenditTestAvailable||teacherPlan.hostedTest;
     const billingView=await import('./teacher-plan-sandbox-view.js?v=20261213-card-marks');
     const sandbox=billing&&!xendit?billingView:null;
     if(generation!==epoch||!summary.isConnected)return;
@@ -1529,6 +1529,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         node('p',description,copy);
     }
     if(xendit){
+        node('p','Xendit test checkout. Use a Xendit test card. No real payment will be taken.',premiumActions,'teacher-plan-request-status');
         const order=billing.provider==='xendit'?billing:null;
         const state=order?.state??'free';
         const details={
@@ -1555,7 +1556,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         const retryPayment=['initial_failed','past_due'].includes(state);
         const canStart=!premium&&(!order||state==='expired'||retryPayment||state==='checkout'&&!order.sessionId);
         if(url) {
-            const resume=node('a','Resume Xendit Checkout',premiumActions,'teacher-plan-checkout-link');
+            const resume=node('a','Resume test checkout',premiumActions,'teacher-plan-checkout-link');
             resume.href=url;
             resume.target='_blank';
             resume.rel='noopener noreferrer';
@@ -1564,7 +1565,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
             const checkoutNote=node('p',null,premiumActions,'teacher-plan-checkout-note');
             checkoutNote.setAttribute('role','status');
             checkoutNote.hidden=true;
-            const upgrade=cardCheckout(premiumActions,retryPayment?'Retry Lakbay Plus Payment':'Review Lakbay Plus Subscription',async()=>{
+            const upgrade=cardCheckout(premiumActions,retryPayment?'Retry test checkout':'Open test checkout',async()=>{
                 // Open the tab during the click to avoid triggering the browser popup blocker.
                 const checkout=window.open('about:blank','_blank');
                 if(checkout){
@@ -8443,7 +8444,7 @@ onAuthStateChanged(auth, async user => {
                 planLink.hidden=!next?.enabled;
                 renderDashboardPlanNotice();schedulePlanNotice();
                 if(routeName==='settings'&&location.hash==='#teacher-plan')void renderMyPlan();
-            });
+            },{hostedTest:plan.hostedTest});
         }
         if (routeName === 'settings') {
             workspaceReady = true;

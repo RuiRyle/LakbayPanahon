@@ -342,6 +342,10 @@ service cloud.firestore {
       allow list: if activeAdmin();
       allow write: if false;
     }
+    match /teacherCheckoutTesters/{teacherId} {
+      allow get: if activeTeacher() && request.auth.uid == teacherId;
+      allow list, write: if false;
+    }
     match /teacherSandboxSubscriptions/{teacherId} {
       allow get: if activeTeacher() && request.auth.uid == teacherId;
       allow list, write: if false;

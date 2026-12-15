@@ -16,7 +16,9 @@ function configuration(env){
  if(!origins.length||!origins.every(value=>{try{const u=new URL(value);return u.origin===value&&(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname));}catch{return false;}}))throw Error('Explicit website origins are required.');
  if(env.GOOGLE_APPLICATION_CREDENTIALS!=='/etc/secrets/firebase-service-account.json')throw Error('Configure the Render secret file path.');
  const approvalMail=[env.MAILJET_API_KEY,env.MAILJET_SECRET_KEY,env.MAILJET_SENDER_EMAIL].every(value=>Boolean(value?.trim()));
- return {enabled:true,origins,studentAccessEnabled:env.STUDENT_ACCESS_ENABLED==='true',guardianMail:approvalMail&&env.STUDENT_GUARDIAN_MAIL_ENABLED==='true',approvalMail};
+ const teacherTestCheckout=env.TEACHER_XENDIT_TEST_CHECKOUT_ENABLED==='true' &&
+  /^xnd_development_\S+$/.test(env.TEACHER_XENDIT_DEVELOPMENT_KEY??'');
+ return {enabled:true,origins,studentAccessEnabled:env.STUDENT_ACCESS_ENABLED==='true',guardianMail:approvalMail&&env.STUDENT_GUARDIAN_MAIL_ENABLED==='true',approvalMail,teacherTestCheckout};
 }
 function createApp({express,config,callables={},studentAccessConfig}){
  const app=express();app.disable('x-powered-by');
@@ -34,7 +36,7 @@ function createApp({express,config,callables={},studentAccessConfig}){
   const origin=req.headers.origin;
   if(!config.origins.includes(origin))return res.sendStatus(403);
   res.vary('Origin').set('Access-Control-Allow-Origin',origin);
-  return res.json({siteKey:config.enabled?await studentAccessConfig():null});
+  return res.json({siteKey:config.enabled?await studentAccessConfig():null,testCheckoutEnabled:config.teacherTestCheckout===true});
  });
  const routes=config.studentAccessEnabled?[...Object.keys(names),studentAccessName]:Object.keys(names);
  if(config.approvalMail)routes.push(approvalMailName);
@@ -69,7 +71,11 @@ function productionCallables(config,env){
  const {teacherEmailSyncHandler}=require('../../functions/teacher-email-sync');
  const {getAuth}=serviceRequire('firebase-admin/auth');
  callables[teacherEmailName]=protectedCall(teacherEmailSyncHandler({db,auth:getAuth(),HttpsError}));
- callables[teacherPlanName]=protectedCall(teacherPlanHandler({db,HttpsError,timestamp,timestampFromMillis:Timestamp.fromMillis}));
+ callables[teacherPlanName]=protectedCall(teacherPlanHandler({
+  db,HttpsError,timestamp,timestampFromMillis:Timestamp.fromMillis,
+  hostedTestEnabled:config.teacherTestCheckout,
+  xenditTestKey:env.TEACHER_XENDIT_DEVELOPMENT_KEY
+ }));
  if(config.approvalMail){
   const {teacherApprovalMailjet}=require('../../functions/teacher-approval-mailjet');
   callables[approvalMailName]=onCall(options,teacherApprovalMailjet({db,auth:getAuth(),HttpsError,

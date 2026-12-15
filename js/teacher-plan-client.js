@@ -7,27 +7,43 @@ import {studentAccessEndpoint as serviceURL} from './student-access-configuratio
 const sandboxAvailable = firebaseEnvironment?.mode === 'emulator' && firebaseEnvironment.studentAccess === true;
 export const xenditTestAvailable = sandboxAvailable && firebaseEnvironment.xenditTest === true;
 
+async function hostedTestAvailable(uid) {
+    try {
+        const tester = await getDocFromServer(doc(db, 'teacherCheckoutTesters', uid));
+        if (tester.data()?.enabled !== true) return false;
+        const response=await fetch(serviceURL+'/teacher-plan-config',{signal:AbortSignal.timeout(4000)});
+        return response.ok && (await response.json()).testCheckoutEnabled === true;
+    } catch {
+        return false;
+    }
+}
+
 async function readPlan(teacherId) {
     const user = auth.currentUser;
     if (!user) throw Error('Sign in to view your plan.');
     const settings = await getDocFromServer(doc(db, 'learningSettings', 'teacherPlans'));
-    const enabled = settings.data()?.enabled === true;
+    const enabled = settings.data()?.enabled;
+    if (typeof enabled !== 'boolean') throw Error('Could not verify your plan. Open My Plan and try again.');
     const target = teacherId || user.uid;
+    const hostedTest = enabled && !teacherId && !sandboxAvailable && await hostedTestAvailable(user.uid);
+    const testCheckout = !teacherId && (sandboxAvailable || hostedTest);
     const [membership, subscription] = enabled ? await Promise.all([
         getDocFromServer(doc(db, 'teacherPlans', target)),
-        sandboxAvailable&&!teacherId ? getDocFromServer(doc(db, 'teacherSandboxSubscriptions', target)) : null
+        testCheckout ? getDocFromServer(doc(db, 'teacherSandboxSubscriptions', target)) : null
     ]) : [];
     if (auth.currentUser !== user) throw Error('Your session changed. Sign in again.');
-    return planSummary(enabled,membership?.data(),sandboxAvailable&&!teacherId?subscription?.data()??{state:'free',revision:0}:null);
+    const record=subscription?.data();
+    const billing=testCheckout?(hostedTest&&record?.provider!=='xendit'?null:record)??{state:'free',revision:0}:null;
+    return planSummary(enabled,membership?.data(),billing,hostedTest);
 }
 
-function planSummary(enabled, plan, sandbox) {
+function planSummary(enabled, plan, sandbox, hostedTest=false) {
     const pilotExpiresAt = plan?.expiresAt?.toMillis() ?? 0;
     const sandboxExpiry = ['active','ending'].includes(sandbox?.state) ? sandbox.periodEnd : 0;
     const expiresAt = Math.max(pilotExpiresAt,sandboxExpiry??0);
     const premium = expiresAt > Date.now();
     return {enabled, premium, expiresAt, revision:plan?.revision ?? 0, classLimit: premium ? 5 : 1, studentLimit: 50,
-        sandbox, pilotExpiresAt, sandboxPremium:sandboxExpiry>Date.now()&&sandboxExpiry>=pilotExpiresAt,
+        sandbox, hostedTest, pilotExpiresAt, sandboxPremium:sandboxExpiry>Date.now()&&sandboxExpiry>=pilotExpiresAt,
         endedAt:premium?0:pilotExpiresAt||(plan?.revision>0?plan.updatedAt?.toMillis()??0:0),
         updatedAt:plan?.updatedAt?.toMillis() ?? 0};
 }
@@ -35,19 +51,22 @@ function planSummary(enabled, plan, sandbox) {
 export const loadTeacherPlan = () => readPlan();
 export const loadManagedTeacherPlan = teacherId => readPlan(teacherId);
 
-export function watchTeacherPlan(onChange) {
+export function watchTeacherPlan(onChange, {hostedTest=false}={}) {
     const user=auth.currentUser;
     if(!user)return ()=>{};
-    let plan, sandbox=sandboxAvailable?undefined:null;
+    const testCheckout=sandboxAvailable||hostedTest;
+    let plan, sandbox=testCheckout?undefined:null;
     const publish=()=>{
-        if(plan!==undefined&&sandbox!==undefined&&auth.currentUser===user)onChange(planSummary(true,plan,sandbox));
+        if(plan!==undefined&&sandbox!==undefined&&auth.currentUser===user)onChange(planSummary(true,plan,sandbox,hostedTest));
     };
     const listen=(name, assign)=>onSnapshot(doc(db,name,user.uid),{includeMetadataChanges:true},snapshot=>{
         if(snapshot.metadata.fromCache)return;
         assign(snapshot.data()??null);publish();
     },()=>{});
     const stopPlan=listen('teacherPlans',value=>plan=value);
-    const stopSandbox=sandboxAvailable?listen('teacherSandboxSubscriptions',value=>sandbox=value??{state:'free',revision:0}):null;
+    const stopSandbox=testCheckout?listen('teacherSandboxSubscriptions',value=>{
+        sandbox=(hostedTest&&value?.provider!=='xendit'?null:value)??{state:'free',revision:0};
+    }):null;
     return ()=>{stopPlan();stopSandbox?.();};
 }
 
