@@ -1618,6 +1618,26 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
                 schedulePlanNotice();
             });
         if(focusTarget==='sandbox'&&!billing?.history?.length)upgrade.focus();
+    }else if(!premium&&teacherPlan.checkoutCheckFailed){
+        const status=node('p','Checking subscription availability…',premiumActions,'teacher-plan-request-status');
+        status.setAttribute('role','status');
+        const retry=button('Try again',premiumActions,checkCheckout);
+        async function checkCheckout(){
+            if(retry.disabled||generation!==epoch||!summary.isConnected)return;
+            retry.disabled=true;
+            retry.hidden=true;
+            status.textContent='Connecting to checkout. This may take a minute…';
+            const refreshed=await initializeTeacherPlan(auth.currentUser,generation,{checkoutTimeout:60000});
+            if(generation!==epoch||!summary.isConnected||location.hash!=='#teacher-plan')return;
+            if(refreshed&&!refreshed.checkoutCheckFailed){
+                await renderMyPlan(generation);
+                return;
+            }
+            status.textContent='We couldn’t reach checkout. Check your connection and try again.';
+            retry.hidden=false;
+            retry.disabled=false;
+        }
+        void checkCheckout();
     }else if(!showBilling&&!premium){
         node('p','Online subscriptions are not available yet.',premiumActions,'teacher-plan-request-status');
     }
@@ -8508,10 +8528,11 @@ async function clearWorkspace() {
 }
 window.addEventListener('pagehide', clearWorkspace);
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-async function initializeTeacherPlan(user,generation) {
+async function initializeTeacherPlan(user,generation,options) {
         const planClient = await import('./teacher-plan-client.js').catch(()=>null);
-        const plan = await planClient?.loadTeacherPlan().catch(()=>null);
+        const plan = await planClient?.loadTeacherPlan(options).catch(()=>null);
         if (generation !== epoch || auth.currentUser !== user) return;
+        if(options?.checkoutTimeout&&!plan)return;
         teacherPlan = plan;
         // Keep the recovery page reachable when the initial read fails.
         planLink.hidden = plan?.enabled === false;
@@ -8524,8 +8545,9 @@ async function initializeTeacherPlan(user,generation) {
                 teacherPlan=next;
                 planLink.hidden=!next?.enabled;
                 syncPlanControls();schedulePlanNotice();
-            },{hostedTest:plan.hostedTest});
+            },{hostedTest:plan.hostedTest,checkoutCheckFailed:plan.checkoutCheckFailed});
         }
+        return plan;
 }
 onAuthStateChanged(auth, async user => {
     (await clearWorkspace());

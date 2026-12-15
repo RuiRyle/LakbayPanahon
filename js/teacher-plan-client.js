@@ -8,31 +8,35 @@ const sandboxAvailable = firebaseEnvironment?.mode === 'emulator' && firebaseEnv
 export const xenditTestAvailable = sandboxAvailable && firebaseEnvironment.xenditTest === true;
 export let embeddedTestCheckout = xenditTestAvailable;
 
-async function hostedTestAvailable(uid, publicTestEnabled) {
-    try {
-        const tester = await getDocFromServer(doc(db, 'teacherCheckoutTesters', uid));
-        const designated=tester.data()?.enabled===true;
-        if (!designated&&!publicTestEnabled) return false;
-        const response=await fetch(serviceURL+'/teacher-plan-config',{signal:AbortSignal.timeout(4000)});
-        const config=response.ok?await response.json():null;
-        if(config?.testCheckoutEnabled!==true)return false;
-        embeddedTestCheckout=config.embeddedTestCheckout===true;
-        if(designated)return 'designated';
-        return config.publicTestCheckoutSupported===true?'public':false;
-    } catch {
-        return false;
-    }
+async function hostedTestAvailable(uid, publicTestEnabled, timeout) {
+    const tester = await getDocFromServer(doc(db, 'teacherCheckoutTesters', uid));
+    const designated=tester.data()?.enabled===true;
+    if (!designated&&!publicTestEnabled) return false;
+    const response=await fetch(serviceURL+'/teacher-plan-config',{signal:AbortSignal.timeout(timeout)});
+    if(!response.ok)throw Error('Could not reach the checkout service.');
+    const config=await response.json();
+    if(typeof config?.testCheckoutEnabled!=='boolean')throw Error('Invalid checkout settings.');
+    if(!config.testCheckoutEnabled)return false;
+    embeddedTestCheckout=config.embeddedTestCheckout===true;
+    if(designated)return 'designated';
+    return config.publicTestCheckoutSupported===true?'public':false;
 }
 
-async function readPlan(teacherId) {
+async function readPlan(teacherId, checkoutTimeout=4000) {
     const user = auth.currentUser;
     if (!user) throw Error('Sign in to view your plan.');
     const settings = await getDocFromServer(doc(db, 'learningSettings', 'teacherPlans'));
     const enabled = settings.data()?.enabled;
     if (typeof enabled !== 'boolean') throw Error('Could not verify your plan. Open My Plan and try again.');
     const target = teacherId || user.uid;
-    const hostedTest = enabled && !teacherId && !sandboxAvailable &&
-        await hostedTestAvailable(user.uid,settings.data()?.publicTestCheckout===true);
+    let hostedTest=false, checkoutCheckFailed=false;
+    if(enabled&&!teacherId&&!sandboxAvailable){
+        try {
+            hostedTest=await hostedTestAvailable(user.uid,settings.data()?.publicTestCheckout===true,checkoutTimeout);
+        } catch {
+            checkoutCheckFailed=true;
+        }
+    }
     const testCheckout = !teacherId && (sandboxAvailable || hostedTest);
     const [membership, subscription] = enabled ? await Promise.all([
         getDocFromServer(doc(db, 'teacherPlans', target)),
@@ -41,7 +45,7 @@ async function readPlan(teacherId) {
     if (auth.currentUser !== user) throw Error('Your session changed. Sign in again.');
     const record=subscription?.data();
     const billing=testCheckout?(hostedTest&&record?.provider!=='xendit'?null:record)??{state:'free',revision:0}:null;
-    return planSummary(enabled,membership?.data(),billing,hostedTest);
+    return {...planSummary(enabled,membership?.data(),billing,hostedTest),checkoutCheckFailed};
 }
 
 function planSummary(enabled, plan, sandbox, hostedTest=false) {
@@ -55,16 +59,16 @@ function planSummary(enabled, plan, sandbox, hostedTest=false) {
         updatedAt:plan?.updatedAt?.toMillis() ?? 0};
 }
 
-export const loadTeacherPlan = () => readPlan();
+export const loadTeacherPlan = (options={}) => readPlan(undefined,options.checkoutTimeout);
 export const loadManagedTeacherPlan = teacherId => readPlan(teacherId);
 
-export function watchTeacherPlan(onChange, {hostedTest=false}={}) {
+export function watchTeacherPlan(onChange, {hostedTest=false,checkoutCheckFailed=false}={}) {
     const user=auth.currentUser;
     if(!user)return ()=>{};
     const testCheckout=sandboxAvailable||hostedTest;
     let plan, sandbox=testCheckout?undefined:null;
     const publish=()=>{
-        if(plan!==undefined&&sandbox!==undefined&&auth.currentUser===user)onChange(planSummary(true,plan,sandbox,hostedTest));
+        if(plan!==undefined&&sandbox!==undefined&&auth.currentUser===user)onChange({...planSummary(true,plan,sandbox,hostedTest),checkoutCheckFailed});
     };
     const listen=(name, assign)=>onSnapshot(doc(db,name,user.uid),{includeMetadataChanges:true},snapshot=>{
         if(snapshot.metadata.fromCache)return;

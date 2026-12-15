@@ -2,6 +2,30 @@
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const source=require('node:fs').readFileSync(require.resolve('../js/teacher-workspace.js'),'utf8');
+test('a slow checkout service can recover without logging out or granting paid access',async()=>{
+    const client=require('node:fs').readFileSync(require.resolve('../js/teacher-plan-client.js'),'utf8');
+    const timeouts=[];
+    const ctx=vm.createContext({
+        auth:{currentUser:{uid:'teacher'}},firebaseEnvironment:null,db:{},serviceURL:'https://example.test',
+        doc:(_,collection)=>collection,
+        getDocFromServer:async collection=>({data:()=>collection==='learningSettings'?{enabled:true,publicTestCheckout:true}:undefined}),
+        AbortSignal:{timeout:ms=>timeouts.push(ms)},
+        fetch:async()=>{
+            if(timeouts.length===1)throw Error('Timed out');
+            return {ok:true,json:async()=>({testCheckoutEnabled:true,publicTestCheckoutSupported:true,embeddedTestCheckout:true})};
+        }
+    });
+    vm.runInContext(client.slice(client.indexOf('const sandboxAvailable'),client.indexOf('export function watchTeacherPlan')).replaceAll('export ',''),ctx);
+    const initial=await ctx.readPlan();
+    assert.equal(initial.checkoutCheckFailed,true);
+    assert.equal(initial.premium,false);
+    const recovered=await ctx.readPlan(undefined,60000);
+    assert.deepEqual(timeouts,[4000,60000]);
+    assert.equal(recovered.checkoutCheckFailed,false);
+    assert.equal(recovered.hostedTest,'public');
+    assert.equal(recovered.sandbox.state,'free');
+    assert.equal(recovered.premium,false);
+});
 function fixture(){
     const user={uid:'teacher'};
     const ctx=vm.createContext({
