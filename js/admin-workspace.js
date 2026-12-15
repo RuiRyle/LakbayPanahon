@@ -953,6 +953,24 @@ function showAdminSnapshotTime() {
     $('adminOverviewStatus').parentElement.dataset.state='ready';
     $('adminHeaderSnapshot').textContent='Updated '+new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Manila'}).format(current)+' · PH';
 }
+function updateDashboardAction(queue) {
+    const link=$('adminNextAction');
+    if(!link)return;
+    const {ready,activation,email}=queue;
+    const group=ready.count?'ready':activation.count?'activation':'review';
+    const options={
+        ready:['Review applications','Check teaching credentials and decide which applications to approve.'],
+        activation:['View approved teachers','Approved teachers are waiting for you to activate their accounts.'],
+        review:['View applications',email.count?'Waiting for teachers to confirm their email. No action is needed from you.':'No applications are ready for review or activation.']
+    };
+    const [label,message]=options[group];
+    link.href='admin-applications.html?category='+group;
+    $('adminNextLabel').textContent=label;
+    $('adminNextStep').textContent=group==='review'&&(ready.more||activation.more)
+        ? 'More applications are available. Check the full list for pending work.'
+        : message;
+}
+
 async function overview(){
     const generation=epoch;$('adminOverviewStatus').textContent='Updating dashboard...';$('adminOverviewStatus').parentElement.dataset.state='loading';$('loadAdminOverview').setAttribute('aria-busy','true');$('loadAdminOverview').disabled=true;
     const lastLive=recentLive;
@@ -971,12 +989,13 @@ async function overview(){
         const host=$('adminOverviewResults');host.replaceChildren();
         const dashboard=adminPage==='overview';
         const work=text('section','',host,'admin-work-queue');
-        const workTitle=text('h2',dashboard?'Teacher application queue':'Teacher review queue',work);workTitle.id='adminWorkQueueTitle';work.setAttribute('aria-labelledby',workTitle.id);
+        if(dashboard)updateDashboardAction(result.workQueue);
+        const workTitle=text('h2',dashboard?'Teacher applications':'Teacher review queue',work);workTitle.id='adminWorkQueueTitle';work.setAttribute('aria-labelledby',workTitle.id);
         const workCards=text('div','',work,'admin-work-queue-cards');
         for(const [group,label,hint,iconPath] of [
-            ['ready','Review applications','Check teaching details and record a decision.','M8 4H5v17h14V4h-3M8 2h8v5H8zM8 12h8M8 16h6'],
-            ['activation','Activate approved teachers','Give approved teachers access to their dashboard.','m12 22 7-4V6l-7-4-7 4v12l7 4Zm-4-10 3 3 5-6'],
-            ['email','Awaiting email confirmation','Waiting for teachers to verify their email.','M3 5h18v14H3zM3 6l9 7 9-7']
+            ['ready','Ready for review','Check each teacher’s application.','M8 4H5v17h14V4h-3M8 2h8v5H8zM8 12h8M8 16h6'],
+            ['activation','Ready to activate','Give approved teachers access.','m12 22 7-4V6l-7-4-7 4v12l7 4Zm-4-10 3 3 5-6'],
+            ['email','Waiting for email','Teachers must confirm their email.','M3 5h18v14H3zM3 6l9 7 9-7']
         ]){
             const {count,more}=result.workQueue[group];
             const card=text('button','',workCards,'admin-work-queue-card');card.type='button';card.dataset.workCategory=group;
@@ -999,7 +1018,7 @@ async function overview(){
         }
         if(Object.values(result.workQueue).some(entry=>entry.more))text('p','Counts cover the latest loaded results. Open a list to check more pages.',work,'teacher-note');
         const actionableCount=result.workQueue.ready.count+result.workQueue.activation.count;
-        const queueBadge=$('adminQueueBadge');queueBadge.textContent=String(actionableCount);
+        const queueBadge=$('adminQueueBadge');queueBadge.textContent=String(actionableCount)+(result.workQueue.ready.more||result.workQueue.activation.more?'+':'');
         queueBadge.setAttribute('aria-label',` ${actionableCount} ready for review or activation in the loaded results`);
         queueBadge.hidden=actionableCount===0;
         const applications=text('section','',host);applications.className='admin-pending-panel';
@@ -1017,13 +1036,13 @@ async function overview(){
             row.dataset.workCategory=application.workGroup||'awaiting';
             const initials=application.legalName?.trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>Array.from(part)[0]).join('').toLocaleUpperCase()||'T';
             const avatar=text('span',initials,row,'admin-queue-avatar');avatar.setAttribute('aria-hidden','true');
-            const identity=text('div','',row,'admin-queue-identity');text('strong',email||name,identity);text('small',email?name:'Email unavailable',identity);
+            const identity=text('div','',row,'admin-queue-identity');text('strong',name,identity);text('small',email||'Email unavailable',identity);
             text('span',application.stage,row,'admin-queue-status');
             const reviewLabel=application.workGroup==='ready'?'Review':'Open';
             const review=text('button',reviewLabel,row,'secondary');review.type='button';review.setAttribute('aria-label',reviewLabel+' '+(email||name));review.addEventListener('click',async ()=>{if(application.workGroup){await openApplicationQueue(application.workGroup,application.id);return;}if(!(await canLeaveDetail()))return;applicationQueue=false;$('accountRole').value='teacher';$('accountStatusFilter').value='pending';$('adminAccountSearch').value='';cursors=[null];await showAdminView('accounts',false,application.id);if(!adminNavigationPending)task(async()=>{await accounts();await openAccount(application.id);},'Application loaded.','Loading teacher application…');});
         }
         const pendingCount=result.pendingTeacherCount+(result.morePendingTeachers?'+':'');
-        const open=text('button','View pending accounts ('+pendingCount+')',queueHeading,'admin-queue-view-all');open.type='button';open.addEventListener('click',async ()=>{if(!(await canLeaveDetail()))return;applicationQueue=false;$('accountRole').value='teacher';$('accountStatusFilter').value='pending';$('adminAccountSearch').value='';cursors=[null];(await showAdminView('accounts',true));task(()=>accounts(),'','Loading pending teacher accounts…');});
+        const open=text('button','View all ('+pendingCount+')',queueHeading,'admin-queue-view-all');open.type='button';open.setAttribute('aria-label','View all pending teacher accounts ('+pendingCount+')');open.addEventListener('click',async ()=>{if(!(await canLeaveDetail()))return;applicationQueue=false;$('accountRole').value='teacher';$('accountStatusFilter').value='pending';$('adminAccountSearch').value='';cursors=[null];(await showAdminView('accounts',true));task(()=>accounts(),'','Loading pending teacher accounts…');});
         const decisions=text('section','',host,'admin-decision-preview');
         const decisionHeading=text('header','',decisions,'admin-activity-heading');const decisionTitle=text('h2',dashboard?'Recent decisions':'Decision activity',decisionHeading);
         const historyIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');historyIcon.setAttribute('viewBox','0 0 24 24');historyIcon.setAttribute('aria-hidden','true');historyIcon.innerHTML='<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>';decisionTitle.prepend(historyIcon);

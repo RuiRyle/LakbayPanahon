@@ -1318,3 +1318,135 @@ body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin
         margin-bottom: .3rem;
     }
 }
+
+/* Administrator navigation and task overview */
+.admin-workspace #adminNavigation .admin-nav-group {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    color: #b1cbd4;
+    font-size: .74rem;
+    letter-spacing: .1em;
+}
+#adminNavigation .admin-nav-group::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #365464;
+}
+.admin-workspace.lakbay-theme #adminNavigation .teacher-tabs a[data-teacher-tab] {
+    min-height: 50px;
+    padding: .7rem;
+    font-size: .94rem;
+    line-height: 1.35;
+    border-radius: 12px;
+    text-align: start;
+}
+#adminNavigation .teacher-tabs a svg { flex: 0 0 1.25rem; color: #9ecbc9; }
+#adminNavigation .teacher-tabs a[aria-current] svg { color: #ffdf9f; }
+.admin-workspace.lakbay-theme #adminNavigation .teacher-tabs a[aria-current="page"] {
+    border-color: #8d8663;
+    background: linear-gradient(105deg,#364b42,#163945);
+    box-shadow: inset 4px 0 #f4ce80;
+    color: #ffe2a8;
+}
+#adminNavigation #adminQueueBadge:not([hidden]) {
+    flex: none;
+    margin-inline-start: auto;
+    padding: .2rem .45rem;
+    background: #f7d692;
+    color: #112a3a;
+    font-weight: 800;
+    border-radius: 999px;
+}
+#adminNavigation a:focus-visible, #adminOverview :is(button,a):focus-visible {
+    outline: 3px solid #ffdb92;
+    outline-offset: 3px;
+}
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-welcome {
+    background: linear-gradient(95deg,#102838 8%,#123540f5 38%,#12354033 95%),
+        var(--desk-coast) right center / cover #123243;
+}
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem;
+    inline-size: auto;
+}
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :is(.workspace-hero-secondary,.system-dashboard-action) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .65rem .9rem;
+    border: 1px solid #60858d;
+    border-radius: 12px;
+    color: #ecf6f5;
+    background: #102d3edb;
+    font: 650 .9rem/1.4 system-ui,sans-serif;
+    text-decoration: none;
+}
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :is(.workspace-hero-secondary,.system-dashboard-action):hover {
+    background: #25515b;
+    border-color: #a2cdc9;
+}
+#adminOverview .admin-work-queue { container-type: inline-size; }
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card {
+    padding: clamp(16px, 1.6vw, 24px);
+    border-radius: 16px;
+    gap: .6rem .8rem;
+    text-align: start;
+}
+#adminOverview .admin-work-queue-card[data-has-items="false"] {
+    --queue-accent: #bdd4de;
+}
+#adminOverview .admin-queue-row {
+    grid-template-columns: 42px minmax(0,1fr) auto;
+    gap: .4rem .8rem;
+    background: #102c3c;
+    border: 1px solid #365869;
+    padding: .9rem;
+    border-radius: 14px;
+}
+#adminOverview .admin-queue-avatar {
+    grid-area: 1/1/3/2;
+    background: #214c52;
+    border: 1px solid #547e7b;
+    color: #c4efe0;
+}
+#adminOverview .admin-queue-identity { grid-area: 1/2; min-width: 0; }
+#adminOverview .admin-queue-identity strong { font-size: 1rem; }
+#adminOverview .admin-queue-identity small { font-size: .86rem; color: #bed3dd; }
+body.admin-workspace[data-admin-view="overview"] #admin-main .admin-queue-row .admin-queue-status {
+    grid-area: 2/2;
+    justify-self: start;
+    font-size: .8rem;
+    white-space: normal;
+}
+#adminOverview .admin-queue-row button { grid-area: 1/3/3/4; font-size: .9rem; }
+@container (max-width: 780px) {
+    #adminOverview .admin-work-queue-cards { grid-template-columns: 1fr; }
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card {
+        grid-template-columns: 2.35rem minmax(0,1fr) auto;
+        grid-template-rows: auto auto;
+    }
+    #adminOverview .admin-work-queue-card .admin-dashboard-queue-icon { grid-area: 1/1/3/2; }
+    #adminOverview .admin-work-queue-card .admin-work-queue-label { grid-area: 1/2; margin: 0; }
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-hint { grid-area: 2/2; }
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-count { grid-area: 1/3/3/4; }
+    #adminOverview .admin-work-queue-card .admin-work-queue-arrow { display: none; }
+}
+@media(max-width: 640px) {
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions > * { width: 100%; justify-content: center; }
+    #adminOverview .admin-queue-row { grid-template-columns: minmax(0,1fr) auto; }
+    #adminOverview .admin-queue-avatar { display: none; }
+    #adminOverview .admin-queue-identity { grid-area: 1/1/2/3; }
+    body.admin-workspace[data-admin-view="overview"] #admin-main .admin-queue-row .admin-queue-status { grid-area: 2/1; }
+    #adminOverview .admin-queue-row button { grid-area: 2/2; }
+}
+@media(prefers-reduced-motion:no-preference) {
+    body:not(.lakbay-reduce-motion) :is(#adminNavigation .teacher-tabs a,#adminOverview .admin-work-queue-card) {
+        transition: translate .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    body:not(.lakbay-reduce-motion) #adminOverview .admin-work-queue-card:hover { translate: 0 -2px; }
+}
