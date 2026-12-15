@@ -1229,7 +1229,7 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const branding=node('div',null,header,'teacher-payment-brand');
     node('span',null,branding,'teacher-payment-brand-mark').setAttribute('aria-hidden','true');
     const headerCopy=node('div',null,branding);
-    const heading=node('h3',renderDetails?'Subscription checkout':'Xendit test checkout',headerCopy);
+    const heading=node('h3','Subscription checkout',headerCopy);
     heading.id='teacherPaymentHeading';
     heading.tabIndex=-1;
     dialog.setAttribute('aria-labelledby',heading.id);
@@ -1247,11 +1247,11 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const benefits=node('ul',null,planTerms,'teacher-payment-benefits');
     node('li','Up to 5 active classes',benefits);
     node('li','CSV downloads and printable reports',benefits);
-    if(!renderDetails)node('p','Simulated monthly subscription. No real charges.',planTerms,'teacher-payment-terms');
+    node('p','Test mode · No real charges',planTerms,'teacher-payment-terms');
     const checkout=node('div',null,layout,'teacher-payment-checkout');
     const paymentHeader=node('div',null,checkout,'teacher-payment-card-header');
     node('span',null,paymentHeader,'teacher-payment-card-icon').setAttribute('aria-hidden','true');
-    node('h4',renderDetails?'Card details':'Card payment via Xendit',paymentHeader);
+    node('h4','Payment method',paymentHeader);
     const networks=node('ul',null,paymentHeader,'teacher-payment-networks');
     networks.setAttribute('aria-label','Accepted cards');
     for(const network of ['Visa','Mastercard','JCB']){
@@ -1266,44 +1266,35 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const paymentDetails=node('div',null,checkout,'teacher-payment-details');
     const receipt=node('section',null,dialog,'teacher-payment-receipt');
     receipt.hidden=true;
-    let syncPaymentForm;
-    if(renderDetails){
-        syncPaymentForm=renderDetails(paymentDetails,async()=>{
-            close.disabled=true;
-            try {
-                const plan=await continuePayment();
-                if(!plan?.sandboxPremium)throw Object.assign(Error('Payment is still unconfirmed.'),{code:'payment-unconfirmed'});
-                layout.hidden=true;
-                receipt.hidden=false;
-                const resultHeader=node('div',null,receipt,'teacher-payment-receipt-header');
-                const mark=node('span','✓',resultHeader,'teacher-payment-success-mark');
-                mark.setAttribute('aria-hidden','true');
-                const title=node('h4','Teacher Lakbay Plus is active',resultHeader);
-                title.tabIndex=-1;
-                node('p','You can now manage up to five active classes and download reports.',resultHeader);
-                const renewal=new Intl.DateTimeFormat('en-PH',{dateStyle:'long',timeZone:'Asia/Manila'}).format(plan.sandbox.periodEnd);
-                const receiptDetails=node('dl',null,receipt,'teacher-payment-receipt-details');
-                const payment=plan.sandbox.history?.find(item=>item.status==='paid');
-                if(payment){
-                    const amount=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(payment.amount/100);
-                    node('dt','Payment Amount',receiptDetails);
-                    node('dd',amount,receiptDetails);
-                }
-                node('dt','Next Billing Date',receiptDetails);
-                node('dd',renewal,receiptDetails);
-                button('Done',receipt,dismissCheckout,false).classList.add('teacher-payment-receipt-done');
-                dialog.scrollTop=0;
-                title.focus();
-            } finally {close.disabled=false;}
-        });
-    }else{
-        node('p','Continue to Xendit and use test card details only.',paymentDetails,'teacher-payment-hint');
-        const proceed=button('Continue to Xendit',paymentDetails,()=>{
-            dialog.close();
-            void continuePayment();
-        },false);
-        proceed.classList.add('teacher-payment-primary');
-    }
+    const syncPaymentForm=renderDetails(paymentDetails,async()=>{
+        close.disabled=true;
+        try {
+            const plan=await continuePayment();
+            const publicTest=plan?.hostedTest==='public'&&plan.sandbox?.state==='active';
+            if(!publicTest&&!plan?.sandboxPremium)throw Object.assign(Error('Payment is still unconfirmed.'),{code:'payment-unconfirmed'});
+            layout.hidden=true;
+            receipt.hidden=false;
+            const resultHeader=node('div',null,receipt,'teacher-payment-receipt-header');
+            const mark=node('span','✓',resultHeader,'teacher-payment-success-mark');
+            mark.setAttribute('aria-hidden','true');
+            const title=node('h4',publicTest?'Test subscription confirmed':'Teacher Lakbay Plus is active',resultHeader);
+            title.tabIndex=-1;
+            node('p',publicTest?'Your test payment succeeded. Your current plan stays the same.':'You can now manage up to five active classes and download reports.',resultHeader);
+            const renewal=new Intl.DateTimeFormat('en-PH',{dateStyle:'long',timeZone:'Asia/Manila'}).format(plan.sandbox.periodEnd);
+            const receiptDetails=node('dl',null,receipt,'teacher-payment-receipt-details');
+            const payment=plan.sandbox.history?.find(item=>item.status==='paid');
+            if(payment){
+                const amount=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(payment.amount/100);
+                node('dt','Payment Amount',receiptDetails);
+                node('dd',amount,receiptDetails);
+            }
+            node('dt','Next Billing Date',receiptDetails);
+            node('dd',renewal,receiptDetails);
+            button('Done',receipt,dismissCheckout,false).classList.add('teacher-payment-receipt-done');
+            dialog.scrollTop=0;
+            title.focus();
+        } finally {close.disabled=false;}
+    });
     async function dismissCheckout() {
         if(!dialog.open||close.disabled||dialog.hasAttribute('data-closing'))return;
         dialog.setAttribute('data-closing','');
@@ -1330,8 +1321,8 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     });
     const upgrade=button(label,parent,()=>{
         if(dialog.open)return;
-        syncPaymentForm?.();
         dialog.showModal();
+        syncPaymentForm?.();
         dialog.scrollTop=0;
         heading.focus({preventScroll:true});
     },false);
@@ -1340,7 +1331,7 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
         if(!dialog.open&&receipt.hidden&&upgrade.isConnected&&!upgrade.disabled)upgrade.focus({preventScroll:true});
     }
     dialog.addEventListener('close',()=>{
-        if(!receipt.hidden)onComplete?.();
+        if(!receipt.hidden||dialog.dataset.embedded)onComplete?.();
         else {
             restoreCheckoutFocus();
             requestAnimationFrame(()=>{
@@ -1352,6 +1343,7 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     return upgrade;
 }
 async function renderMyPlan(generation = epoch, focusTarget = null) {
+    if(planPanel.querySelector('.teacher-payment-dialog[open]'))return;
     planOverviewDetails.replaceChildren();
     planDetails.replaceChildren();
     if (!teacherPlan?.enabled) {
@@ -1557,10 +1549,8 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         const order=billing.provider==='xendit'?billing:null;
         const state=order?.state??'free';
         const details={
-            checkout:['Checkout in progress',order?.channel==='CARDS'||!order?.sessionId
-                ?'Finish checkout in the Xendit tab, then return here.'
-                :'Card checkout will be available once the previous checkout expires.'],
-            pending:['Confirming payment','You can close the checkout tab. Your plan will update here when Xendit confirms your payment.'],
+            checkout:['Checkout in progress','Complete your test payment in the subscription form.'],
+            pending:['Confirming payment','Your plan will update here when Xendit confirms your payment.'],
             active:teacherPlan.hostedTest==='public'
                 ?['Test subscription confirmed','Your test payment was successful. Your regular LakbayPanahon plan stays the same.']
                 :['Teacher Lakbay Plus is active','You can now create up to five active classes and download CSV reports.'],
@@ -1578,57 +1568,35 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
             feedback=node('p',details[state][1],copy);
             planDetails.prepend(notice);
         }
-        const url=order?.state==='checkout'&&order.channel==='CARDS'&&order.expiresAt>Date.now()?order.checkoutUrl:null;
         const retryPayment=['initial_failed','past_due'].includes(state);
-        const canStart=!premium&&(!order||state==='expired'||retryPayment||state==='checkout'&&!order.sessionId);
-        if(url) {
-            const resume=node('a','Resume test checkout',premiumActions,'teacher-plan-checkout-link');
-            resume.href=url;
-            resume.target='_blank';
-            resume.rel='noopener noreferrer';
-        }
-        if(canStart&&!url){
-            const checkoutNote=node('p',null,premiumActions,'teacher-plan-checkout-note');
-            checkoutNote.setAttribute('role','status');
-            checkoutNote.hidden=true;
-            const upgrade=cardCheckout(premiumActions,retryPayment?'Retry test checkout':'Open test checkout',async()=>{
-                // Open the tab during the click to avoid triggering the browser popup blocker.
-                const checkout=window.open('about:blank','_blank');
-                if(checkout){
-                    checkout.opener=null;
-                    checkout.document.title='Opening Xendit checkout';
-                    checkout.document.body.textContent='Opening Xendit checkout…';
-                }
-                upgrade.disabled=true;
-                checkoutNote.hidden=false;
-                checkoutNote.textContent='Opening secure checkout…';
-                try {
-                    const result=await billingClient.teacherPlanRequest({action:'xenditTestBilling',operation:'start'});
-                    if(!result.checkoutUrl)throw Error('Xendit checkout is unavailable.');
-                    if(generation!==epoch){
-                        checkout?.close();
-                        return;
-                    }
-                    if(checkout&&!checkout.closed)checkout.location.replace(result.checkoutUrl);
-                    else window.location.assign(result.checkoutUrl);
-                } catch(error) {
-                    checkout?.close();
-                    const code=workspaceErrorCode(error);
-                    if(code==='unauthenticated')checkoutNote.textContent='Your session ended. Sign in again before subscribing.';
-                    else if(['aborted','failed-precondition'].includes(code))checkoutNote.textContent=error.message;
-                    else checkoutNote.textContent='Could not open checkout. Try again from My Plan.';
-                    upgrade.disabled=false;
-                }
+        const legacyCheckout=state==='checkout'&&order.sessionId&&!order.embedded;
+        if(legacyCheckout){
+            feedback.textContent='Your earlier checkout is still open. Wait for it to expire before starting a new payment.';
+        }else if(!premium&&!billingClient.embeddedTestCheckout&&['free','expired','initial_failed','past_due','checkout'].includes(state)){
+            node('p','Test checkout is being updated. Refresh My Plan in a few minutes.',premiumActions,'teacher-plan-request-status');
+        }else if(!premium&&(!order||state==='expired'||retryPayment||state==='checkout')){
+            const {embeddedCardForm}=await import('./teacher-xendit-checkout.js');
+            if(generation!==epoch||!summary.isConnected)return;
+            const request=operation=>billingClient.teacherPlanRequest({action:'xenditTestBilling',operation});
+            const label=state==='checkout'?'Resume test checkout':retryPayment?'Retry test checkout':'Open test checkout';
+            cardCheckout(premiumActions,label,async()=>{
+                await request('status');
+                const latest=await billingClient.loadTeacherPlan();
+                if(generation!==epoch||!summary.isConnected)return;
+                teacherPlan=latest;
+                return latest;
+            },embeddedCardForm(()=>request('startEmbedded')),()=>{
+                if(generation===epoch&&summary.isConnected)syncPlanControls();
             });
-        }else if(!url&&state==='pending'){
+            premiumActions.querySelector('dialog').dataset.embedded='true';
+        }else if(state==='pending'){
             node('p','Confirming your payment…',premiumActions,'teacher-plan-request-status');
-        }else if(!url&&state==='checkout'){
-            node('p','Wait for your previous checkout to expire before subscribing again.',premiumActions,'teacher-plan-request-status');
         }
         if(order?.sessionId&&feedback){
             const keepChecking=['checkout','pending','active','past_due'].includes(state);
             const check=async()=>{
                 if(!feedback?.isConnected||generation!==epoch||location.hash!=='#teacher-plan')return;
+                if(premiumActions.querySelector('dialog[open]'))return;
                 try {
                     await billingClient.teacherPlanRequest({action:'xenditTestBilling',operation:'status'});
                     feedback.textContent=details[state][1];

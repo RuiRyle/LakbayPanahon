@@ -38,7 +38,7 @@ test('hosted test checkout grants access only for a successful matching Xendit c
                 assert.equal(body.subscription.immediate_payment,true);
                 assert.ok(Date.parse(body.subscription.schedule.anchor_date)>Date.parse(body.expires_at));
                 session={...body,status:'ACTIVE',payment_session_id:'ps-test-'+checkoutCount,recurring_plan_id:'repl-test',
-                    payment_link_url:'https://dev.xen.to/test-checkout'};
+                    ...(body.mode==='COMPONENTS'?{components_sdk_key:'temporary-test-key'}:{payment_link_url:'https://dev.xen.to/test-checkout'})};
             }
             const path=new URL(url).pathname;
             const response=path.endsWith('/cycles')?{data:cycles}:path.startsWith('/recurring/plans/')
@@ -121,4 +121,18 @@ test('hosted test checkout grants access only for a successful matching Xendit c
     cycles=[{...cycle,scheduled_timestamp:new Date(now).toISOString()}];
     await handler(uid,identity,status);
     assert.ok(sandboxAccessUntil(subscription(),now)>now,'a matching payment restores Plus');
+    now=subscription().periodEnd+1;
+    const embedded={operation:'startEmbedded'};
+    const result=await handler(uid,identity,embedded);
+    assert.equal(session.mode,'COMPONENTS');
+    assert.equal(session.session_type,'SUBSCRIPTION');
+    assert.deepEqual(session.components_configuration.origins,['https://lakbaypanahon.web.app']);
+    assert.deepEqual(result,{componentsSdkKey:'temporary-test-key'});
+    assert.equal(subscription().embedded,true);
+    assert.equal(subscription().checkoutUrl,undefined);
+    assert(!JSON.stringify(subscription()).includes('temporary-test-key'));
+    assert.deepEqual(await handler(uid,identity,embedded),result);
+    assert.equal(checkoutCount,4,'resuming an embedded checkout reuses the subscription');
+    assert.deepEqual(await handler(uid,identity,status),{available:true,state:'checkout'});
+    await assert.rejects(handler(uid,identity,start),/still open/);
 });

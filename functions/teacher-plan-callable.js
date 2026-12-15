@@ -16,7 +16,8 @@ function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, san
     }
     const sandbox = sandboxEnabled ? teacherBillingSandbox({db,HttpsError,isApprovedTeacher}) : null;
     const xendit = sandboxEnabled || hostedTestEnabled
-        ? teacherXenditTest({db,HttpsError,isApprovedTeacher,key:xenditTestKey}) : null;
+        ? teacherXenditTest({db,HttpsError,isApprovedTeacher,key:xenditTestKey,
+            checkoutOrigin:sandboxEnabled?'http://127.0.0.1:4173':'https://lakbaypanahon.web.app'}) : null;
     const testerRef = uid => db.doc(`teacherCheckoutTesters/${uid}`);
 
     async function listSubscriptions(actorId, {source, cursor = null}) {

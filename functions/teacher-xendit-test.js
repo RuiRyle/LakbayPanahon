@@ -50,7 +50,7 @@ function checkoutURL(value) {
     } catch { return null; }
 }
 
-function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,request=fetch,now=Date.now}) {
+function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,checkoutOrigin='https://lakbaypanahon.web.app',request=fetch,now=Date.now}) {
     if (!/^xnd_development_\S+$/.test(key??'')) return null;
     async function api(path,body) {
         try {
@@ -83,7 +83,8 @@ function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,request=fetch,no
             const {state}=await refreshSubscription(existing,ref);
             return {available:true,state};
         }
-        if(operation!=='start')throw new HttpsError('invalid-argument','Invalid test checkout action.');
+        const embedded=operation==='startEmbedded';
+        if(!embedded&&operation!=='start')throw new HttpsError('invalid-argument','Invalid test checkout action.');
         if(channel!=='CARDS')throw new HttpsError('invalid-argument','Choose a credit or debit card to continue.');
 
         let checked;
@@ -114,7 +115,10 @@ function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,request=fetch,no
                         throw new HttpsError('aborted','Your subscription changed. Try again to refresh its status.');
                     }
                     const url=checkoutURL(previous.checkoutUrl);
-                    if(checked.sessionStatus==='ACTIVE'&&previous.channel==='CARDS'&&url&&previous.expiresAt>start)return url;
+                    if(checked.sessionStatus==='ACTIVE'&&previous.channel==='CARDS'&&previous.expiresAt>start){
+                        if(embedded&&checked.componentsSdkKey)return {componentsSdkKey:checked.componentsSdkKey};
+                        if(!embedded&&url)return {checkoutUrl:url};
+                    }
                     if(!checked.canReplace&&!['EXPIRED','CANCELED'].includes(checked.sessionStatus)){
                         throw new HttpsError('failed-precondition','Your previous checkout is still open or confirming. Check its status before starting another.');
                     }
@@ -126,27 +130,32 @@ function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,request=fetch,no
                 history:previous?.history??[],revision:(previous?.revision??0)+1});
             return null;
         });
-        if(choice)return {checkoutUrl:choice};
+        if(choice)return choice;
 
         const expiresAt=start+30*60000;
         const anchor=nextMonth(start,Math.min(monthDay(start),28));
         // Use an app-specific customer reference and synthetic details for Test Mode.
         const session=await api('/sessions',{
             reference_id:reference,customer:{reference_id:reference,type:'INDIVIDUAL',individual_detail:{given_names:'Test Teacher'}},
-            session_type:'SUBSCRIPTION',mode:'PAYMENT_LINK',currency:'PHP',country:'PH',amount,
+            session_type:'SUBSCRIPTION',mode:embedded?'COMPONENTS':'PAYMENT_LINK',currency:'PHP',country:'PH',amount,
+            ...(embedded?{components_configuration:{origins:[checkoutOrigin]}}:{}),
             allowed_payment_channels:['CARDS'],
             description:'Teacher Lakbay Plus - Test Mode',expires_at:new Date(expiresAt).toISOString(),
             subscription:{schedule:{interval:'MONTH',interval_count:1,anchor_date:new Date(anchor).toISOString()},
                 immediate_payment:true,failed_cycle_action:'STOP'}
         });
         const url=checkoutURL(session.payment_link_url);
-        if(!url||!session.payment_session_id||!session.recurring_plan_id) {
-            throw new HttpsError('unavailable','Xendit did not return a test checkout link.');
+        if(!session.payment_session_id||!session.recurring_plan_id||(!embedded&&!url)) {
+            throw new HttpsError('unavailable','Xendit could not prepare the test subscription.');
         }
         await db.runTransaction(async tx=>{
             if((await tx.get(ref)).data()?.reference!==reference)throw new HttpsError('aborted','Checkout changed. Try again.');
-            tx.update(ref,{checkoutUrl:url,sessionId:session.payment_session_id,providerPlanId:session.recurring_plan_id,expiresAt,anchor});
+            tx.update(ref,{...(embedded?{embedded:true}:{checkoutUrl:url}),sessionId:session.payment_session_id,providerPlanId:session.recurring_plan_id,expiresAt,anchor});
         });
+        if(embedded){
+            if(!session.components_sdk_key)throw new HttpsError('unavailable','Embedded checkout is unavailable.');
+            return {componentsSdkKey:session.components_sdk_key};
+        }
         return {checkoutUrl:url};
     };
 
@@ -189,7 +198,8 @@ function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,request=fetch,no
             }
             const revision=current.revision+Number(Object.keys(changes).length>0);
             if(revision!==current.revision)tx.update(ref,{...changes,revision});
-            return {state:changes.state??current.state,revision,sessionStatus:session.status};
+            return {state:changes.state??current.state,revision,sessionStatus:session.status,
+                componentsSdkKey:record.embedded&&session.mode==='COMPONENTS'?session.components_sdk_key:null};
         });
     }
 }

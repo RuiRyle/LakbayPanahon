@@ -39,6 +39,7 @@ function createApp({express,config,callables={},studentAccessConfig}){
   return res.json({
    siteKey:config.enabled?await studentAccessConfig():null,
    testCheckoutEnabled:config.teacherTestCheckout===true,
+   embeddedTestCheckout:config.teacherTestCheckout===true,
    publicTestCheckoutSupported:config.teacherTestCheckout===true
   });
  });

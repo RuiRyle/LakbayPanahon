@@ -2824,12 +2824,12 @@ body.teacher-workspace #teacher-plan .teacher-plan-sandbox-actions { display: fl
 .teacher-plan-checkout-link:hover { background: #2c4e56; }
 .teacher-plan-checkout-link:focus-visible { outline: 2px solid #f5d99b; outline-offset: 3px; }
 body.teacher-workspace .teacher-payment-dialog {
-    --lp-text: #19332d;
-    --lp-muted: #3c554d;
+    --lp-text: #142e43;
+    --lp-muted: #40566a;
     --checkout-control-border: #859b91;
     --checkout-focus: #205d49;
     box-sizing: border-box;
-    width: min(52rem, calc(100% - 2rem));
+    width: min(57rem, calc(100% - 2rem));
     max-height: calc(100dvh - 2rem);
     padding: 0;
     overflow: auto;
@@ -2837,7 +2837,7 @@ body.teacher-workspace .teacher-payment-dialog {
     scroll-padding-block: 5rem 1rem;
     border: 1px solid #a89975;
     border-radius: 22px;
-    background: radial-gradient(ellipse at 0 100%,#e5eae1,transparent 55%),#f8f3e8;
+    background: #f4f1e9;
     color: var(--lp-text);
     color-scheme: light;
     box-shadow: 0 24px 70px #06101aa6;
@@ -2879,7 +2879,7 @@ body.teacher-workspace .teacher-payment-dialog {
 #teacher-plan .teacher-payment-header button:hover:not(:disabled) { background: #273e4e; transform: none; }
 .teacher-payment-layout {
     display: grid;
-    grid-template-columns: minmax(0,.86fr) minmax(0,1.14fr);
+    grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr);
     align-items: start;
     gap: clamp(.85rem,2.6vw,1.35rem);
     padding: clamp(.85rem,3vw,1.55rem);
@@ -2889,7 +2889,7 @@ body.teacher-workspace .teacher-payment-dialog {
     overflow: hidden;
     border: 1px solid #b9a577;
     border-radius: 16px;
-    background: #eee7d7;
+    background: #fffaf0;
     box-shadow: 0 9px 22px #3b39251c;
 }
 .teacher-payment-order-hero {
@@ -2911,7 +2911,7 @@ body.teacher-workspace .teacher-payment-dialog {
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: linear-gradient(0deg,#102a37 7%,#102a37a3 49%,#102a3729),
+    background: linear-gradient(0deg,#091d30 4%,#0a2035cf 44%,#102a3729),
         url('../assets/landing/hero-coastal-dawn.webp') center / cover no-repeat;
 }
 .teacher-payment-order-hero::after {
@@ -2985,6 +2985,76 @@ body.teacher-workspace .teacher-payment-dialog {
 }
 .teacher-payment-networks img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .teacher-payment-details { display: grid; gap: .75rem; min-width: 0; }
+#teacher-plan .teacher-payment-dialog :is(h3,h4,p,ul) { margin: 0; }
+#teacher-plan .teacher-payment-benefits { color: #233f53; font-size: .97rem; line-height: 1.5; gap: .65rem; }
+#teacher-plan .teacher-payment-terms { border-top: 1px solid #d7cbb2; padding-top: .8rem; font-weight: 650; }
+.teacher-payment-details > div:empty { display: none; }
+.teacher-payment-dialog :is(.teacher-payment-checkout,.teacher-payment-details) { grid-template-columns: minmax(0,1fr); }
+.teacher-payment-dialog .teacher-payment-card-header { display: flex; flex-wrap: wrap; align-items: center; }
+.teacher-payment-dialog .teacher-payment-card-icon { align-self: center; background: #e6eff4; }
+#teacher-plan .teacher-payment-dialog .teacher-payment-networks { margin-inline-start: auto; gap: .3rem; }
+.teacher-payment-dialog .teacher-payment-networks li { width: 2.8rem; height: 1.85rem; }
+.teacher-payment-dialog .teacher-payment-hint { text-align: center; }
+.teacher-xendit-fields {
+    min-width: 0;
+    --xendit-color-primary: #174d70;
+    --xendit-color-text: #162f42;
+    --xendit-color-text-secondary: #40566a;
+    --xendit-color-text-placeholder: #526679;
+    --xendit-color-border: #788c9b;
+    --xendit-color-background: #fff;
+    --xendit-color-danger: #982e24;
+}
+#teacher-plan .teacher-xendit-fields :is(input.xendit-form-field-inner,button.xendit-dropdown) {
+    background: #fff;
+    color: #162f42;
+    border: 1px solid #788c9b;
+    border-radius: 7px;
+    box-shadow: none;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 1rem;
+}
+#teacher-plan .teacher-xendit-fields :is(input.xendit-form-field-inner,button.xendit-dropdown):focus-visible {
+    outline: 2px solid #174d70;
+    outline-offset: -2px;
+}
+#teacher-plan .teacher-xendit-fields input[aria-invalid="true"] { border-color: #982e24; }
+#teacher-plan .teacher-xendit-fields .xendit-input-phone { gap: .4rem; }
+#teacher-plan .teacher-xendit-fields .xendit-form-field-inner { box-sizing: border-box; }
+#teacher-plan .teacher-xendit-fields .xendit-channel-form-field { min-width: 0; }
+#teacher-plan .teacher-xendit-fields input::placeholder { color: #526679; opacity: 1; }
+#teacher-plan .teacher-xendit-fields input[type="checkbox"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+}
+#teacher-plan .teacher-xendit-fields .xendit-form-simulation-trigger {
+    min-height: 34px;
+    padding: .35rem .6rem;
+    border: 1px solid #91a6b7;
+    background: #eef4f8;
+    color: #173c56;
+    box-shadow: none;
+}
+@media (min-width: 761px) {
+    .teacher-payment-order { position: sticky; top: 6rem; }
+}
+@media (max-width: 760px) {
+    .teacher-payment-layout { grid-template-columns: minmax(0,1fr); }
+    .teacher-payment-order-hero { min-height: 0; }
+}
+@media (max-width: 480px) {
+    body.teacher-workspace .teacher-payment-dialog { width: calc(100% - 1rem); max-width: calc(100% - 1rem); }
+    .teacher-payment-dialog .teacher-payment-layout { padding: .6rem; gap: .65rem; }
+    .teacher-payment-dialog .teacher-payment-checkout { padding: .8rem; }
+    .teacher-payment-dialog .teacher-payment-card-icon { display: none; }
+    #teacher-plan .teacher-payment-checkout h4 { font-size: 1rem; }
+    .teacher-payment-dialog .teacher-payment-networks li { width: 2.1rem; height: 1.45rem; }
+}
+.teacher-payment-details > [hidden] { display: none !important; }
 #teacher-plan .teacher-payment-checkout h4 { color: var(--lp-text); font: 600 1.12rem/1.25 var(--plan-sans); }
 #teacher-plan .teacher-payment-dialog :is(button,input,select,summary):focus-visible { outline: 2px solid var(--checkout-focus); outline-offset: 2px; }
 #teacher-plan .teacher-payment-header button:focus-visible { outline-color: #f5d488; }

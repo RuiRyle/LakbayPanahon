@@ -6,6 +6,7 @@ import {verifyAppCheck} from './app-verification.js';
 import {studentAccessEndpoint as serviceURL} from './student-access-configuration.js';
 const sandboxAvailable = firebaseEnvironment?.mode === 'emulator' && firebaseEnvironment.studentAccess === true;
 export const xenditTestAvailable = sandboxAvailable && firebaseEnvironment.xenditTest === true;
+export let embeddedTestCheckout = xenditTestAvailable;
 
 async function hostedTestAvailable(uid, publicTestEnabled) {
     try {
@@ -15,6 +16,7 @@ async function hostedTestAvailable(uid, publicTestEnabled) {
         const response=await fetch(serviceURL+'/teacher-plan-config',{signal:AbortSignal.timeout(4000)});
         const config=response.ok?await response.json():null;
         if(config?.testCheckoutEnabled!==true)return false;
+        embeddedTestCheckout=config.embeddedTestCheckout===true;
         if(designated)return 'designated';
         return config.publicTestCheckoutSupported===true?'public':false;
     } catch {
@@ -86,7 +88,7 @@ export async function teacherPlanRequest(data) {
     }
     if (auth.currentUser !== user) throw Error('Your session changed. Sign in again.');
     const service = emulator ? functions : getFunctions(app, serviceURL);
-    const hostedCheckout = data.action==='xenditTestBilling'&&data.operation==='start';
+    const hostedCheckout = data.action==='xenditTestBilling'&&['start','startEmbedded'].includes(data.operation);
     const result = await httpsCallable(service, 'teacherClassroomPlan', {timeout: hostedCheckout?40000:20000})(data);
     if (auth.currentUser !== user) throw Error('Your session changed. Sign in again.');
     return result.data;
