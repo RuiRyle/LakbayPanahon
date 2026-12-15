@@ -269,12 +269,19 @@
                     <div class="profile-details-groups">
                         <section aria-labelledby="profileNameDetailsTitle">
                             <h3 id="profileNameDetailsTitle">Your name</h3>
-                            <dl><div><dt>First name</dt><dd id="profilePageFirstName">&mdash;</dd></div><div><dt>Middle name</dt><dd id="profilePageMiddleName">&mdash;</dd></div><div><dt>Last name</dt><dd id="profilePageLastName">&mdash;</dd></div></dl>
+                            <dl>
+                                <div><dt>First name</dt><dd id="profilePageFirstName">&mdash;</dd></div>
+                                <div><dt>Middle name</dt><dd id="profilePageMiddleName">&mdash;</dd></div>
+                                <div><dt>Last name</dt><dd id="profilePageLastName">&mdash;</dd></div>
+                                <div hidden><dt>Suffix</dt><dd id="profilePageSuffix"></dd></div>
+                            </dl>
+                            <button id="profileFixName" type="button" class="begin-mission-button">Fix my name</button>
+                            <p role="status" class="profile-account-note"></p>
                         </section>
                         <section aria-labelledby="profileSignInDetailsTitle">
                             <h3 id="profileSignInDetailsTitle">Sign-in details</h3>
                             <dl><div><dt>Sign-in email</dt><dd id="profilePageEmail">&mdash;</dd></div><div><dt>Member since</dt><dd id="profilePageMemberSince">&mdash;</dd></div></dl>
-                            <p class="profile-account-note"><span class="interface-icon interface-icon--lock" aria-hidden="true"></span> Sign-in email can?t be edited here.</p>
+                            <p class="profile-account-note"><span class="interface-icon interface-icon--lock" aria-hidden="true"></span> You can’t change your sign-in email here.</p>
                         </section>
                     </div>
                 </section>

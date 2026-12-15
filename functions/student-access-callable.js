@@ -416,8 +416,130 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
         return { ...session, ...contact, ...(recoveryCode ? { recoveryCode } : {}) };
     }
 
+    function correctedName(data) {
+        const name = {};
+        for (const key of ['firstName', 'middleName', 'lastName']) {
+            if (data[key] !== undefined && typeof data[key] !== 'string') {
+                throw new HttpsError('invalid-argument', 'Check your name and try again.');
+            }
+            const value = typeof data[key] === 'string' ? data[key].trim().normalize('NFC').replace(/ +/g, ' ') : '';
+            if (!(key === 'middleName' && !value) &&
+                (value.length > 100 || !/^\p{L}[\p{L}\p{M}]*(?:[ '’\-]\p{L}[\p{L}\p{M}]*)*$/u.test(value))) {
+                throw new HttpsError('invalid-argument', 'Check your name. Use letters, spaces, hyphens or apostrophes.');
+            }
+            name[key] = value;
+        }
+        if (!['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'].includes(data.nameSuffix)) {
+            throw new HttpsError('invalid-argument', 'Pick a suffix or choose None.');
+        }
+        return {...name, nameSuffix:data.nameSuffix};
+    }
+
+    async function changeStudentName(request) {
+        const {data} = request;
+        const reviewing = data.action === 'review-student-name';
+        if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Please sign in again.');
+        const identity = reviewing ? await teacher(request) : request.auth;
+        const uid = reviewing ? data.studentUid : identity?.uid;
+        if (!identity || !validPathId(uid)) throw noClass();
+        const direct = data.action === 'fix-name-before-joining';
+        if (!reviewing && !direct && data.requestKey !== undefined &&
+            (typeof data.requestKey !== 'string' || !requestIdPattern.test(data.requestKey))) {
+            throw new HttpsError('invalid-argument','Please reopen the name form and try again.');
+        }
+        const profileRef = ref('users', uid);
+        const requestRef = ref('studentNameRequests', uid);
+        const alert = teacherId => ref('studentNameAlerts', teacherId).collection('items').doc(uid);
+        const requestId = data.requestKey ? digest('student-name:' + uid + ':' + data.requestKey) : randomBytes(16).toString('hex');
+        return db.runTransaction(async tx => {
+            const profile = (await tx.get(profileRef)).data();
+            if (!activeStudent(profile)) throw new HttpsError('permission-denied','This student account is unavailable.');
+            const old = (await tx.get(requestRef)).data();
+            const classId = data.classId;
+            if (!direct && !validPathId(classId)) throw noClass();
+            const stale = () => new HttpsError('failed-precondition', reviewing
+                ? 'The request or class membership changed. Reload the roster to see the latest details.'
+                : 'Your class or request has changed. Please reload the page.');
+            const member = direct ? null : (await tx.get(ref('classMembers', uid + '_' + classId))).data();
+            const currentName = [profile.firstName, profile.middleName, profile.lastName, profile.nameSuffix].filter(Boolean).join(' ');
+            if (direct) {
+                const join = (await tx.get(ref('classJoinRequests', uid))).data();
+                const memberships = await tx.get(db.collection('classMembers').where('userId', '==', uid));
+                if (memberships.docs.some(doc => doc.data().status === 'active') || join?.status === 'pending') throw stale();
+            } else {
+                if (!classMember(member, uid, classId) || !member.joinedAt?.isEqual) throw stale();
+                const joined = member.joinedAt;
+                // Older clients sent milliseconds. New clients preserve the full Firestore timestamp.
+                const matches = typeof data.joinedAt === 'number'
+                    ? joined.toMillis() === Math.floor(data.joinedAt)
+                    : joined.seconds === data.joinedAt?.seconds && joined.nanoseconds === data.joinedAt?.nanoseconds;
+                if (!matches) throw stale();
+            }
+            const sameEnrollment = !direct && old?.classId === classId && member.joinedAt.isEqual(old.joinedAt);
+            if (reviewing) {
+                await teacherClass(tx, classId, identity);
+                if (!sameEnrollment || old.teacherId !== identity.uid || old.id !== data.id ||
+                    !['approved','declined'].includes(data.decision)) throw stale();
+                if (old.status === data.decision && old.reviewedBy === identity.uid) return old.status;
+                if (old.status !== 'pending' || old.currentName !== currentName) throw stale();
+                const shared = ref('classes', classId).collection('classmates').doc(uid);
+                if (data.decision === 'approved') {
+                    const approvedName = correctedName(old.name);
+                    const appearance = (await tx.get(shared)).data();
+                    tx.update(profileRef, {...approvedName, updatedAt:timestamp()});
+                    if (appearance && !profile.displayName) tx.update(shared, {displayName:approvedName.firstName.slice(0,60)});
+                }
+                const decision = {status:data.decision, reviewedAt:timestamp(), reviewedBy:identity.uid};
+                tx.update(requestRef, decision);
+                tx.create(ref('studentNameHistory', old.id), {...old,...decision,studentUid:uid});
+                tx.delete(alert(identity.uid));
+                return decision.status;
+            }
+            const name = correctedName(data);
+            if (sameEnrollment && old.id === requestId) {
+                if (typeof data.reason !== 'string' || old.reason !== data.reason.trim() ||
+                    Object.keys(name).some(key => name[key] !== old.name[key])) throw stale();
+                return old.status;
+            }
+            if (sameEnrollment && old.status === 'pending') throw new HttpsError('already-exists', 'Your teacher already has your request.');
+            if (Object.keys(name).every(key => name[key] === (profile[key] || ''))) {
+                if (direct && data.previousName !== undefined && data.previousName !== currentName) return 'saved';
+                throw new HttpsError('invalid-argument', 'Change the part of your name that needs fixing first.');
+            }
+            if (data.previousName !== undefined && data.previousName !== currentName) throw stale();
+            if (direct) {
+                tx.update(profileRef, {...name, updatedAt:timestamp()});
+                if (old?.status === 'pending') {
+                    tx.delete(alert(old.teacherId));
+                    tx.delete(requestRef);
+                }
+                return 'saved';
+            }
+            const classroom = (await tx.get(ref('classes',classId))).data();
+            if (classroom?.status !== 'active' || !validPathId(classroom.teacherId) ||
+                !await approvedTeacher(tx,classroom.teacherId)) throw stale();
+            if (data.requestKey && (await tx.get(ref('studentNameHistory',requestId))).exists) throw stale();
+            const reason = typeof data.reason === 'string' ? data.reason.trim() : '';
+            if (!reason || reason.length > 200) throw new HttpsError('invalid-argument','Tell your teacher what needs fixing in 200 characters or less.');
+            if (old?.status === 'pending' && old.teacherId !== classroom.teacherId) tx.delete(alert(old.teacherId));
+            tx.set(requestRef, {id:requestId, name, currentName, reason, classId, teacherId:classroom.teacherId,
+                joinedAt:member.joinedAt, requestedAt:timestamp(), status:'pending'});
+            tx.set(alert(classroom.teacherId), {classId, id:requestId});
+            return 'pending';
+        });
+    }
+
     return async request => {
         const data = request.data;
+        if (['request-student-name','fix-name-before-joining','review-student-name'].includes(data?.action)) {
+            try {
+                return await changeStudentName(request);
+            } catch (error) {
+                if (error instanceof HttpsError) throw error;
+                console.error('Student name change failed:', error.code || 'internal');
+                throw new HttpsError('unavailable', 'Please check your connection and try again.');
+            }
+        }
         if (data?.action === 'classroom-teacher-name') {
             const uid = request.auth?.uid;
             const { classId, code } = data;

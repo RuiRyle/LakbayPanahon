@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase-config.js";
+import {openNameForm, nameStatus, studentFullName, watchStudentName} from './student-names.js';
 import { saveStudentAppearance } from "./classmate-appearance.js";
 import { collection, getDocs, getDocsFromServer, getDocFromServer, doc, onSnapshot, updateDoc, serverTimestamp, query, where }
     from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
@@ -49,11 +50,6 @@ export function loadAvatarCatalog(retry = false) {
 
 export function profileChanges(values, currentProfile = {}) {
     const changes = {};
-    for (const field of ["firstName", "middleName", "lastName"]) {
-        changes[field] = String(values[field] || "").trim();
-        if (changes[field].length > 100) throw new Error("Names must be 100 characters or fewer.");
-    }
-    if (!changes.firstName || !changes.lastName) throw new Error("Enter your first and last name.");
     const selected = values.avatarId || currentProfile.avatarId;
     if (selected && selected !== currentProfile.avatarId) {
         if (!studentAvatars.some(avatar => avatar.id === selected && avatar.status === "active")) throw new Error("Choose an available avatar from the list.");
@@ -148,6 +144,11 @@ function applyStudentIdentity(profile) {
         ? createdAt.toLocaleDateString("en-PH", {month:"long", year:"numeric"}) : "Not available";
     const pageFields={profilePageName:[profile.firstName||profile.name,profile.middleName,profile.lastName,profile.nameSuffix].filter(Boolean).join(' ')||'Student',profilePageFirstName:profile.firstName||'Not provided',profilePageMiddleName:profile.middleName||'Not provided',profilePageLastName:profile.lastName||'Not provided',profilePageEmail:profile.email||'Not available',profilePageMemberSince:memberSince};
     for(const [id,value] of Object.entries(pageFields)){const element=document.getElementById(id);if(element)element.textContent=value||'Not provided';}
+    const suffix = document.getElementById('profilePageSuffix');
+    if (suffix) {
+        suffix.textContent = profile.nameSuffix || '';
+        suffix.parentElement.hidden = !profile.nameSuffix;
+    }
     renderProfileLearningStats(profile);
     for (const id of ["topStudentName", "studentFirstName"]) {
         const element = document.getElementById(id);
@@ -496,7 +497,7 @@ export function syncStudentProfileOwner(uid) {
     const setup = document.getElementById('studentProfileSetup');
     if (setup) setup.hidden = true;
 }
-export function mountStudentProfile(initialProfile) {
+export function mountStudentProfile(initialProfile, classroom) {
     if (document.body.dataset.role !== "student" || !auth.currentUser) return;
     const uid = auth.currentUser.uid;
     syncStudentProfileOwner(uid);
@@ -534,12 +535,12 @@ export function mountStudentProfile(initialProfile) {
                 <div class="student-profile-preview" data-student-avatar aria-hidden="true"></div>
                 <figcaption>Avatar preview · My Profile and student menu</figcaption>
             </figure>
-            <p class="student-profile-intro">Change your name or pick an avatar.</p>
+            <p class="student-profile-intro">You can pick an avatar anytime. Your teacher checks name changes.</p>
             <fieldset class="student-profile-fields">
                 <legend class="student-profile-sr-only">Profile details</legend>
-                <label>First name<input name="firstName" autocomplete="given-name" maxlength="100" required autofocus></label>
-                <label><span>Middle name <small>(optional)</small></span><input name="middleName" autocomplete="additional-name" maxlength="100"></label>
-                <label>Last name<input name="lastName" autocomplete="family-name" maxlength="100" required></label>
+                <div class="student-saved-name">Your name<strong></strong></div>
+                <button type="button" class="begin-mission-button" data-fix-name>Fix my name</button>
+                <p role="status" data-name-status></p>
                 <label>Email<input name="email" type="email" readonly aria-describedby="profileEmailNote"></label>
                 <p id="profileEmailNote">Your sign-in email stays the same.</p>
             </fieldset>
@@ -547,7 +548,7 @@ export function mountStudentProfile(initialProfile) {
             <p id="studentProfileStatus" class="student-profile-status" role="status" aria-live="polite"></p>
             <div class="student-profile-actions">
                 <button type="button" class="student-profile-cancel">Cancel</button>
-                <button type="submit" class="begin-mission-button">Save Profile</button>
+                <button type="submit" class="begin-mission-button">Save avatar</button>
             </div>
         </form>`;
     document.body.append(dialog);
@@ -565,6 +566,24 @@ export function mountStudentProfile(initialProfile) {
     document.body.append(savedDialog);
     const savedDone = savedDialog.querySelector("button");
     const form = dialog.querySelector("form");
+    const fixButtons = [dialog.querySelector('[data-fix-name]'), document.getElementById('profileFixName')].filter(Boolean);
+    let nameDialog;
+    function showNameStatus(text, pending) {
+        for (const button of fixButtons) {
+            button.hidden = pending;
+            button.nextElementSibling.textContent = text;
+        }
+    }
+    for (const button of fixButtons) listen(button, 'click', () => {
+        nameDialog = openNameForm(profile, classroom, isCurrent, (values,result) => {
+            if (result === 'pending') showNameStatus('Sent! Your teacher will check your name. Look for an update in Notifications.',true);
+            else showNameStatus(nameStatus({status:result,name:values}),false);
+        });
+    });
+    const stopName = watchStudentName(uid, classroom, request => {
+        if (!isCurrent()) return;
+        showNameStatus(nameStatus(request),request?.status === 'pending');
+    }, () => showNameStatus('We couldn’t check your request. Reload the page to try again.',false));
     const status = dialog.querySelector("#studentProfileStatus");
     const grid = dialog.querySelector(".student-avatar-grid");
     const preview = dialog.querySelector(".student-profile-preview");
@@ -610,10 +629,10 @@ export function mountStudentProfile(initialProfile) {
             await renderStudentIdentity(profile, isCurrent);
             if (dialog.open) updatePreview();
             catalogStatus.textContent = studentAvatars.some(avatar => avatar.status === "active")
-                ? "" : "No avatars are available. You can still update your name.";
+                ? "" : "No avatars are available. You can still ask to fix your name.";
         } catch (error) {
             if (!isCurrent()) return;
-            catalogStatus.textContent = "Avatars could not load. You can still update your name.";
+            catalogStatus.textContent = "Avatars could not load. You can still ask to fix your name.";
             retryCatalog.hidden = false;
         }
     }
@@ -622,7 +641,7 @@ export function mountStudentProfile(initialProfile) {
     function updatePreview() {
         if (!isCurrent()) return;
         const avatar = studentAvatars.find(item => item.id === selectedAvatarId());
-        renderAvatarPortrait(preview, avatar, Array.from(form.elements.firstName.value.trim() || "Student")[0].toUpperCase());
+        renderAvatarPortrait(preview, avatar, Array.from(profile.firstName || "Student")[0].toUpperCase());
     }
     let profileOpener = null;
     let confirmingSave = false;
@@ -639,7 +658,10 @@ export function mountStudentProfile(initialProfile) {
         if (!isCurrent() || dialog.open) return;
         profileOpener = event?.currentTarget || document.activeElement;
         if (saving) { dialog.showModal(); return; }
-        for (const name of ["firstName", "middleName", "lastName", "email"]) form.elements[name].value = profile[name] || "";
+        form.querySelector('.student-saved-name strong').textContent = studentFullName(profile);
+        form.elements.email.value = profile.email || profile.username || '';
+        form.elements.email.closest('label').hidden = !profile.email;
+        dialog.querySelector('#profileEmailNote').hidden = !profile.email;
         if (catalogReady) {
             grid.querySelectorAll("input").forEach(input => { input.checked = false; });
             refreshAvatarChoices();
@@ -732,7 +754,7 @@ export function mountStudentProfile(initialProfile) {
     if(profileButton.closest('.topbar')&&!['quiz.html','chapter-challenge.html'].includes(route)){
         // Optional classroom updates must not delay profile or learning controls.
         void import('./student-notifications.js').then(({mountStudentNotifications})=>{
-            if(isCurrent())disposeNotifications=mountStudentNotifications(profileButton,isCurrent);
+            if(isCurrent())disposeNotifications=mountStudentNotifications(profileButton,isCurrent,classroom);
         }).catch(error=>{if(isCurrent())console.warn('Class notifications unavailable:',error.message);});
     }
     renderStudentIdentity(profile, isCurrent);
@@ -742,11 +764,16 @@ export function mountStudentProfile(initialProfile) {
         refreshSetupPrompt();
         // Keep an open form's draft intact while refreshing saved identity.
         renderStudentIdentity(profile, isCurrent);
-        if (dialog.open) updatePreview();
+        if (dialog.open) {
+            form.querySelector('.student-saved-name strong').textContent = studentFullName(profile);
+            updatePreview();
+        }
     }, error => { if (isCurrent()) console.warn("Student profile refresh unavailable:", error); });
     session.dispose = () => {
         events.abort();
         stop();
+        stopName();
+        nameDialog?.close();
         disposeNotifications();
         for (const modal of [dialog, savedDialog]) {
             if (modal.open) modal.close();

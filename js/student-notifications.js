@@ -1,6 +1,7 @@
 import {auth,db} from './firebase-config.js';
+import {watchStudentName,watchTeacherNames,nameStatus} from './student-names.js';
 import {mountSystemAnnouncements} from './system-announcements.js';
-import {collection,doc,documentId,getDocFromServer,getDocsFromServer,limit,orderBy,query,startAfter,where}
+import {collection,doc,documentId,getDocFromServer,getDocsFromServer,limit,onSnapshot,orderBy,query,startAfter,where}
  from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {classAnnouncementSeenKey,classAnnouncementVersion,publishedAnnouncements} from './class-announcements.js';
 import {classActivityNotifications,classActivityStatuses,dueSoonActivity,readClassNotificationState,saveClassNotificationState} from './class-notification-state.js';
@@ -134,11 +135,11 @@ function notificationIcon(shape){
  return icon;
 }
 
-export function mountStudentNotifications(profileButton,isCurrent){
- return mountWorkspaceNotifications(profileButton?.parentElement,isCurrent,'student',profileButton);
+export function mountStudentNotifications(profileButton,isCurrent,enrollment){
+ return mountWorkspaceNotifications(profileButton?.parentElement,isCurrent,'student',profileButton,enrollment);
 }
 
-export function mountWorkspaceNotifications(container,isCurrent,role,profileButton=null){
+export function mountWorkspaceNotifications(container,isCurrent,role,profileButton=null,enrollment=null){
  if(!container||!auth.currentUser||!isCurrent())return()=>{};
  if(!document.getElementById('notificationStyles')){
   const style=document.createElement('link');
@@ -178,6 +179,9 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
  close.setAttribute('aria-label','Close notifications');
  element('span','student-notification-close-mark',close,'×').setAttribute('aria-hidden','true');
  const content=element('div','notification-content',panel);
+ const names=element('section','notification-classroom name-notifications',content);
+ names.hidden=true;
+ const adminQueue=role==='admin'?element('section','notification-classroom admin-notification-queue',content):null;
  const system=element('section','system-notices',content);
  const classroom=element('section','notification-classroom',content);
  classroom.hidden=!profileButton;
@@ -192,14 +196,109 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
  const retry=element('button','student-notification-retry',footer,'Refresh');
  retry.type='button';
  const badgeKey='lakbay:class-notification-badge:'+uid;
- let pending=false,refreshQueued=false,lastLoaded=0,classCount=0,systemCount=0;
+ let pending=false,refreshQueued=false,lastLoaded=0,classCount=0,systemCount=0,adminCount=0,nameCount=0;
 
  function updateBadge(){
-  const total=classCount+systemCount;
+  const total=classCount+systemCount+adminCount+nameCount;
+  const label=adminCount||nameCount?total+(total===1?' update':' updates'):total+' new';
   dot.hidden=!total;
   count.hidden=!total;
-  count.textContent=total?total+' new':'';
-  toggle.setAttribute('aria-label',total?'Notifications, '+total+' new':'Notifications');
+  count.textContent=total?label:'';
+  toggle.setAttribute('aria-label',total?'Notifications, '+label:'Notifications');
+ }
+ const stopAdminQueue=[];
+ function nameLink(title,detail,href){
+  names.hidden=false;
+  const link=element('a','student-notification-link',names);
+  link.href=href;
+  const copy=element('span','student-notification-copy',link);
+  element('strong','student-notification-label',copy,title);
+  element('span','student-notification-detail',copy,detail);
+  element('span','student-notification-chevron',link).setAttribute('aria-hidden','true');
+  return link;
+ }
+ function nameError(){
+  names.hidden=false;
+  names.textContent='Couldn’t check name requests. Reload to try again.';
+  nameCount=0;
+  updateBadge();
+ }
+ if(role==='teacher'){
+  stopAdminQueue.push(watchTeacherNames(uid,requests=>{
+   if(!current())return;
+   names.replaceChildren();
+   names.hidden=!requests.size;
+   for(const [studentId,request] of requests){
+    const params=new URLSearchParams({class:request.classId,rosterStudent:studentId});
+    nameLink('Name change request',request.currentName+' · Review in class roster',
+     'teacher-classroom.html?'+params+'#classroomRosterTitle');
+   }
+   nameCount=requests.size;
+   updateBadge();
+  },nameError));
+ }else if(role==='student'&&enrollment){
+  stopAdminQueue.push(watchStudentName(uid,enrollment,request=>{
+   if(!current())return;
+   names.replaceChildren();
+   names.hidden=true;
+   nameCount=0;
+   if(request&&request.status!=='pending'){
+    const key='lakbay:name-result:'+uid;
+    const link=nameLink('Your name request',nameStatus(request),'my-profile.html#profileNameDetailsTitle');
+    nameCount=1;
+    try{if(localStorage.getItem(key)===request.id)nameCount=0;}catch{}
+    link.onclick=()=>{
+     try{localStorage.setItem(key,request.id);}catch{}
+     nameCount=0;
+     updateBadge();
+    };
+   }
+   updateBadge();
+  },nameError));
+ }
+ if(adminQueue){
+  element('h3','notification-source',adminQueue,'Needs review');
+  const sources=[
+   {collectionName:'teacherNameRequests',status:'pending',title:'Teacher name correction',nameKey:'name',
+    route:'admin-accounts.html',params:{role:'teacher'},more:'Browse teacher accounts'},
+   {collectionName:'teacherApplications',status:'submitted',title:'Teacher application submitted',nameKey:'email',
+    route:'admin-applications.html',params:{category:'review'},more:'Browse applications'}
+  ];
+  const counts=new Map();
+  for(const source of sources){
+   const status=element('p','student-notification-status',adminQueue,'Checking for '+source.title.toLowerCase()+' updates…');
+   status.setAttribute('role','status');
+   const items=element('ul','student-notification-list',adminQueue);
+   const more=element('a','student-notification-class',adminQueue,source.more);
+   more.href=source.route+'?'+new URLSearchParams(source.params);
+   more.hidden=true;
+   const reviewQuery=query(collection(db,source.collectionName),where('status','==',source.status),limit(13));
+   stopAdminQueue.push(onSnapshot(reviewQuery,snapshot=>{
+    if(!current())return;
+    const activeHref=items.contains(document.activeElement)?document.activeElement.href:null;
+    items.replaceChildren();
+    for(const record of snapshot.docs.slice(0,12)){
+     const entry=record.data();
+     const item=element('li','student-notification-item',items);
+     const link=element('a','student-notification-link',item);
+     link.href=source.route+'?'+new URLSearchParams({...source.params,account:record.id});
+     const copy=element('span','student-notification-copy',link);
+     element('strong','student-notification-label',copy,source.title);
+     element('span','student-notification-detail',copy,entry[source.nameKey]||'Open account to review');
+     element('span','student-notification-chevron',link).setAttribute('aria-hidden','true');
+    }
+    if(activeHref)[...items.querySelectorAll('a')].find(link=>link.href===activeHref)?.focus({preventScroll:true});
+    counts.set(source.collectionName,snapshot.size);
+    adminCount=[...counts.values()].reduce((sum,value)=>sum+value,0);
+    more.hidden=snapshot.size<=12;
+    status.textContent=snapshot.size>12?'Showing 12 pending items.':snapshot.empty?
+     (source.status==='pending'?'No pending name corrections.':'No submitted applications awaiting review.'):'';
+    updateBadge();
+   },()=>{
+    if(!current())return;
+    status.textContent='Could not check '+source.title.toLowerCase()+' updates. Reload the page to retry.';
+   }));
+  }
  }
  const announcements=mountSystemAnnouncements({
   system,footer,uid,role,current,signal:events.signal,
@@ -301,6 +400,7 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
  else void refresh();
 
  return()=>{
+  stopAdminQueue.forEach(stop=>stop());
   events.abort();
   announcements.dispose();
   host.remove();

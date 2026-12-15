@@ -9549,3 +9549,9 @@ body[data-role="teacher"] .teacher-topbar .teacher-identity:hover { border-color
 @media(prefers-reduced-motion:no-preference){
     .teacher-identity { transition:border-color .18s ease,background-color .18s ease }
 }
+.classroom-membership .roster-name-slot:empty { display:none }
+.classroom-membership .roster-name-review { margin-top:8px; padding:10px 14px; border:1px solid #967d50; background:#113243; border-radius:12px; overflow-wrap:anywhere; white-space:normal }
+.classroom-membership .roster-name-review summary { color:#ffda90; cursor:pointer; font-weight:700; min-height:32px; line-height:2 }
+.classroom-membership .roster-name-review p { margin:8px 0; color:#d2e5ec; white-space:normal }
+.classroom-membership .roster-name-review .teacher-actions { display:flex; gap:10px; flex-wrap:wrap }
+.classroom-membership .roster-name-review button { min-height:44px }

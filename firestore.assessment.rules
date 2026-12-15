@@ -146,6 +146,16 @@ service cloud.firestore {
         && get(path).data.status == 'pending' && get(path).data.name == correction.name
         && getAfter(path).data.status == 'approved' && getAfter(path).data.reviewedAt == request.time;
     }
+    match /studentNameRequests/{uid} {
+      allow get: if (activeStudent() && request.auth.uid == uid)
+        || (activeTeacher() && resource.data.status == 'pending'
+          && resource.data.teacherId == request.auth.uid
+          && activeOwnedMember(resource.data.classId, uid)
+          && get(/databases/$(database)/documents/classMembers/$(uid + '_' + resource.data.classId)).data.joinedAt == resource.data.joinedAt);
+    }
+    match /studentNameAlerts/{teacherId}/items/{studentId} {
+      allow read: if activeTeacher() && request.auth.uid == teacherId;
+    }
     match /teacherNameRequests/{uid} {
       function validRequest() {
         let data = request.resource.data;
@@ -850,11 +860,11 @@ service cloud.firestore {
         && request.resource.data.get('nameSuffix','') in ['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
         && ((request.resource.data.role == 'student' && request.resource.data.status == 'active')
           || (request.resource.data.role == 'teacher' && request.resource.data.status == 'pending'));
-      // Names can be edited; rewards require a paired first-completion write.
+      // Student name changes are committed by the classroom access service.
       allow update: if signedIn() && request.auth.uid == userId && rewardUpdate();
       allow update: if signedIn() && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'firstName', 'middleName', 'lastName', 'avatarId', 'updatedAt', 'profileSetupCompletedAt'
+          'avatarId', 'updatedAt', 'profileSetupCompletedAt'
         ])
         && request.resource.data.firstName is string
         && request.resource.data.firstName.size() > 0 && request.resource.data.firstName.size() <= 100

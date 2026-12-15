@@ -225,7 +225,7 @@ async function checkPageAccess(user) {
         document.body.classList.add("authenticated");
         document.querySelectorAll(".student-app, .chapter-challenge-page, .teacher-shell").forEach(root => { root.inert = false; });
         if (profile.role === "student") {
-            mountStudentProfile(profile);
+            mountStudentProfile(profile, classroom);
             setVerifiedStudent({user, profile, classId: classroom.classId, classJoinedAt: classroom.joinedAt?.toMillis() ?? null});
         } else if (document.querySelector('.teacher-topbar')) {
             void import('./student-notifications.js').then(({mountWorkspaceNotifications}) => {

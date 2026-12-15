@@ -7,7 +7,7 @@ const source = fs.readFileSync(path.join(__dirname, '../js/student-profile.js'),
     .replace(/import[\s\S]*?from\s+"[^"]+";/g, '').replace(/export /g, '');
 function fixture() {
     const name = {};
-    const avatar = {};
+    const avatar = {classList:{remove(){}}};
     const avatars = require('../data/avatar-catalog.json');
     const context = vm.createContext({ auth:{currentUser:{uid:'student'}}, db:{}, console,
         collection:(_,name)=>name,
@@ -19,21 +19,18 @@ function fixture() {
     vm.runInContext(source + '\nstudentAvatars = normalizeAvatarCatalog(fixtureAvatars);\nglobalThis.changes = profileChanges; globalThis.render = renderStudentIdentity;', context);
     return { context, name, avatar };
 }
-test('profile save trims names and allowlists fields, excluding account/reward values', () => {
+test('avatar saves cannot modify a student name, role or rewards', () => {
     const { context } = fixture();
     const data = context.changes({ firstName: '  Ana  ', middleName: ' ', lastName: ' Dela Cruz ', avatarId: 'book', role: 'admin', xp: 9999 });
-    assert.equal(data.firstName, 'Ana');
-    assert.equal(data.middleName, '');
-    assert.equal(data.lastName, 'Dela Cruz');
+    assert.deepEqual(Object.keys(data), ['avatarId']);
     assert.equal(data.avatarId, 'book');
     assert.equal(data.role, undefined);
     assert.equal(data.xp, undefined);
 });
-test('profile rejects blank names, oversized names and arbitrary avatar values', () => {
+test('avatar changes ignore name fields and reject arbitrary avatar values', () => {
     const { context } = fixture();
     const valid = { firstName: 'Ana', lastName: 'Cruz', avatarId: 'book' };
-    assert.throws(() => context.changes({ ...valid, firstName: '   ' }), /first and last/);
-    assert.throws(() => context.changes({ ...valid, middleName: 'a'.repeat(101) }), /100 characters/);
+    assert.deepEqual(Object.keys(context.changes({ ...valid, nameSuffix:'Jr.', firstName:'   ' })), ['avatarId']);
     assert.throws(() => context.changes({ ...valid, avatarId: '<script>' }), /Choose an available avatar/);
 });
 test('saved avatars render consistently and legacy profiles fall back to their initial', async () => {
@@ -56,7 +53,7 @@ test('catalog controls new choices and preserves unavailable current selections'
  assert.throws(()=>context.changes({...names,avatarId:'retired'}),/available avatar/);
  const preserved=context.changes({...names,avatarId:'retired'},{avatarId:'retired'});
  assert.equal(Object.hasOwn(preserved,'avatarId'),false);
- assert.equal(context.changes(names,{}).firstName,'Ana');
+ assert.deepEqual(Object.keys(context.changes(names,{})),[]);
 });
 
 test('optional setup is offered only until a saved completion or dismissal',()=>{

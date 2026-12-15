@@ -7,7 +7,7 @@ import {readTeacherEvidence} from './teacher-application-client.js';
 import {APPLICANT_LABELS,approvedTeacherName,registeredTeacherName,reviewFields} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 import {decideTeacherNameCorrection,loadTeacherNameCorrection} from './admin-accounts.js?v=20261214-teacher-suffix';
 export function loadTeacherReviewSnapshot(uid){return getDocFromServer(doc(db,'teacherApplications',uid));}
-export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot){
+export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,{showNameCorrection=false}={}){
  const user=auth.currentUser,snapshot=loadedSnapshot??await loadTeacherReviewSnapshot(profile.id);
  if(auth.currentUser!==user||!root.isConnected)return;
  root.replaceChildren();
@@ -79,13 +79,14 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
   else nextStep.textContent='Check the current account status before changing access.';
  }else nextStep.textContent='Wait for the teacher to submit their qualifications.';
  const layout=add('div','');layout.className='qualification-information-grid';const main=add('div','',layout);main.className='qualification-information-main';const side=add('aside','',layout);side.className='qualification-information-side';side.setAttribute('aria-label','Application summary and history');
- if(verified){
+ if(verified&&showNameCorrection){
   const request=await loadTeacherNameCorrection(profile.id).catch(()=>undefined);
   if(auth.currentUser!==user||!root.isConnected)return;
   if(application.nameCorrection&&application.legalName)add('p','Name on original application · '+application.legalName,person);
   if(request?.status==='pending'){
-   const panel=add('section','');panel.className='qualification-name-correction';workflow.after(panel);
-   add('h4','Name correction request',panel);
+   const panel=add('section','');panel.className='qualification-name-correction';root.before(panel);
+   add('h3','Name correction request',panel);
+   add('p','Current approved name ? '+approvedTeacherName(application,profile),panel);
    add('p','Requested name · '+request.name,panel);
    add('p',request.reason,panel).className='teacher-note';
    const actions=add('div','',panel);actions.className='teacher-actions';
@@ -124,7 +125,8 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
     return control;
    });
   }else if(request===undefined){
-   add('p','Name correction requests could not be loaded. Refresh the review to try again.',workflow).className='teacher-note';
+   const warning=add('p','Name correction requests could not be loaded. Reopen this account to try again.');
+   warning.className='teacher-note';root.before(warning);
   }
  }
  const general=application.applicantType==='general_teacher';

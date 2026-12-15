@@ -35,14 +35,13 @@ let directoryRequest=0;
 let liveApplicationQueue=null;
 let applicationQueue=false;
 let applicationGroup='review';
-const applicationGroupLabels={ready:'Ready to review',email:'Waiting for email confirmation',activation:'Ready to activate',review:'Awaiting review',revision:'Changes requested',reviewed:'Reviewed',awaiting:'Not submitted','name-corrections':'Name corrections'};
+const applicationGroupLabels={ready:'Ready to review',email:'Waiting for email confirmation',activation:'Ready to activate',review:'Awaiting review',revision:'Changes requested',reviewed:'Reviewed',awaiting:'Not submitted'};
 const applicationGroupDescriptions={
     awaiting:'These teachers still need to submit their application.', review:'Includes submissions ready for review and those waiting for email confirmation.',
     ready:'These teachers have verified their email. Review the qualifications and choose an outcome.',
     email:'You can review the details now. The teacher must verify their email before you can approve them.',
     activation:'These teachers are approved and still need classroom access.',
-    revision:'These teachers have been asked to update and resubmit their application.', reviewed:'Applications with a saved approval or decline.',
-    'name-corrections':'Review requests to correct the approved name shown to their classes.'
+    revision:'These teachers have been asked to update and resubmit their application.', reviewed:'Applications with a saved approval or decline.'
 };
 const applicationLabels={submitted:'Pending review',needs_changes:'For revision',approved:'Approved qualifications',declined:'Declined'};
 const applicationStage=$('adminApplicationStage');
@@ -73,7 +72,7 @@ async function applyApplicationStage(group){
 if(applicationStage){
     text('option',applicationGroupLabels.review,applicationStage).value='review';
     for(const [label,groups] of [
-        ['Needs an admin action',['ready','activation','name-corrections']],
+        ['Needs an admin action',['ready','activation']],
         ['Waiting or completed',['email','revision','awaiting','reviewed']]
     ]){
         const section=text('optgroup','',applicationStage);
@@ -453,7 +452,6 @@ async function accounts(clear=true, pageCursors=null) {
                 rowAction='Review activation';
                 stageTone='activation';
             }else if(applicationGroup==='reviewed')rowAction='View decision';
-            else if(applicationGroup==='name-corrections'){rowAction='Review name';stageTone='ready';}
         }
         const badge=text('small',applicationQueue?stageLabel:`${account.role==='teacher'?'Teacher':'Student'} · ${account.status==='pending'?'Pending access':account.status==='inactive'?'Inactive':'Active'}`,button,'admin-status-label');badge.dataset.status=stageTone;
         if(applicationStage)text('span',rowAction,button,'admin-applicant-open');
@@ -723,7 +721,7 @@ async function openAccount(uid) {
             const view = document.body.dataset.adminView;
             try{await reloadDecisionAccount(uid);if(generation===epoch)message(outcome?.nameCorrection?(outcome.decision==='approved'?'Approved teacher name updated.':'Name correction declined.'):outcome?.refreshOnly?'Application reloaded.':outcome?.decision==='approved'?(outcome.activationComplete?'Teacher approved and account access active. Qualification and access decisions are recorded separately.':'Qualifications approved. Check the current account access.'):outcome?.decision==='needs_changes'?'Changes requested. The teacher can read your feedback and resubmit.':outcome?.decision==='declined'?'Application declined. Your reason and audit record are saved.':'Qualification decision saved with its audit record.',false,view,uid);}
             catch(error){if(generation===epoch&&!outcome?.refreshOnly)message('Qualification decision saved with its audit record, but the view could not refresh. Refresh the saved review or account list before another decision.',false,view,uid,'refresh-needed');throw error;}
-        },reviewSnapshot);
+        },reviewSnapshot,{showNameCorrection:!applicationQueue});
         if(!applicationQueue&&generation===epoch&&selected?.id===uid){
             const approved=host.dataset.applicationStatus==='approved'&&host.dataset.applicationRevision===String(selected.teacherVerifiedRevision);
             void mountTeacherPilot(selected,approved);

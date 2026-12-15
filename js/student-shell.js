@@ -1,4 +1,5 @@
 import "./student-audio-host.js";
+import {openNameForm} from './student-names.js';
 import {maintenanceActive, watchMaintenance} from './maintenance.js';
 import {studentRouteForPage, shellUrlForPage} from './student-shell-route.js';
 import {auth, db} from './firebase-config.js';
@@ -23,6 +24,7 @@ const signOutButton = document.getElementById('studentJoinSignOut');
 const leaveEndedClass = document.getElementById('studentLeaveEndedClass');
 const cancelRequest = document.getElementById('studentCancelClassRequest');
 let stopWatchingRequest;
+let nameDialog;
 let stopMaintenance;
 let disposeJoinNotifications;
 let loadTimer;
@@ -87,6 +89,7 @@ frame.addEventListener('error', () => {
 
 async function openStudentWorkspace(user) {
     const request = ++accessCheck;
+    nameDialog?.close();
     stopMaintenance?.();
     stopMaintenance = undefined;
     disposeJoinNotifications?.();
@@ -144,6 +147,15 @@ async function openStudentWorkspace(user) {
             const updateRequest = value => {
                 const pending = value?.status === 'pending';
                 joinForm.hidden = pending;
+                const fix = document.getElementById('joinFixName');
+                fix.hidden = pending;
+                if (pending) nameDialog?.close();
+                fix.onclick = () => {
+                    nameDialog = openNameForm(account,null,current,values=>{
+                        Object.assign(account,values);
+                        joinStatus.textContent = 'Your name is saved. You can ask to join your class now.';
+                    });
+                };
                 cancelRequest.hidden = !pending;
                 joinTitle.textContent = pending ? 'Waiting for your teacher' : 'Join your class';
                 joinIntro.textContent = pending ? 'Your class opens automatically when your teacher approves.' : 'Ask your teacher for your Grade 5 class code.';

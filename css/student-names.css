@@ -1,0 +1,41 @@
+﻿body dialog.name-fix-dialog {
+    box-sizing:border-box;
+    width:min(520px,94vw);
+    max-height:92dvh;
+    margin:auto;
+    overflow:auto;
+    padding:clamp(18px,4vw,28px);
+    border:1px solid #a58a57;
+    border-radius:22px;
+    background:linear-gradient(150deg,#18434c,#0d253d 60%);
+    color:#f4f6ef;
+    box-shadow:0 20px 80px #040d1dbb;
+    font:500 16px/1.45 system-ui,sans-serif;
+    text-align:left;
+}
+.name-fix-dialog::backdrop { background:#031323cc; backdrop-filter:blur(4px) }
+body .name-fix-dialog form { display:grid; gap:15px; min-width:0 }
+body .name-fix-dialog h2 { margin:0; font:700 1.7rem Georgia,serif; color:#ffe0a0 }
+body .name-fix-dialog p { margin:0; color:#d6e7ed; overflow-wrap:anywhere }
+.name-fix-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:end }
+body .name-fix-dialog label { display:grid; gap:6px; min-width:0; font-size:.92rem; font-weight:700; color:#eef6fb }
+body .name-fix-dialog :is(input,textarea,select) {
+    box-sizing:border-box; width:100%; min-width:0; padding:10px; min-height:46px;
+    color:#f5f8fb; background:#0a1e33; border:1px solid #668798;
+    font:400 16px/1.4 system-ui,sans-serif; border-radius:10px; color-scheme:dark;
+}
+.name-fix-dialog textarea::placeholder { color:#a9c4d1 }
+.name-fix-dialog .name-preview { padding:10px 14px; background:#24464e; border-radius:12px; font-size:.92rem }
+.name-fix-dialog .name-preview strong { color:#ffe09d; font-size:1.08rem }
+.name-fix-dialog footer { display:flex; justify-content:end; flex-wrap:wrap; gap:10px }
+body .name-fix-dialog button { min-height:46px; padding:10px 14px; border-radius:12px; border:1px solid #698798; background:#17354b; color:white; cursor:pointer; font-weight:700 }
+body .name-fix-dialog button[type=submit] { background:#f7cd81; color:#10243a; border-color:#ffda95 }
+.name-fix-dialog button:disabled { opacity:.6; cursor:default }
+.name-fix-dialog [role=status]:empty { display:none }
+body .name-fix-dialog [role=status] { color:#ffe1a9 }
+.name-fix-dialog :focus-visible { outline:3px solid #f5ca7e; outline-offset:2px }
+@media(max-width:480px){
+    .name-fix-fields { grid-template-columns:minmax(0,1fr) }
+    body .name-fix-dialog form { gap:12px }
+    body .name-fix-dialog footer button { flex:auto }
+}

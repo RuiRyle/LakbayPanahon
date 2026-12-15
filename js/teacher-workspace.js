@@ -3,6 +3,7 @@ import { reloadPage } from './route-navigation.js';
 import { chapterArtworkFor } from './chapter-artwork.js';
 async function confirmAdditionalReview(duplicates){return (await appConfirm(new Set(duplicates.map(row=>row.userId)).size+' selected student(s) already have a published review for this mission. Passing practice does not close a review. Create an additional review round? Existing reviews and explanations will be kept.'));}
 import {auth} from './firebase-config.js';
+import {watchTeacherNames,studentFullName,enrollmentTime,nameErrorMessage} from './student-names.js';
 import {renderTeacherHelp,renderTeacherReflectionQueue} from './student-feedback.js?v=20261215-classroom-tool-checks';
 import {loadAvatarCatalog,renderAvatarPortrait} from './student-profile.js';
 import {EmailAuthProvider,onAuthStateChanged,reauthenticateWithCredential,sendPasswordResetEmail,verifyBeforeUpdateEmail} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
@@ -5020,7 +5021,9 @@ function classroomDisclosure(panel, title, description, icon) {
     panel.prepend(summary);
     return summary;
 }
+let stopRosterNames;
 function renderClassroomMembership(parent, classId, classDetail, expanded) {
+    stopRosterNames?.();
     const panel = node('details', null, parent, 'classroom-membership');
     panel.open = expanded;
     const count = classDetail.members.length;
@@ -5066,6 +5069,55 @@ function renderClassroomMembership(parent, classId, classDetail, expanded) {
     let restoreFocus = returningIndex >= 0;
     let query = '', requestId = 0;
     const identities = new Map();
+    let corrections = new Map();
+    const correctionRows = new Map();
+    function drawCorrections() {
+        for (const [uid, container] of correctionRows) {
+            const request = corrections.get(uid);
+            if (container.dataset.request === (request?.id || '')) continue;
+            container.replaceChildren();
+            container.dataset.request = request?.id || '';
+            if (request?.classId !== classId) continue;
+            const name = studentFullName(request.name);
+            const review = node('details', null, container, 'roster-name-review');
+            node('summary', 'Review name change', review);
+            node('p', 'Current name · ' + request.currentName, review);
+            node('strong', 'Requested name · ' + name, review);
+            node('p', request.reason, review);
+            const actions = node('div', null, review, 'teacher-actions');
+            const feedback = node('p','',review);
+            feedback.setAttribute('role','status');
+            for (const decision of ['approved','declined']) {
+                const approve = decision === 'approved';
+                button(approve ? 'Approve name' : 'Decline',actions,async () => {
+                    if (!await appConfirm(approve ? 'Change ' + request.currentName + ' to ' + name + '?' :
+                        'Keep ' + request.currentName + ' and decline the request for ' + name + '?',
+                        {title:'Review name change',confirmLabel:approve?'Approve name':'Decline request'})) return;
+                    if (actions.inert || !review.isConnected || corrections.get(uid)?.id !== request.id) return;
+                    actions.inert = true;
+                    feedback.textContent = 'Saving decision…';
+                    try {
+                        const {studentAccessRequest} = await import('./student-access-client.js');
+                        await studentAccessRequest({action:'review-student-name',classId,studentUid:uid,
+                            id:request.id,joinedAt:enrollmentTime(request.joinedAt),decision});
+                        if (!panel.isConnected || selected !== classId) return;
+                        identities.delete(uid);
+                        await showPage();
+                        status.textContent = approve ? 'Name updated to ' + name + '.' : 'Request declined. The student’s name stayed the same.';
+                    } catch (error) {
+                        actions.inert = false;
+                        const output = feedback.isConnected ? feedback : status;
+                        output.textContent = nameErrorMessage(error,true);
+                    }
+                }, !approve);
+            }
+            if (returningStudent === uid) review.open = true;
+        }
+    }
+    stopRosterNames = watchTeacherNames(auth.currentUser.uid, requests=>{
+        corrections = requests;
+        drawCorrections();
+    },()=>{status.textContent='Could not check name requests. Reload the roster to try again.';});
     const normalizeName = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase().trim();
     searchForm.addEventListener('submit', event => {
         event.preventDefault();
@@ -5080,6 +5132,7 @@ function renderClassroomMembership(parent, classId, classDetail, expanded) {
         void showPage();
     });
     async function showPage(focusStatus = false, retry = false) {
+        correctionRows.clear();
         const request = ++requestId;
         const current = () => request === requestId && panel.isConnected && selected === classId && detail === classDetail;
         const words = query.split(/\s+/).filter(Boolean);
@@ -5134,6 +5187,7 @@ function renderClassroomMembership(parent, classId, classDetail, expanded) {
                 if (!name) node('small', 'Account ' + member.userId.slice(-8), copy, 'roster-account-reference');
                 const joined = member.joinedAt?.toMillis?.();
                 if (Number.isFinite(joined) && joined > 0) node('span', 'Joined ' + rosterCompletionDate.format(joined), copy, 'teacher-note');
+                correctionRows.set(member.userId,node('div',null,copy,'roster-name-slot'));
                 const actions = node('div', null, row, 'classroom-roster-actions');
                 const next = button('View report', actions, () => tab('students', {student:member.userId, fromClassRoster:'1'}));
                 next.setAttribute('aria-label', 'View report for ' + (name || 'this student'));
@@ -5147,6 +5201,7 @@ function renderClassroomMembership(parent, classId, classDetail, expanded) {
                     next.focus();
                 }
             }
+            drawCorrections();
             void showTeacherStudentPortraits(classId, portraits);
             if (missingNames) button('Retry missing names', pagination, () => showPage(true, true));
             if (page > 0) button('Previous', pagination, () => { page--; return showPage(true); });
@@ -8285,6 +8340,7 @@ for (const kind of ['announcement','assignment']) $(kind + 'Cancel').addEventLis
     $(kind + 'Cancel').hidden = true; if (kind === 'assignment') {renderAssignmentRecipients();renderAssignmentPreview();} else {renderAnnouncementRecipients();renderAnnouncementPreview();} rememberEdits([kind+'Form']);if(kind==='announcement')closeAnnouncementComposer(false);if(kind==='assignment')closeAssignmentComposer();message('Editing cancelled.');
 });
 async function clearWorkspace() {
+    stopRosterNames?.();
     closeAssignmentProgress();
     $('assignmentFeedbackForm')?.closest('dialog')?.close();
     clearTimeout(classroomInvitationExpiryTimer);

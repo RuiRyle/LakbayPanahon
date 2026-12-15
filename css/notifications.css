@@ -256,3 +256,5 @@ body .system-composer .system-preview p.system-body { margin: 0; }
 @media (prefers-reduced-motion:no-preference) {
     body:not(.lakbay-reduce-motion) .system-composer[open] { animation: notification-open .2s ease-out; }
 }
+.student-notifications :is(.name-notifications,.admin-notification-queue) .student-notification-link { grid-template-columns:minmax(0,1fr) 8px; align-items:center; overflow-wrap:anywhere }
+.student-notifications .name-notifications:not([hidden]) { display:grid; gap:8px; padding:12px }

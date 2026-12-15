@@ -893,3 +893,12 @@ body.authenticated > .student-loading-shell { display:none; }
 .student-profile-preview-card { margin: 0 auto .75rem; text-align: center; }
 .student-profile-preview-card figcaption { color: #53667b; font-size: .8rem; }
 body.lakbay-theme .student-profile-preview-card figcaption { color: var(--lp-muted, #c2d5de); }
+.student-profile-fields .student-saved-name { align-self:center; font-size:.88rem; line-height:1.5; overflow-wrap:anywhere }
+.student-profile-fields .student-saved-name strong { display:block; font-size:1.08rem; margin-top:4px }
+body .student-profile-fields [data-fix-name],body #profileFixName {
+    align-self:center; justify-self:start; border-radius:12px; font-size:.93rem; font-weight:700;
+    padding:10px 16px; min-height:44px; border:1px solid #dbb46d; background:#183e50; color:#ffe0a2;
+}
+body #profileFixName { margin-top:12px }
+.student-profile-fields [data-name-status],#profileFixName + p { grid-column:1/-1; overflow-wrap:anywhere; font-size:.92rem; line-height:1.55 }
+.student-profile-fields [data-name-status]:empty,#profileFixName + p:empty,body [data-fix-name][hidden],body #profileFixName[hidden] { display:none!important }
