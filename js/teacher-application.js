@@ -89,6 +89,8 @@ function renderApplicationJourney(){
    description='Read the feedback below, then submit an updated application when you’re ready.';
   }else if(['approved','submitted'].includes(state)){
    title='Revise Your Application';
+  }else if(verified){
+   description='Your email is verified. To complete Step 3, attach your proof of teaching and submit your application.';
   }
  }else if(state==='submitted'){
   title='Application Submitted';
@@ -389,7 +391,7 @@ async function checkEmailOnReturn(){
   if(await refreshTeacherEmail()&&generation===epoch){
    await load();
    if(generation===epoch&&!verificationPending()){
-    message('Email confirmed.');
+    message('');
     $('teacherSetupTitle').focus();
    }
   }
