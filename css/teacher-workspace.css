@@ -3066,16 +3066,28 @@ body.teacher-workspace .teacher-payment-dialog {
 #teacher-plan .teacher-payment-header button:focus-visible { outline-color: #f5d488; }
 .teacher-payment-dialog .teacher-payment-preview-form { gap: .9rem; }
 .teacher-payment-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: .75rem; }
-.teacher-payment-field { display: grid; gap: .25rem; min-width: 0; }
-.teacher-payment-dialog .teacher-payment-fields label { margin: 0; color: var(--lp-text); font-size: .9rem; }
+.teacher-payment-field { display: grid; grid-template-columns: minmax(0,1fr); gap: .25rem; min-width: 0; }
+.teacher-payment-dialog .teacher-payment-preview-form { container-type: inline-size; min-width: 0; }
+@supports (grid-template-rows: subgrid) {
+    .teacher-payment-field:not(.teacher-payment-field-wide) {
+        grid-row: span 3;
+        grid-template-rows: subgrid;
+        align-self: stretch;
+    }
+}
+@container (max-width: 18rem) {
+    .teacher-payment-fields { grid-template-columns: minmax(0,1fr); }
+}
+.teacher-payment-dialog .teacher-payment-fields label { position: relative; padding-inline-end: 1rem; margin: 0; color: var(--lp-text); font-size: .9rem; line-height: 1.35; }
 #teacher-plan .teacher-payment-field:focus-within label { color: var(--checkout-focus); }
 .teacher-payment-field[data-complete] label::after {
     content: '';
     display: inline-block;
     width: .48rem;
     height: .26rem;
-    margin-inline-start: .4rem;
-    margin-block-end: .2rem;
+    position: absolute;
+    inset-inline-end: .15rem;
+    top: .4rem;
     border: solid #3e775c;
     border-width: 0 0 2px 2px;
     transform: rotate(-45deg);
@@ -3083,6 +3095,7 @@ body.teacher-workspace .teacher-payment-dialog {
 .teacher-payment-field-wide { grid-column: 1 / -1; }
 #teacher-plan .teacher-payment-dialog .teacher-payment-fields input {
     box-sizing: border-box;
+    min-width: 0;
     min-height: 48px;
     width: 100%;
     padding: .6rem .7rem;

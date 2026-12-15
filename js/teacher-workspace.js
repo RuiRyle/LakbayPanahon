@@ -1244,8 +1244,8 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const plan=node('div',null,summary,'teacher-payment-order-hero');
     node('h4','Teacher Lakbay Plus',plan,'teacher-payment-plan-name').id='teacherPaymentPlanName';
     const price=node('p',null,plan,'teacher-payment-price');
-    node('strong',teacherPlan.hostedTest==='demo'?'₱0.00':'₱199.00',price);
-    node('span',teacherPlan.hostedTest==='demo'?'for one month':'per month',price);
+    node('strong','₱199.00',price);
+    node('span','per month',price);
     const planTerms=node('div',null,summary,'teacher-payment-order-body');
     const benefits=node('ul',null,planTerms,'teacher-payment-benefits');
     node('li','Up to 5 active classes',benefits);
@@ -1523,7 +1523,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         return actions;
     };
     card('free','Teacher Lakbay Free','Teach and track progress in one active class.','₱0');
-    const premiumActions=card('premium','Teacher Lakbay Plus','Manage more classes and export learning reports.',billing?(teacherPlan.hostedTest==='demo'?'₱0':'₱199'):null);
+    const premiumActions=card('premium','Teacher Lakbay Plus','Manage more classes and export learning reports.',billing?'₱199.00':null);
     const shared=node('section',null,planOptions,'teacher-plan-shared');
     node('h3','Included in Both Plans',shared).id='teacherSharedFeaturesTitle';
     shared.setAttribute('aria-labelledby','teacherSharedFeaturesTitle');

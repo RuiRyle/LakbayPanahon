@@ -47,7 +47,6 @@ export function renderDemoPaymentDetails(parent,subscribe) {
 export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
     const form=add(parent,'form',null,'teacher-payment-preview-form');
     form.autocomplete='off';
-    if(demo)add(form,'p','Enter fictional details only. No money will be charged.','teacher-payment-hint');
     const samples=[
         {name:'Card number',example:'4000 0000 0000 1000',pattern:'(?:[0-9] ?){16,19}',hint:'Enter the full card number, usually 16 digits.',requiredHint:'Enter the card number.',wide:true,format:'card'},
         {name:'Expiration date',example:'02/30',pattern:'(?:0[1-9]|1[0-2])\\/?[0-9]{2}',hint:'Enter a valid month and year, such as 02/30.',requiredHint:'Enter the expiration date.',format:'expiry'},
@@ -145,9 +144,9 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
     feedback.hidden=true;
     const actions=add(form,'div',null,'teacher-payment-confirm');
     const amount=add(actions,'dl',null,'teacher-payment-confirm-amount');
-    add(amount,'dt','Due today');
-    add(amount,'dd',demo?currency.format(0):testPrice);
-    add(actions,'p',demo?'One month of Plus. No automatic renewal.':'Renews monthly until canceled.','teacher-payment-hint');
+    add(amount,'dt','Total due today');
+    add(amount,'dd',testPrice);
+    add(actions,'p',demo?'Actual charge: ₱0.00. No automatic renewal.':'Renews monthly until canceled.','teacher-payment-hint');
     const pay=add(actions,'button','Subscribe to Plus','teacher-payment-primary');
     pay.type='submit';
     const canSubscribe=()=>inputs.every(input=>input.value.trim()&&input.validity.valid);
