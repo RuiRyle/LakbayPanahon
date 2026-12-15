@@ -39,6 +39,7 @@ function createApp({express,config,callables={},studentAccessConfig}){
   res.vary('Origin').set('Access-Control-Allow-Origin',origin);
   return res.json({
    siteKey:config.enabled?await studentAccessConfig():null,
+   teacherVerificationEmail:!!callables[verificationMailName],
    testCheckoutEnabled:config.teacherTestCheckout===true,
    publicTestCheckoutSupported:config.teacherTestCheckout===true
   });

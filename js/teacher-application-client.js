@@ -16,10 +16,11 @@ export async function sendTeacherVerification(){
  const s=applicationSession();
  await applicant(s);
  if(s.user.emailVerified)return;
- if(location.protocol==='file:'||firebaseEnvironment?.mode==='emulator'){
+ const local=location.protocol==='file:'||firebaseEnvironment?.mode==='emulator';
+ const sent=!local&&await requestTeacherVerification(s.user);
+ s.check();
+ if(!sent){
   await sendEmailVerification(s.user,{url:new URL('teacher-application.html',location.href).href});
- }else{
-  await requestTeacherVerification(s.user);
  }
  s.check();
 }
