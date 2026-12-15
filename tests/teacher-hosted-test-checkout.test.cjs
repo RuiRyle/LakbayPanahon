@@ -4,7 +4,7 @@ const {teacherPlanHandler}=require('../functions/teacher-plan-callable');
 const {createRequire}=require('node:module');
 const {HttpsError}=createRequire(require.resolve('../functions/package.json'))('firebase-functions/v2/https');
 
-test('hosted test checkout requires a designated approved teacher and a development key',async()=>{
+test('hosted checkout requires an approved teacher, test eligibility and a development key',async()=>{
     const uid='teacher-1';
     const email='teacher@example.test';
     const records=new Map([
@@ -28,7 +28,42 @@ test('hosted test checkout requires a designated approved teacher and a developm
     await assert.rejects(handler('xnd_development_example')(request),{code:'permission-denied'});
 });
 
-test('a public test payment leaves the teacher on the regular plan',()=>{
+test('class creation honors public demo access, expiry, approval and the five-class limit',async()=>{
+    const email='demo@example.test';
+    const config={enabled:true,publicTestCheckout:true};
+    const profile={role:'teacher',status:'active',teacherVerifiedRevision:1};
+    const subscription={provider:'xendit',state:'active',periodEnd:Date.now()+60000};
+    const records=new Map([
+        ['learningSettings/teacherPlans',config],
+        ['users/demo',profile],
+        ['teacherApplications/demo',{email,emailVerified:true,status:'approved',revision:1}],
+        ['teacherSandboxSubscriptions/demo',subscription]
+    ]);
+    let count=1;
+    const db={
+        doc:path=>({path}),
+        collection:()=>({where(){return this;},limit(max){return {size:Math.min(count,max)};}}),
+        runTransaction:work=>work({
+            get:async ref=>ref.path?{data:()=>records.get(ref.path)}:ref,
+            set(){},create(){count++;}
+        })
+    };
+    const handler=teacherPlanHandler({db,HttpsError,hostedTestEnabled:true,xenditTestKey:'xnd_development_example',timestamp:Date.now});
+    const create=()=>handler({auth:{uid:'demo',token:{email,email_verified:true}},data:{action:'create',section:'Ruby',classId:'class'+count}});
+    for(let i=1;i<5;i++)await create();
+    assert.equal(count,5);
+    await assert.rejects(create(),{code:'resource-exhausted'});
+    count=1;
+    config.publicTestCheckout=false;
+    await assert.rejects(create(),{code:'resource-exhausted'});
+    config.publicTestCheckout=true;
+    subscription.periodEnd=Date.now()-1;
+    await assert.rejects(create(),{code:'resource-exhausted'});
+    profile.status='pending';
+    await assert.rejects(create(),{code:'permission-denied'});
+});
+
+test('a confirmed public demo unlocks Plus only during the active Xendit period',()=>{
     const vm=require('node:vm');
     const source=require('node:fs').readFileSync(require.resolve('../js/teacher-plan-client.js'),'utf8');
     const summary=source.slice(source.indexOf('function planSummary('),source.indexOf('export const loadTeacherPlan'));
@@ -36,8 +71,12 @@ test('a public test payment leaves the teacher on the regular plan',()=>{
     vm.runInContext(summary,context);
     const demo={provider:'xendit',state:'active',periodEnd:Date.now()+3600000};
     const publicPlan=context.planSummary(true,null,demo,'public');
-    assert.equal(publicPlan.premium,false);
-    assert.equal(publicPlan.classLimit,1);
+    assert.equal(publicPlan.premium,true);
+    assert.equal(publicPlan.classLimit,5);
+    assert.equal(publicPlan.sandboxPremium,true);
+    for(const change of [{state:'pending'},{state:'initial_failed'},{state:'expired'},{periodEnd:Date.now()-1},{provider:'other'}]){
+        assert.equal(context.planSummary(true,null,{...demo,...change},'public').classLimit,1);
+    }
     assert.equal(publicPlan.sandbox.state,'active');
     assert.equal(context.planSummary(true,null,demo,'designated').classLimit,5);
 });

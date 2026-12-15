@@ -64,7 +64,7 @@ function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,checkoutOrigin='
             const code=/^[A-Z0-9_]{1,80}$/.test(payload?.error_code??'')?payload.error_code:'UNKNOWN';
             console.warn('Xendit test API request failed',response.status,code);
         } catch {}
-        throw new HttpsError('unavailable','Xendit could not complete the test request. Try again shortly.');
+        throw new HttpsError('unavailable','Xendit could not complete the request. Try again shortly.');
     }
 
     return async (uid,identity,{operation,channel='CARDS'})=>{
@@ -84,7 +84,7 @@ function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,checkoutOrigin='
             return {available:true,state};
         }
         const embedded=operation==='startEmbedded';
-        if(!embedded&&operation!=='start')throw new HttpsError('invalid-argument','Invalid test checkout action.');
+        if(!embedded&&operation!=='start')throw new HttpsError('invalid-argument','Invalid checkout action.');
         if(channel!=='CARDS')throw new HttpsError('invalid-argument','Choose a credit or debit card to continue.');
 
         let checked;
@@ -136,17 +136,17 @@ function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,checkoutOrigin='
         const anchor=nextMonth(start,Math.min(monthDay(start),28));
         // Use an app-specific customer reference and synthetic details for Test Mode.
         const session=await api('/sessions',{
-            reference_id:reference,customer:{reference_id:reference,type:'INDIVIDUAL',individual_detail:{given_names:'Test Teacher'}},
+            reference_id:reference,customer:{reference_id:reference,type:'INDIVIDUAL',individual_detail:{given_names:'Teacher'}},
             session_type:'SUBSCRIPTION',mode:embedded?'COMPONENTS':'PAYMENT_LINK',currency:'PHP',country:'PH',amount,
             ...(embedded?{components_configuration:{origins:[checkoutOrigin]}}:{}),
             allowed_payment_channels:['CARDS'],
-            description:'Teacher Lakbay Plus - Test Mode',expires_at:new Date(expiresAt).toISOString(),
+            description:'Teacher Lakbay Plus',expires_at:new Date(expiresAt).toISOString(),
             subscription:{schedule:{interval:'MONTH',interval_count:1,anchor_date:new Date(anchor).toISOString()},
                 immediate_payment:true,failed_cycle_action:'STOP'}
         });
         const url=checkoutURL(session.payment_link_url);
         if(!session.payment_session_id||!session.recurring_plan_id||(!embedded&&!url)) {
-            throw new HttpsError('unavailable','Xendit could not prepare the test subscription.');
+            throw new HttpsError('unavailable','Xendit could not prepare the subscription.');
         }
         await db.runTransaction(async tx=>{
             if((await tx.get(ref)).data()?.reference!==reference)throw new HttpsError('aborted','Checkout changed. Try again.');
@@ -165,11 +165,11 @@ function teacherXenditTest({db,HttpsError,isApprovedTeacher,key,checkoutOrigin='
             session.payment_session_id!==record.sessionId||session.session_type!=='SUBSCRIPTION'||
             session.currency!=='PHP'||session.amount!==amount||
             !['ACTIVE','COMPLETED','EXPIRED','CANCELED'].includes(session.status)) {
-            throw new HttpsError('failed-precondition','The test checkout does not match this subscription.');
+            throw new HttpsError('failed-precondition','The checkout does not match this subscription.');
         }
         const {data:cycles}=session.status==='COMPLETED'
             ? await api('/recurring/plans/'+encodeURIComponent(record.providerPlanId)+'/cycles?limit=100') : {data:[]};
-        if(!Array.isArray(cycles))throw new HttpsError('unavailable','The test payment status is temporarily unavailable.');
+        if(!Array.isArray(cycles))throw new HttpsError('unavailable','The payment status is temporarily unavailable.');
         const matching=cycles.filter(cycle=>cycle?.plan_id===record.providerPlanId&&cycle.currency==='PHP'&&cycle.amount===amount&&
             Number.isSafeInteger(cycle.cycle_number))
             .sort((a,b)=>b.cycle_number-a.cycle_number);

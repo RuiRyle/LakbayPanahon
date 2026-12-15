@@ -171,8 +171,11 @@ function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, san
             await tx.get(teacherLock);
             if (action === 'create' || status === 'active') {
                 const pilot = (await tx.get(db.doc(`teacherPlans/${uid}`))).data();
-                const isHostedTester = xendit && hostedTestEnabled && (await tx.get(testerRef(uid))).data()?.enabled === true;
-                const demoSubscription = sandbox || isHostedTester ? (await tx.get(db.doc(`teacherSandboxSubscriptions/${uid}`))).data() : null;
+                const eligibleForDemo = xendit && hostedTestEnabled && (
+                    configuration.data().publicTestCheckout === true ||
+                    (await tx.get(testerRef(uid))).data()?.enabled === true
+                );
+                const demoSubscription = sandbox || eligibleForDemo ? (await tx.get(db.doc(`teacherSandboxSubscriptions/${uid}`))).data() : null;
                 const testAccess = (sandbox || demoSubscription?.provider === 'xendit') && sandboxAccessUntil(demoSubscription);
                 const limit = pilot?.expiresAt?.toMillis() > Date.now() || testAccess ? 5 : 1;
                 const classes = await tx.get(db.collection('classes').where('teacherId', '==', uid).where('status', '==', 'active').limit(limit));

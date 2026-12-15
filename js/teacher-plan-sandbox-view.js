@@ -25,14 +25,29 @@ function add(parent,tag,text,className) {
     return element;
 }
 
+function validSampleCard(number) {
+    const prefix=Number(number.slice(0,4));
+    const visa=number.startsWith('4')&&[16,19].includes(number.length);
+    const mastercard=number.length===16&&((prefix>=5100&&prefix<=5599)||(prefix>=2221&&prefix<=2720));
+    const jcb=prefix>=3528&&prefix<=3589&&number.length>=16&&number.length<=19;
+    if(!visa&&!mastercard&&!jcb)return false;
+    let total=0;
+    for(let i=0;i<number.length;i++){
+        let digit=Number(number[i]);
+        if((number.length-i)%2===0)digit*=2;
+        total+=digit>9?digit-9:digit;
+    }
+    return total%10===0;
+}
+
 export function renderSandboxPaymentDetails(parent,subscribe) {
     const form=add(parent,'form',null,'teacher-payment-preview-form');
     form.autocomplete='off';
     const samples=[
-        {name:'Card number',example:'4000 0000 0000 1000',pattern:'(?:[0-9] ?){13,19}',hint:'Enter a card number with 13 to 19 digits.',requiredHint:'Enter the card number.',wide:true,format:'card'},
+        {name:'Card number',example:'4000 0000 0000 1000',pattern:'(?:[0-9] ?){16,19}',hint:'Enter the full card number, usually 16 digits.',requiredHint:'Enter the card number.',wide:true,format:'card'},
         {name:'Expiration date',example:'02/30',pattern:'(?:0[1-9]|1[0-2])\\/?[0-9]{2}',hint:'Enter a valid month and year, such as 02/30.',requiredHint:'Enter the expiration date.',format:'expiry'},
-        {name:'Security code',example:'123',pattern:'[0-9]{3,4}',hint:'Enter the 3- or 4-digit security code (CVV).',requiredHint:'Enter the security code.'},
-        {name:'Cardholder name',example:'Alex Rivera',requiredHint:'Enter the name shown on the card.',wide:true}
+        {name:'Security code',example:'123',pattern:'[0-9]{3}',hint:'Enter the 3-digit code on the back of the card.',requiredHint:'Enter the security code.'},
+        {name:'Cardholder name',example:'Alex Rivera',requiredHint:'Enter the name shown on the card.',wide:true,format:'name'}
     ];
     const fields=add(form,'div',null,'teacher-payment-fields');
     const inputs=samples.map(({name,example,pattern,hint,requiredHint,wide,format},index)=>{
@@ -44,11 +59,11 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
         input.type='text';
         input.placeholder=example;
         input.required=true;
-        if(format){
+        if(format==='card'||format==='expiry'){
             input.addEventListener('input',event=>{
                 const value=input.value;
                 const isExpiry=format==='expiry';
-                const digits=value.replace(/\D/g,'').slice(0,isExpiry?4:19);
+                const digits=value.replace(/\D/g,'');
                 const addSlash=isExpiry&&digits.length===2&&!event.inputType?.startsWith('delete');
                 const splitMonth=isExpiry&&(digits.length>2||addSlash);
                 const formatted=isExpiry
@@ -64,6 +79,7 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
                 input.setSelectionRange(caret,caret);
             });
         }
+        if(format==='name')input.maxLength=100;
         if(pattern){
             input.inputMode='numeric';
             input.pattern=pattern;
@@ -79,6 +95,13 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
             let error='';
             if(!value)error=requiredHint;
             else if(input.validity.patternMismatch)error=hint;
+            else if(format==='card'){
+                const number=value.replaceAll(' ','');
+                if(!validSampleCard(number))error='Check the number on your Visa, Mastercard or JCB card.';
+            }
+            else if(format==='name'&&(!/\p{L}/u.test(value)||!/^[\p{L}\p{M} .’'\-]+$/u.test(value))){
+                error='Enter the cardholder’s name using letters, spaces, periods, hyphens or apostrophes.';
+            }
             else if(format==='expiry'){
                 const [month,year]=value.split('/').map(Number);
                 // Expiration is valid through the end of the indicated month in Philippine time.
@@ -91,7 +114,9 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
             if(touched&&error)input.setAttribute('aria-invalid','true');
             else input.removeAttribute('aria-invalid');
         }
-        input.addEventListener('blur',()=>{touched=true;validate();});
+        function showError(){touched=true;validate();}
+        input.addEventListener('blur',showError);
+        input.addEventListener('invalid',showError);
         input.addEventListener('input',validate);
         return input;
     });
@@ -103,12 +128,11 @@ export function renderSandboxPaymentDetails(parent,subscribe) {
     add(amount,'dt','Due today');
     add(amount,'dd',testPrice);
     add(actions,'p','Renews monthly until canceled.','teacher-payment-hint');
-    const pay=add(actions,'button','Confirm subscription','teacher-payment-primary');
+    const pay=add(actions,'button','Subscribe to Plus','teacher-payment-primary');
     pay.type='submit';
     const canSubscribe=()=>inputs.every(input=>input.value.trim()&&input.validity.valid);
     const syncSubscribe=()=>{
         const ready=canSubscribe();
-        pay.disabled=!ready;
         form.toggleAttribute('data-ready',ready);
     };
     syncSubscribe();
@@ -196,14 +220,12 @@ export function renderPaymentHistory(parent,history,source) {
     add(header,'span',null,'teacher-plan-history-emblem').setAttribute('aria-hidden','true');
     const title=add(header,'div',null,'teacher-plan-history-title');
     add(title,'h2','Payment History').id='teacherPaymentHistoryTitle';
-    add(title,'p','Recent Lakbay Plus test payments · Philippine time');
+    if(history.length)add(title,'p','Philippine time · No real charges');
     if(!history.length){
         const empty=add(panel,'div',null,'teacher-plan-history-empty');
-        const [heading,message]=source==='xendit'
-            ?['No Xendit payments recorded','Completed Xendit test payments and failed payment attempts appear here after checkout status refreshes.']
-            :source==='test'
-                ?['No payments yet','Lakbay Plus test payments and renewal attempts will appear here.']
-                :['No payments to show','Online subscriptions are unavailable in this workspace.'];
+        const [heading,message]=source==='unavailable'
+            ?['No payments to show','Online subscriptions are unavailable in this workspace.']
+            :['No payments yet','Your Lakbay Plus payment history will appear here.'];
         add(empty,'h3',heading);
         add(empty,'p',message);
         return;
@@ -229,7 +251,7 @@ export function renderPaymentHistory(parent,history,source) {
         const entry=add(list,'li',null,'teacher-plan-history-entry');
         const payment=add(entry,'div',null,'teacher-plan-history-payment');
         add(payment,'strong',item.kind==='renewal'?'Subscription renewal':'Initial payment');
-        add(payment,'span',item.source==='xendit'?'Xendit':'Billing sandbox');
+        add(payment,'span',item.source==='xendit'?'Xendit':'LakbayPanahon');
         const paymentDate=add(entry,'div',null,'teacher-plan-history-date');
         add(paymentDate,'time',date.format(item.at)).dateTime=new Date(item.at).toISOString();
         if(item.scheduled)add(paymentDate,'span','Cycle date');

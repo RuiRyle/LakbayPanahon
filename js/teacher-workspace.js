@@ -247,7 +247,10 @@ function planLimitReached() {
 }
 async function checkReportAccess(preview = false) {
     const {loadTeacherPlan} = await import('./teacher-plan-client.js');
-    const latest = await loadTeacherPlan();
+    const latest = await loadTeacherPlan({checkoutTimeout:60000});
+    if (latest?.checkoutCheckFailed && !hasPremiumTools(latest)) {
+        throw Error('We couldn’t verify your Plus access. Please try again in a moment.');
+    }
     if (!hasPremiumTools(latest)) throw Error(preview
         ? 'Quick previews are included in Teacher Lakbay Plus. Open the class to see the student list.'
         : 'CSV and printable reports are available on Teacher Lakbay Plus. You can still view learning progress here.');
@@ -1247,7 +1250,7 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const benefits=node('ul',null,planTerms,'teacher-payment-benefits');
     node('li','Up to 5 active classes',benefits);
     node('li','CSV downloads and printable reports',benefits);
-    node('p','Test mode · No real charges',planTerms,'teacher-payment-terms');
+    node('p','Do not enter real card details. You won’t be charged.',planTerms,'teacher-payment-terms');
     const checkout=node('div',null,layout,'teacher-payment-checkout');
     const paymentHeader=node('div',null,checkout,'teacher-payment-card-header');
     node('span',null,paymentHeader,'teacher-payment-card-icon').setAttribute('aria-hidden','true');
@@ -1270,25 +1273,18 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
         close.disabled=true;
         try {
             const plan=await continuePayment();
-            const publicTest=plan?.hostedTest==='public'&&plan.sandbox?.state==='active';
-            if(!publicTest&&!plan?.sandboxPremium)throw Object.assign(Error('Payment is still unconfirmed.'),{code:'payment-unconfirmed'});
+            if(!plan?.sandboxPremium)throw Object.assign(Error('Payment is still unconfirmed.'),{code:'payment-unconfirmed'});
             layout.hidden=true;
             receipt.hidden=false;
             const resultHeader=node('div',null,receipt,'teacher-payment-receipt-header');
             const mark=node('span','✓',resultHeader,'teacher-payment-success-mark');
             mark.setAttribute('aria-hidden','true');
-            const title=node('h4',publicTest?'Test subscription confirmed':'Teacher Lakbay Plus is active',resultHeader);
+            const title=node('h4','Teacher Lakbay Plus is active',resultHeader);
             title.tabIndex=-1;
-            node('p',publicTest?'Your test payment succeeded. Your current plan stays the same.':'You can now manage up to five active classes and download reports.',resultHeader);
+            node('p','You can now manage up to five active classes and download reports. You weren’t charged.',resultHeader);
             const renewal=new Intl.DateTimeFormat('en-PH',{dateStyle:'long',timeZone:'Asia/Manila'}).format(plan.sandbox.periodEnd);
             const receiptDetails=node('dl',null,receipt,'teacher-payment-receipt-details');
-            const payment=plan.sandbox.history?.find(item=>item.status==='paid');
-            if(payment){
-                const amount=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(payment.amount/100);
-                node('dt','Payment Amount',receiptDetails);
-                node('dd',amount,receiptDetails);
-            }
-            node('dt','Next Billing Date',receiptDetails);
+            node('dt','Plus access through',receiptDetails);
             node('dd',renewal,receiptDetails);
             button('Done',receipt,dismissCheckout,false).classList.add('teacher-payment-receipt-done');
             dialog.scrollTop=0;
@@ -1384,7 +1380,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         const pilot=!sandboxPremium;
         const renewing=!pilot&&billing?.provider!=='xendit'&&billing?.state==='active';
         const endsAt=pilot?teacherPlan.pilotExpiresAt||teacherPlan.expiresAt:billing?.periodEnd||teacherPlan.expiresAt;
-        node('dt',pilot?'Pilot access ends':renewing?'Next renewal':'Paid access through',planFact);
+        node('dt',pilot?'Pilot access ends':renewing?'Next renewal':'Plus access through',planFact);
         const dateValue=node('dd',null,planFact);
         node('time',planDate(endsAt),dateValue).dateTime=new Date(endsAt).toISOString();
     }else{
@@ -1512,7 +1508,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         if(price){
             const line=node('p',null,article,'teacher-plan-price');
             node('strong',price,line);
-            node('span',isPremium&&xendit?'per month (simulated)':'per month',line);
+            node('span','per month',line);
         }
         const benefits=node('dl',null,article,'teacher-plan-benefits');
         for(const [label,freeValue,premiumValue] of planFeatures){
@@ -1545,15 +1541,12 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         node('p',description,copy);
     }
     if(xendit){
-        node('p','Xendit test checkout. Use a Xendit test card. No real payment will be taken.',premiumActions,'teacher-plan-request-status');
         const order=billing.provider==='xendit'?billing:null;
         const state=order?.state??'free';
         const details={
-            checkout:['Checkout in progress','Complete your test payment in the subscription form.'],
+            checkout:['Checkout in progress','Continue your subscription checkout below.'],
             pending:['Confirming payment','Your plan will update here when Xendit confirms your payment.'],
-            active:teacherPlan.hostedTest==='public'
-                ?['Test subscription confirmed','Your test payment was successful. Your regular LakbayPanahon plan stays the same.']
-                :['Teacher Lakbay Plus is active','You can now create up to five active classes and download CSV reports.'],
+            active:['Teacher Lakbay Plus is active','You can now create up to five active classes and download CSV reports.'],
             initial_failed:['Payment failed','Try again with another card.'],
             past_due:['Renewal payment failed','Your classes and student progress are still available. Start a new checkout to restore Lakbay Plus.'],
             expired:['Subscription ended','You can subscribe again anytime.']
@@ -1573,15 +1566,20 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         if(legacyCheckout){
             feedback.textContent='Your earlier checkout is still open. Wait for it to expire before starting a new payment.';
         }else if(!premium&&!billingClient.embeddedTestCheckout&&['free','expired','initial_failed','past_due','checkout'].includes(state)){
-            node('p','Test checkout is being updated. Refresh My Plan in a few minutes.',premiumActions,'teacher-plan-request-status');
+            node('p','Checkout is being updated. Refresh My Plan in a few minutes.',premiumActions,'teacher-plan-request-status');
         }else if(!premium&&(!order||state==='expired'||retryPayment||state==='checkout')){
             const {embeddedCardForm}=await import('./teacher-xendit-checkout.js');
             if(generation!==epoch||!summary.isConnected)return;
             const request=operation=>billingClient.teacherPlanRequest({action:'xenditTestBilling',operation});
-            const label=state==='checkout'?'Resume test checkout':retryPayment?'Retry test checkout':'Open test checkout';
+            const label='Subscribe to Plus';
             cardCheckout(premiumActions,label,async()=>{
-                await request('status');
-                const latest=await billingClient.loadTeacherPlan();
+                let result=await request('status');
+                for(let attempt=0;attempt<4&&['checkout','pending'].includes(result.state);attempt++){
+                    await new Promise(resolve=>setTimeout(resolve,2000));
+                    if(generation!==epoch||!summary.isConnected)return;
+                    result=await request('status');
+                }
+                const latest=await billingClient.loadTeacherPlan({checkoutTimeout:60000});
                 if(generation!==epoch||!summary.isConnected)return;
                 teacherPlan=latest;
                 return latest;
@@ -1610,7 +1608,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
             void check();
         }
     }else if(canPay&&!premium){
-        const label=billingState==='initial_failed'?'Retry Lakbay Plus Payment':'Review Lakbay Plus Subscription';
+        const label='Subscribe to Plus';
         const upgrade=cardCheckout(premiumActions,label,
             ()=>updateBilling('pay',billing.revision,{deferRender:true}),sandbox.renderSandboxPaymentDetails,()=>{
                 if(generation!==epoch)return;

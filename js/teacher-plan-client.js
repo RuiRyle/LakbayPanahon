@@ -19,7 +19,7 @@ async function hostedTestAvailable(uid, publicTestEnabled, timeout) {
     if(!config.testCheckoutEnabled)return false;
     embeddedTestCheckout=config.embeddedTestCheckout===true;
     if(designated)return 'designated';
-    return config.publicTestCheckoutSupported===true?'public':false;
+    return config.publicTestCheckoutSupported===true&&config.demoPlusEnabled===true?'public':false;
 }
 
 async function readPlan(teacherId, checkoutTimeout=4000) {
@@ -50,7 +50,9 @@ async function readPlan(teacherId, checkoutTimeout=4000) {
 
 function planSummary(enabled, plan, sandbox, hostedTest=false) {
     const pilotExpiresAt = plan?.expiresAt?.toMillis() ?? 0;
-    const sandboxExpiry = hostedTest!=='public'&&['active','ending'].includes(sandbox?.state) ? sandbox.periodEnd : 0;
+    const eligible = enabled && (!hostedTest || sandbox?.provider==='xendit');
+    const sandboxExpiry = eligible && ['active','ending'].includes(sandbox?.state) && Number.isFinite(sandbox.periodEnd)
+        ? sandbox.periodEnd : 0;
     const expiresAt = Math.max(pilotExpiresAt,sandboxExpiry??0);
     const premium = expiresAt > Date.now();
     return {enabled, premium, expiresAt, revision:plan?.revision ?? 0, classLimit: premium ? 5 : 1, studentLimit: 50,

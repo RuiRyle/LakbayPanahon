@@ -34,10 +34,12 @@ export function embeddedCardForm(startSession) {
         const submit = document.createElement('button');
         submit.type = 'button';
         submit.className = 'teacher-payment-primary';
-        submit.textContent = 'Subscribe to Plus · ₱199/month';
+        submit.textContent = 'Subscribe to Plus';
         parent.append(fields, action, status, submit);
 
         return async function open() {
+            let ready = false;
+            let showingErrors = false;
             submit.disabled = true;
             submit.hidden = false;
             status.textContent = 'Loading secure card fields…';
@@ -78,26 +80,36 @@ export function embeddedCardForm(startSession) {
                 });
                 const listen = (name, callback) => sdk.addEventListener(name, callback, {signal});
                 listen('init', () => {
-                    status.textContent = 'Use a Xendit test card only.';
+                    submit.disabled = false;
+                    status.textContent = '';
                     challenge = sdk.createActionContainerComponent();
                     action.replaceChildren(challenge);
                 });
                 listen('action-begin', () => action.scrollIntoView({block:'nearest'}));
-                listen('submission-ready', () => { submit.disabled = false; });
-                listen('submission-not-ready', () => { submit.disabled = true; });
+                listen('submission-ready', () => {
+                    ready = true;
+                    if (showingErrors) status.textContent = '';
+                    showingErrors = false;
+                });
+                listen('submission-not-ready', () => { ready = false; });
                 listen('submission-begin', () => {
                     submit.disabled = true;
-                    status.textContent = 'Processing your test payment…';
+                    status.textContent = 'Processing your payment…';
                 });
                 listen('submission-end', event => {
-                    status.textContent = event.userErrorMessage?.join(' ') || 'Use a Xendit test card only.';
+                    submit.disabled = false;
+                    status.textContent = event.userErrorMessage?.join(' ') || '';
                 });
-                listen('session-pending', () => { status.textContent = 'Waiting for payment confirmation…'; });
+                listen('session-pending', () => {
+                    submit.disabled = true;
+                    status.textContent = 'Waiting for payment confirmation…';
+                });
+                listen('session-not-pending', () => { submit.disabled = false; });
                 listen('fatal-error', () => fail('Unable to load checkout. Close this window and try again.'));
                 listen('session-expired-or-canceled', () => fail('This checkout ended. Close it and start a new checkout.'));
                 listen('session-complete', async () => {
                     submit.hidden = true;
-                    status.textContent = 'Checking your test payment…';
+                    status.textContent = 'Checking your payment…';
                     try {
                         await confirmPayment();
                     } catch {
@@ -107,9 +119,21 @@ export function embeddedCardForm(startSession) {
                 picker = sdk.createChannelPickerComponent();
                 fields.replaceChildren(picker);
                 submit.addEventListener('click', async () => {
+                    if (!ready) {
+                        sdk.showValidationErrors();
+                        showingErrors = true;
+                        status.textContent = 'Check the highlighted fields before subscribing.';
+                        requestAnimationFrame(() => {
+                            const first = fields.querySelector('[aria-invalid="true"], .xendit-error-message');
+                            (first || fields).scrollIntoView({block:'center'});
+                        });
+                        return;
+                    }
                     try {
+                        submit.disabled = true;
                         await sdk.submit();
                     } catch {
+                        submit.disabled = false;
                         sdk.showValidationErrors();
                         status.textContent = 'Check your card details and try again.';
                     }
