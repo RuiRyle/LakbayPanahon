@@ -1255,9 +1255,8 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
     const paymentHeader=node('div',null,checkout,'teacher-payment-card-header');
     node('span',null,paymentHeader,'teacher-payment-card-icon').setAttribute('aria-hidden','true');
     node('h4','Payment method',paymentHeader);
-    if(teacherPlan.hostedTest!=='demo'){
     const networks=node('ul',null,paymentHeader,'teacher-payment-networks');
-    networks.setAttribute('aria-label','Accepted cards');
+    networks.setAttribute('aria-label','Card networks');
     for(const network of ['Visa','Mastercard','JCB']){
         const item=node('li',null,networks);
         const logo=node('img',null,item);
@@ -1266,7 +1265,6 @@ function cardCheckout(parent,label,continuePayment,renderDetails,onComplete) {
         logo.height=80;
         logo.src=`../assets/payment/${network.toLowerCase()}.svg`;
         logo.addEventListener('error',()=>item.replaceChildren(network),{once:true});
-    }
     }
     const paymentDetails=node('div',null,checkout,'teacher-payment-details');
     const receipt=node('section',null,dialog,'teacher-payment-receipt');

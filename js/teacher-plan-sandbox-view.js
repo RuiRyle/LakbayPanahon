@@ -54,7 +54,7 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
         {name:'Cardholder name',example:'Alex Rivera',requiredHint:'Enter the name shown on the card.',wide:true,format:'name'}
     ];
     if(demo){
-        Object.assign(samples[0],{example:'16 digits',pattern:'(?:[0-9] ?){16}',hint:'Enter exactly 16 digits.'});
+        Object.assign(samples[0],{example:'0000 0000 0000 0000',pattern:'(?:[0-9] ?){16}',hint:'Enter exactly 16 digits.'});
         Object.assign(samples[2],{example:'CVV',hint:'Enter any three digits.'});
         samples[1].example='MM/YY';
         samples[3].example='Full name';

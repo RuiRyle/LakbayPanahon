@@ -2992,8 +2992,13 @@ body.teacher-workspace .teacher-payment-dialog {
 .teacher-payment-dialog :is(.teacher-payment-checkout,.teacher-payment-details) { grid-template-columns: minmax(0,1fr); }
 .teacher-payment-dialog .teacher-payment-card-header { display: flex; flex-wrap: wrap; align-items: center; }
 .teacher-payment-dialog .teacher-payment-card-icon { align-self: center; background: #e6eff4; }
-#teacher-plan .teacher-payment-dialog .teacher-payment-networks { margin-inline-start: auto; gap: .3rem; }
-.teacher-payment-dialog .teacher-payment-networks li { width: 2.8rem; height: 1.85rem; }
+#teacher-plan .teacher-payment-dialog .teacher-payment-networks { margin-inline-start: auto; gap: .4rem; }
+.teacher-payment-dialog .teacher-payment-networks li { width: 3rem; height: 2rem; box-shadow: 0 2px 5px #17314512; }
+.teacher-payment-dialog .teacher-payment-checkout { container-type: inline-size; }
+@container (max-width: 22rem) {
+    .teacher-payment-dialog .teacher-payment-card-header { justify-content: center; }
+    #teacher-plan .teacher-payment-dialog .teacher-payment-networks { flex-basis: 100%; justify-content: center; margin: 0; }
+}
 .teacher-payment-dialog .teacher-payment-hint { text-align: center; }
 .teacher-xendit-fields {
     min-width: 0;
@@ -3058,7 +3063,7 @@ body.teacher-workspace .teacher-payment-dialog {
     .teacher-payment-dialog .teacher-payment-checkout { padding: .8rem; }
     .teacher-payment-dialog .teacher-payment-card-icon { display: none; }
     #teacher-plan .teacher-payment-checkout h4 { font-size: 1rem; }
-    .teacher-payment-dialog .teacher-payment-networks li { width: 2.1rem; height: 1.45rem; }
+    .teacher-payment-dialog .teacher-payment-networks li { width: 2.8rem; height: 1.85rem; }
 }
 .teacher-payment-details > [hidden] { display: none !important; }
 #teacher-plan .teacher-payment-checkout h4 { color: var(--lp-text); font: 600 1.12rem/1.25 var(--plan-sans); }
