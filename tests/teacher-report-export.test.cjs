@@ -1,6 +1,27 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const context=vm.createContext({Date,Blob});vm.runInContext(fs.readFileSync(require.resolve('../js/teacher-report-export.js'),'utf8').replace(/export /g,''),context);
 
+test('class spreadsheet sorts students, groups activities and preserves zeros and unknowns',()=>{
+ const rows=context.classroomReportRows({className:'Ruby',assignedActivities:0,generatedAt:new Date('2026-12-15T17:30:00Z'),
+    missions:[{chapterId:'c',id:'m'}],students:[{name:'Zoe',report:null},{name:'Ana',report:{progress:[],attempts:[]}}]});
+ const [header,ana,zoe]=context.spreadsheetRows(rows);
+ assert.equal(ana.length,header.length);assert.equal(zoe.length,header.length);
+ assert.equal(ana[0],'Ana');assert.equal(rows[7][0],'Zoe');
+ assert.equal(ana[header.indexOf('Mission completion (%)')],0);
+ assert.equal(zoe[header.indexOf('Mission completion (%)')],'');
+ assert.equal(ana.at(-1),'2026-12-16 01:30:00');
+ assert.ok(context.learningReportCSV(rows).startsWith('\uFEFF"Student","Class"'));
+});
+test('student spreadsheet repeats context and exports a rectangular empty report',()=>{
+ const base={studentName:'José',className:'Ruby',missions:[]};
+ for(const attempts of [[],[{missionId:'map',score:0,completedAt:{toMillis:()=>1000}}]]){
+    const [header,record]=context.spreadsheetRows(context.learningReportRows({...base,report:{progress:[],attempts}}));
+    assert.equal(record.length,header.length);assert.equal(record[0],'José');assert.equal(record[1],'Ruby');
+    assert.equal(record[5],attempts.length?0:'');
+    assert.equal(record[8],attempts.length?'1970-01-01 08:00:01':'');
+ }
+});
+
 test('a class export requires the same active class, membership periods and published goals as its snapshot',()=>{
  const stamp=ms=>({toMillis:()=>ms});
  const classroom={id:'class1',name:'Class 1',status:'active'};

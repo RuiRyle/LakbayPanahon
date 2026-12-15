@@ -6037,12 +6037,38 @@ body.teacher-workspace #teacher-main .directory-create-panel #createClassForm {
 .directory-create-panel .directory-create-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
 .directory-create-panel .directory-create-actions > button { min-height: 44px; }
 .directory-class-limit:not([hidden]) {
+    --slot-accent: #96e1c1;
+    container-type: inline-size;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 22px;
     margin: 0 0 12px;
-    padding: 8px 10px;
-    border-inline-start: 2px solid #cbaa71;
-    border-radius: 4px;
-    background: #132e3d;
-    color: #e3d9c3;
+    padding: 14px 18px;
+    border: 1px solid #426275;
+    border-radius: 14px;
+    background: linear-gradient(105deg,#193e48,#122c42 75%);
+    color: #f5f5e9;
+    font: 500 .88rem/1.45 var(--workspace-sans,system-ui,sans-serif);
+    font-variant-numeric: tabular-nums;
+}
+.directory-class-limit[data-plan="plus"] { --slot-accent: #f4d18c; background: linear-gradient(105deg,#354339,#142f43 68%); }
+.class-slot-summary { display:flex; flex:1 1 24rem; align-items:center; gap:18px; min-width:0; }
+.class-slot-badge { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; color:var(--slot-accent); background:#061d2b80; border:1px solid color-mix(in srgb,var(--slot-accent) 42%,transparent); border-radius:99px; font-weight:700; white-space:nowrap; }
+.class-slot-badge::before { content:''; width:8px; height:8px; border-radius:50%; background:currentColor; }
+[data-plan="plus"] .class-slot-badge::before { border-radius:1px; transform:rotate(45deg); }
+.class-slot-meter { flex:1; min-width:0; }
+.class-slot-line { display:flex; justify-content:space-between; flex-wrap:wrap; gap:3px 12px; }
+.class-slot-line span { color:var(--slot-accent); }
+.class-slot-track { display:flex; gap:5px; margin-top:7px; }
+.class-slot-track span { flex:1; height:8px; border-radius:5px; background:#456073; }
+.class-slot-track .is-used { background:var(--slot-accent); }
+.class-slot-meter small { display:block; margin-top:6px; color:#c9dbe5; font-size:.81rem; }
+#classroomPlanUsage .class-slot-link { color:#f8da9b; font-weight:650; text-underline-offset:4px; padding:8px 0; }
+@container (max-width: 34rem) {
+    .class-slot-summary { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; flex-basis:100%; }
+    .class-slot-badge { justify-self:start; }
+    .class-slot-link { margin-left:auto; }
 }
 @media (max-width: 520px) {
     body.classroom-directory-page #classroomDirectoryFilters {

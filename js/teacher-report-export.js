@@ -41,8 +41,39 @@ export function learningReportRows({studentName,className,report,missions,genera
     if(!report.progress.length&&!report.attempts.length)rows.push(['No saved learning records available']);
     return rows;
 }
+function philippineTime(iso){
+    if(!iso||iso==='Unavailable')return '';
+    return new Date(Date.parse(iso)+8*3600000).toISOString().slice(0,19).replace('T',' ');
+}
+
+// Keep the print layout and dashboard rows intact. CSV needs a single rectangular table.
+export function spreadsheetRows(rows){
+    const classroom=rows[0]?.[0]==='LakbayPanahon classroom learning report';
+    if(!classroom&&rows[0]?.[0]!=='LakbayPanahon student learning report')return rows;
+    const generated=philippineTime(rows[classroom?2:3][1]);
+    const className=rows[classroom?1:2][1];
+    const data=rows.slice(7);
+    if(!classroom){
+        const header=['Student','Class','Mission','Record type','Completed','Practice score (%)','Result','Topics to revisit','Recorded (PHT)','Exported (PHT)'];
+        return [header,...data.map(([type,mission,completed,score,result,time,topics])=>[
+            rows[1][1],className,mission,type,completed,typeof score==='number'?score:'',result,topics,philippineTime(time),generated
+        ])];
+    }
+    const activities=rows[6].includes('Class activities assigned');
+    const header=['Student','Class','Record availability'];
+    if(activities)header.push('Assigned','Completed','Overdue','Due later','No deadline','Due before joining','Unable to check','Activity records','Latest completed activity','Activity completed (PHT)');
+    header.push('Missions completed','Missions available','Mission completion (%)','Latest practice quiz (%)','Quiz result','Quiz taken (PHT)','Exported (PHT)');
+    data.sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en-PH',{numeric:true,sensitivity:'base'}));
+    return [header,...data.map(row=>{
+        const [student,availability,done,total,score,result,time]=row;
+        const values=[student,className,availability];
+        if(activities)values.push(...row.slice(8,15),row[7],row[15],philippineTime(row[16]));
+        const percent=Number.isFinite(done)&&total>0?Math.round(done*1000/total)/10:'';
+        return [...values,done,total,percent,typeof score==='number'?score:'',result,philippineTime(time),generated];
+    })];
+}
 export function learningReportCSV(rows) {
-    return '\uFEFF'+rows.map(row=>row.map(value=>{
+    return '\uFEFF'+spreadsheetRows(rows).map(row=>row.map(value=>{
         let text=String(value??'');
         if(/^[\s\u0000-\u001f]*[=+@-]/.test(text)||/^[\t\r\n]/.test(text))text="'"+text;
         return '"'+text.replace(/"/g,'""')+'"';
@@ -50,17 +81,110 @@ export function learningReportCSV(rows) {
 }
 export function downloadLearningReport(rows,filename='lakbay-student-learning-report.csv') {
     const url=URL.createObjectURL(new Blob([learningReportCSV(rows)],{type:'text/csv;charset=utf-8'}));
-    const link=document.createElement('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();
+    const generated=rows.find(row=>row[0]==='Generated (UTC)')?.[1];
+    const date=philippineTime(generated).slice(0,10);
+    const link=document.createElement('a');link.href=url;link.download=date?filename.replace(/\.csv$/i,'-'+date+'.csv'):filename;document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export function printLearningReport(rows) {
+function renderStudentPrint(doc,rows,completion){
+    const add=(parent,tag,text,cls)=>{
+        const el=doc.createElement(tag);
+        if(cls)el.className=cls;
+        if(text!=null)el.textContent=text;
+        parent.append(el);
+        return el;
+    };
+    const records=rows.slice(7);
+    const progress=records.filter(row=>row[0]==='Mission progress');
+    const quizzes=records.filter(row=>row[0]==='Quiz attempt');
+    const date=value=>philippineTime(value).slice(0,16)||'Unavailable';
+    const score=value=>Number.isFinite(value)?value+'%':'Unavailable';
+    doc.title='LakbayPanahon student learning report';
+    doc.documentElement.lang='en';
+    add(doc.head,'style',`
+        @page { size:auto; margin:15mm 14mm; }
+        * { box-sizing:border-box; }
+        body { margin:0; font:10pt/1.4 Arial,sans-serif; color:#183249; overflow-wrap:anywhere; }
+        header { border-top:4px solid #235947; padding-top:10px; break-inside:avoid; }
+        .brand,.identity,.summary { display:flex; gap:14px; justify-content:space-between; }
+        .brand { align-items:baseline; color:#36556a; font-size:9pt; }
+        .brand strong { font:bold 15pt Georgia,serif; color:#235947; }
+        h1,h2 { font-family:Georgia,serif; line-height:1.2; break-after:avoid; }
+        h1 { font-size:22pt; margin:13px 0; }
+        h2 { font-size:14pt; margin:18px 0 6px; }
+        .identity>div,.summary>div { flex:1; min-width:0; }
+        .identity strong { font-size:12pt; }
+        .label { display:block; text-transform:uppercase; font-weight:bold; letter-spacing:.09em; font-size:8pt; color:#486073; }
+        .summary { margin-top:14px; padding:10px 0; border-block:1px solid #b29a65; }
+        .summary>div { padding-left:10px; border-left:3px solid #b29a65; }
+        .summary strong { display:block; font-size:16pt; color:#235947; }
+        table { border-collapse:collapse; width:100%; table-layout:fixed; font-size:9.5pt; }
+        thead { display:table-header-group; break-after:avoid; }
+        tr { break-inside:avoid; }
+        th,td { text-align:left; vertical-align:top; padding:7px 6px; border-bottom:1px solid #c8d3d6; }
+        th { background:#e7efeb; color:#204c42; font-size:9pt; border-block:1px solid #7e9b90; }
+        td:first-child { font-weight:bold; }
+        .score { text-align:right; font-variant-numeric:tabular-nums; }
+        .passed { color:#205d46; font-weight:bold; }
+        .review { color:#844414; font-weight:bold; }
+        p { margin:5px 0; }
+        footer { margin-top:18px; break-inside:avoid; font-size:8.5pt; color:#41596a; border-top:1px solid #96a9b1; padding-top:6px; }
+        .notes { break-inside:avoid; }
+        .line { height:8mm; border-bottom:1px solid #9dafb7; }
+    `);
+    const header=add(doc.body,'header');
+    const brand=add(header,'div',null,'brand');
+    add(brand,'strong','LakbayPanahon');
+    add(brand,'span','Generated '+date(rows[3][1])+' PHT');
+    add(header,'h1','Student learning report');
+    const identity=add(header,'div',null,'identity');
+    const summary=add(header,'div',null,'summary');
+    function fact(parent,label,value){
+        const box=add(parent,'div');
+        add(box,'span',label,'label');
+        add(box,'strong',value);
+    }
+    fact(identity,'Student',rows[1][1]);
+    fact(identity,'Class',rows[2][1]);
+    fact(summary,'Missions completed',completion.total?completion.completed+' of '+completion.total:'Unavailable');
+    fact(summary,'Quiz attempts',quizzes.length);
+    fact(summary,'Attempts passed',quizzes.filter(r=>r[4]==='Passed').length);
+    function section(title,columns,items,values,empty){
+        add(doc.body,'h2',title);
+        if(!items.length){add(doc.body,'p',empty);return;}
+        const table=add(doc.body,'table');
+        table.setAttribute('aria-label',title);
+        const head=add(add(table,'thead'),'tr');
+        for(const [label,width] of columns){
+            const th=add(head,'th',label,label.includes('score')?'score':'');
+            th.scope='col';
+            th.style.width=width+'%';
+        }
+        const body=add(table,'tbody');
+        for(const item of items){
+            const tr=add(body,'tr');
+            values(item).forEach((text,i)=>{
+                const cls=columns[i][0].includes('score')?'score':text==='Passed'?'passed':text==='Review suggested'?'review':'';
+                add(tr,'td',text,cls);
+            });
+        }
+    }
+    section('Mission progress',[['Mission',37],['Completed',20],['Best score',16],['Completed (PHT)',27]],progress,
+        r=>[r[1],r[2],score(r[3]),r[2]==='Yes'?date(r[5]):'—'],'No mission progress recorded yet.');
+    section('Quiz attempts',[['Mission',23],['Quiz score',14],['Result',18],['Taken (PHT)',21],['Topics to revisit',24]],quizzes,
+        r=>[r[1],score(r[3]),r[4],date(r[5]),r[6]||'—'],'No quiz attempts recorded yet.');
+    const notes=add(doc.body,'div',null,'notes');
+    add(notes,'h2','Teacher observations and next steps');
+    for(let i=0;i<2;i++)add(notes,'div',null,'line');
+    const footer=add(doc.body,'footer');
+    add(footer,'strong','Confidential student record · All times in Philippine time (PHT)');
+    add(footer,'p','Scores reflect saved practice attempts, not official grades. Mission completion alone does not establish mastery. Missing scores are marked unavailable. Private notes and feedback are excluded.');
+}
+
+export function printLearningReport(rows,completion) {
     const frame=document.createElement('iframe');frame.title='Printable student learning report';frame.className='teacher-print-frame';frame.style.cssText='position:fixed;width:1px;height:1px;left:-10000px;border:0';document.body.append(frame);
     const doc=frame.contentDocument;
-    const style=doc.createElement('style');style.textContent='body{font:12px/1.5 Arial,sans-serif;color:#16283c;margin:28px}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{padding:8px;border:1px solid #aaa;text-align:left;vertical-align:top;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}p{margin:6px 0}@page{size:landscape;margin:15mm}';doc.head.append(style);doc.title='LakbayPanahon student learning report';
-    const add=(tag,text,parent)=>{const el=doc.createElement(tag);el.textContent=text;parent.append(el);return el;};
-    add('h1',rows[0][0],doc.body);for(const row of rows.slice(1,5))add('p',row.join(': '),doc.body);
-    const table=doc.createElement('table');doc.body.append(table);const head=doc.createElement('thead');table.append(head);const heading=doc.createElement('tr');head.append(heading);for(const cell of rows[6])add('th',cell,heading);
-    const body=doc.createElement('tbody');table.append(body);for(const row of rows.slice(7)){const tr=doc.createElement('tr');body.append(tr);for(const cell of row)add('td',String(cell??''),tr);}
+    renderStudentPrint(doc,rows,completion);
     const cleanup=()=>frame.remove();frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});setTimeout(cleanup,120000);
     frame.contentWindow.focus();frame.contentWindow.print();
 }

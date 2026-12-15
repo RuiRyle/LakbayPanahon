@@ -3550,7 +3550,10 @@ function applyArchiveState() {
     restoreHelp.hidden = !archived || !planLimitReached();
     if (classroomHome) $('archiveClass').setAttribute('aria-describedby', restoreHelp.hidden ? 'classroomSettingsStatusDescription' : restoreHelp.id);
     $('archiveClass').disabled = busy || !restoreHelp.hidden;
-    if($('directoryCreateClassroom'))$('directoryCreateClassroom').disabled=busy;
+    if($('directoryCreateClassroom')){
+        $('directoryCreateClassroom').disabled=busy;
+        syncClassSlots();
+    }
     $('archiveClass').closest('.teacher-actions').hidden = !detail;
     if (detail) updateClassroomInvitation();
     assignmentShortcut.hidden = !workspaceReady || !detail || archived || activeTab !== 'overview';
@@ -4925,10 +4928,10 @@ function setupClassDirectory(){
     create.id = 'directoryCreateClassroom';
     create.setAttribute('aria-controls', panel.id);
     create.setAttribute('aria-expanded', 'false');
-    const limitNotice=node('p','',null,'teacher-note directory-class-limit');
+    const limitNotice=node('div',null,null,'directory-class-limit');
     limitNotice.id='classroomPlanUsage';
     limitNotice.hidden=true;
-    create.setAttribute('aria-describedby',limitNotice.id);
+    create.setAttribute('aria-describedby','classSlotSummary');
     const filters=node('div',null,null,'classroom-directory-filters');filters.id='classroomDirectoryFilters';
     const searchLabel=node('label','Find a class',filters);
     const searchField=node('span',null,searchLabel,'directory-search-field');
@@ -4954,16 +4957,45 @@ function setupClassDirectory(){
     for(const control of [search,state])control.addEventListener('input',()=>{directoryPage=0;renderClassDirectory();});
     classPicker.querySelector('summary').addEventListener('click',event=>event.preventDefault());
 }
+function syncClassSlots(){
+    const host=$('classroomPlanUsage');
+    if(!host)return;
+    const create=$('directoryCreateClassroom');
+    if(planLimitReached())create.setAttribute('aria-haspopup','dialog');
+    else create.removeAttribute('aria-haspopup');
+    host.hidden=!teacherPlan?.enabled;
+    if(host.hidden)return;
+    const plus=hasPremiumTools(), limit=plus?teacherPlan.classLimit:1;
+    const used=classes.filter(room=>room.status==='active').length;
+    const remaining=limit-used;
+    const key=[plus,limit,used,teacherPlan.checkoutCheckFailed].join('/');
+    if(host.dataset.usage===key)return;
+    host.dataset.usage=key;
+    host.dataset.plan=plus?'plus':'free';
+    host.replaceChildren();
+    const summary=node('div',null,host,'class-slot-summary');
+    summary.id='classSlotSummary';
+    summary.setAttribute('role','status');
+    if(!plus&&teacherPlan.checkoutCheckFailed){
+        node('span','Class slots unavailable. Open My Plan to check your access.',summary);
+    }else{
+        node('span',plus?'Plus plan':'Free plan',summary,'class-slot-badge');
+        const meter=node('div',null,summary,'class-slot-meter');
+        const line=node('div',null,meter,'class-slot-line');
+        node('strong','Active class slots · '+used+' of '+limit+' used',line);
+        node('span',remaining>0?remaining+' available':remaining===0?'All slots used':(-remaining)+' over limit',line);
+        const track=node('div',null,meter,'class-slot-track');
+        track.setAttribute('aria-hidden','true');
+        for(let i=0;i<limit;i++)node('span',null,track,i<used?'is-used':'is-open');
+        if(remaining<=0)node('small',remaining<0?'Your existing classes are safe. Archive classes to free up space.':'Archive a class to free up a slot.',meter);
+    }
+    node('a','View My Plan',host,'class-slot-link').href=myPlanURL;
+}
 function renderClassDirectory(focusResults=false){
     if(routeName!=='classes'||classroomDetailPage||!$('classroomDirectoryFilters'))return;
-    const limitReached=planLimitReached();
-    const limitNotice=$('classroomPlanUsage');
-    limitNotice.hidden=!limitReached;
-    limitNotice.textContent=limitReached?'You’ve reached your active class limit. Select Create class to see your options.':'';
+    syncClassSlots();
     const create=$('directoryCreateClassroom');
     create.disabled=busy;
-    if(limitReached)create.setAttribute('aria-haspopup','dialog');
-    else create.removeAttribute('aria-haspopup');
     const search=$('classroomDirectorySearch').value,query=search.trim().toLocaleLowerCase(),state=$('classroomDirectoryState').value,cards=[...$('teacherClasses').querySelectorAll('.teacher-class-card')];
     $('directoryClearSearch').hidden=!search;
     $('teacherClasses').dataset.directoryStatus=state;
@@ -6629,7 +6661,8 @@ async function renderReport(name, report, returnURL=null) {
             await checkReportAccess();
             if(generation!==epoch||selected!==classId||!root.isConnected||!root.querySelector('.teacher-report-exports')?.isSameNode(actions))return;
             const rows=learningReportRows({studentName:[fresh.profile?.firstName,fresh.profile?.middleName,fresh.profile?.lastName,fresh.profile?.nameSuffix].filter(Boolean).join(' ')||name,className,report:fresh,missions});
-            if(kind==='csv')downloadLearningReport(rows);else printLearningReport(rows);
+            if(kind==='csv')downloadLearningReport(rows);
+            else printLearningReport(rows,missionProgressSummary(fresh.progress,missions));
         },'Learning report prepared from freshly loaded records.');
         if(hasPremiumTools()) {
             const formats=node('div',null,actions,'report-download-formats');
