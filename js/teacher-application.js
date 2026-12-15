@@ -1,7 +1,7 @@
 import {appConfirm} from './app-dialog.js';
 import {auth} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
-import {loadTeacherApplication,refreshTeacherEmail,sendTeacherVerification,saveTeacherApplication,readTeacherEvidence,watchTeacherApplication} from './teacher-application-client.js?v=20261214-teacher-suffix';
+import {loadTeacherApplication,refreshTeacherEmail,sendTeacherVerification,saveTeacherApplication,readTeacherEvidence,watchTeacherApplication} from './teacher-application-client.js?v=20261215-verification';
 import {showTeacherEvidence} from './teacher-evidence-viewer.js';
 import {applicationFields,approvedTeacherName,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED,isTeacherFullName,registeredTeacherName} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 const $=id=>document.getElementById(id),form=$('teacherApplicationForm'),accountFields=$('teacherSetupAccount');
@@ -207,12 +207,14 @@ function controls(){
  $('sendTeacherVerification').textContent=lastVerificationSent?'Resend Confirmation Link':'Send Confirmation Link';
  $('teacherEmailDelivery').hidden=!lastVerificationSent;
  $('teacherEmailInstruction').textContent=lastVerificationSent
-  ? 'Open the confirmation link from LakbayPanahon, then return here and select Check Email Confirmation.'
+  ? 'Open your latest LakbayPanahon email, select Verify Email on the page that opens, then return here.'
   : 'Open the confirmation link from LakbayPanahon. You can request a new link below.';
  $('refreshTeacherEmail').disabled=busy;$('reloadApplication').disabled=busy;
 }
 function setupErrorMessage(error){
  switch(error.code){
+  case 'functions/resource-exhausted':return 'Please wait before requesting another link. You can request up to five links per hour.';
+  case 'functions/unavailable':return 'We could not confirm delivery. Check your inbox and spam folder before requesting another link.';
   case 'teacher/stale-application':return 'Your saved application changed while you were editing. Your unsaved details are still here. Check the latest application before saving.';
   case 'teacher/save-status-unavailable':return 'Your application was saved. Use Reload Saved Application to check its status.';
   case 'permission-denied':return 'We could not confirm access to your application. Sign in again, then retry.';
