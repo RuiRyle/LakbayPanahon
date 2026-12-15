@@ -12,6 +12,8 @@ import {
     auth,
     db
 } from "./firebase-config.js";
+import {isTeacherName,isTeacherNameSuffix,registeredTeacherName,TEACHER_NAME_HINT} from "./teacher-application-policy.js?v=20261214-teacher-suffix";
+import {syncTeacherSignInEmail} from "./teacher-email-client.js";
 
 
 // ==========================================
@@ -399,6 +401,8 @@ function initializeAuthUI() {
             const firstName = document.getElementById("teacherFirstName").value.trim();
             const middleName = document.getElementById("teacherMiddleName")?.value.trim() || "";
             const lastName = document.getElementById("teacherLastName").value.trim();
+            const suffixField = document.getElementById("teacherNameSuffix");
+            const nameSuffix = suffixField?.value.trim() || "";
             const email = document.getElementById("teacherEmail").value.trim();
             const passwordField = document.getElementById("teacherPassword");
             const confirmation = document.getElementById("teacherConfirmPassword");
@@ -416,6 +420,27 @@ function initializeAuthUI() {
             }
             if ([firstName, middleName, lastName].some(name => name.length > 100)) {
                 showMessage(message, "Names must be 100 characters or fewer.", "error");
+                return;
+            }
+            const invalidName = [
+                ["First name", firstName, "teacherFirstName"],
+                ["Middle name", middleName, "teacherMiddleName"],
+                ["Last name", lastName, "teacherLastName"]
+            ].find(([, value]) => value && !isTeacherName(value));
+            if (invalidName) {
+                const [label, , id] = invalidName;
+                showMessage(message, label + ": " + TEACHER_NAME_HINT, "error");
+                document.getElementById(id).focus();
+                return;
+            }
+            if (!isTeacherNameSuffix(nameSuffix)) {
+                showMessage(message, "Choose a suffix from the list or select None.", "error");
+                suffixField?.focus();
+                return;
+            }
+            const registeredName = {firstName,middleName,lastName,...(nameSuffix ? {nameSuffix} : {})};
+            if (registeredTeacherName(registeredName).length > 100) {
+                showMessage(message, "Your full name, including the suffix, must be 100 characters or fewer.", "error");
                 return;
             }
             if (!accountFields && !notice.checked) {
@@ -465,7 +490,7 @@ function initializeAuthUI() {
                     }
                 } else {
                     try {
-                        await setDoc(profileRef, {firstName, middleName, lastName, email: user.email || email, role: "teacher", status: "pending", createdAt: serverTimestamp()});
+                        await setDoc(profileRef, {...registeredName, email: user.email || email, role: "teacher", status: "pending", createdAt: serverTimestamp()});
                         current();
                     } catch (error) {
                         current();
@@ -577,7 +602,7 @@ function initializeAuthUI() {
                     throw Object.assign(Error("Account profile not found."), {code: "auth/profile-missing"});
                 }
 
-                const {role, status, teacherVerifiedRevision} = profile.data();
+                const {role, status, teacherVerifiedRevision, email:profileEmail} = profile.data();
                 if (status === "inactive") {
                     throw Object.assign(Error("Account is inactive."), {code: "auth/profile-inactive"});
                 }
@@ -593,9 +618,14 @@ function initializeAuthUI() {
                     checkSession();
                     const approval = application.data();
                     if (approval?.status !== "approved" || approval.revision !== teacherVerifiedRevision ||
-                        approval.emailVerified !== true || approval.email !== user.email) {
+                        approval.emailVerified !== true) {
                         openSignedInPage('teacher-application.html');
                         return;
+                    }
+                    if(approval.email!==user.email||profileEmail!==user.email){
+                        try{await syncTeacherSignInEmail(user);}
+                        catch{throw Object.assign(Error('Email sync failed.'),{code:'auth/teacher-email-sync'});}
+                        checkSession();
                     }
                     openSignedInPage('teacher-dashboard.html');
                     return;
@@ -943,6 +973,8 @@ function initializeAuthUI() {
                 return "Your account setup is incomplete. If you just registered, return to the registration page. Otherwise, contact an administrator.";
             case "auth/profile-inactive":
                 return "Your account is currently inactive. Please contact an administrator.";
+            case "auth/teacher-email-sync":
+                return "We couldn't update the sign-in email on your teacher account. Try signing in again with your verified email. If this continues, contact an administrator.";
             case "auth/profile-access-denied":
                 return "Your account does not currently have access. Contact an administrator for help.";
             case "unavailable":

@@ -1,7 +1,7 @@
 import {auth,db} from './firebase-config.js';
 import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {reload,getIdToken,sendEmailVerification} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
-import {applicationFields,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED} from './teacher-application-policy.js';
+import {applicationFields,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 function applicationSession(){const user=auth.currentUser;if(!user)throw Error('Sign in to manage your application.');return{user,check(){if(auth.currentUser!==user)throw Error('Your session changed. Sign in again.');}};}
 async function applicant(s){
  const p=await getDocFromServer(doc(db,'users',s.user.uid));s.check();
@@ -72,7 +72,8 @@ export async function saveTeacherApplication(values,{submit=false,file=null,remo
    throw Error(TEACHER_EVIDENCE_REQUIRED);
   }
   const revision=expectedRevision+1;
-  const data={...fields,userId:s.user.uid,email:s.user.email,emailVerified:s.user.emailVerified===true,revision,status:submit?'submitted':'draft',updatedAt:serverTimestamp(),evidenceRevision:previous?.evidenceRevision||0,evidenceName:previous?.evidenceName||'',evidenceUploadedAt:previous?.evidenceUploadedAt||null};
+  const hasAttachment=previous?.evidenceRevision>0;
+  const data={...fields,userId:s.user.uid,email:s.user.email,emailVerified:s.user.emailVerified===true,revision,status:submit?'submitted':'draft',updatedAt:serverTimestamp(),evidenceRevision:hasAttachment?previous.evidenceRevision:0,evidenceName:hasAttachment?previous.evidenceName:'',evidenceUploadedAt:hasAttachment?previous.evidenceUploadedAt:null};
   delete data.prcExpiry;data.prcExpiresAt=fields.prcExpiry?Timestamp.fromDate(new Date(fields.prcExpiry+'T23:59:59+08:00')):null;
   if(evidence){data.evidenceRevision=revision;data.evidenceName=evidence.name;data.evidenceUploadedAt=serverTimestamp();tx.set(attachment,{...evidence,userId:s.user.uid,revision,uploadedAt:serverTimestamp()});}
   else if(removeEvidence){data.evidenceRevision=0;data.evidenceName='';data.evidenceUploadedAt=null;tx.delete(attachment);}

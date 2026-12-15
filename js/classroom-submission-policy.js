@@ -25,3 +25,31 @@ export function classroomAssignmentEvidence(assignment,attempts,membership,userI
     const passed=ordered.find(a=>a.passed===true),latest=ordered.at(-1);
     return {unavailable:false,completed:!!passed,completedAt:passed?.completedAt||null,bestScore:ordered.length?Math.max(...ordered.map(a=>a.score)):null,latest:latest?.score??null,latestAt:latest?.completedAt||null,latestPassed:typeof latest?.passed==='boolean'?latest.passed:null,attempted:ordered.length>0,passingAttemptId:passed?.id||null};
 }
+
+export function summarizeClassActivities(activities,attempts,membership,userId,now=Date.now()){
+    const goals=activities.filter(activity=>activity.status==='published'&&activity.assignmentType!=='targeted-review'&&activity.classId===membership.classId);
+    const summary={assigned:goals.length,completed:0,overdue:0,upcoming:0,noDueDate:0,dueBeforeJoining:0,unavailable:0,latest:null};
+    const attemptsByAssignment=new Map();
+    for(const attempt of attempts){
+        const id=attempt.classroom?.assignmentId;
+        if(!id)continue;
+        if(!attemptsByAssignment.has(id))attemptsByAssignment.set(id,[]);
+        attemptsByAssignment.get(id).push(attempt);
+    }
+    const joined=membership.joinedAt?.toMillis?.();
+    for(const goal of goals){
+        const evidence=classroomAssignmentEvidence(goal,attemptsByAssignment.get(goal.id)||[],membership,userId,now);
+        const due=goal.dueAt?.toMillis?.();
+        if(evidence.unavailable)summary.unavailable++;
+        else if(evidence.completed){
+            summary.completed++;
+            const completedAt=evidence.completedAt.toMillis();
+            if(!summary.latest||completedAt>summary.latest.completedAt)summary.latest={title:goal.title||'Class activity',completedAt};
+        }else if(goal.dueAt==null)summary.noDueDate++;
+        else if(!Number.isFinite(due)||due<=0)summary.unavailable++;
+        else if(due<joined)summary.dueBeforeJoining++;
+        else if(due<now)summary.overdue++;
+        else summary.upcoming++;
+    }
+    return summary;
+}

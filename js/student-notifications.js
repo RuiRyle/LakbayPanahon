@@ -1,4 +1,5 @@
 import {auth,db} from './firebase-config.js';
+import {mountSystemAnnouncements} from './system-announcements.js';
 import {collection,doc,documentId,getDocFromServer,getDocsFromServer,limit,orderBy,query,startAfter,where}
  from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {classAnnouncementSeenKey,classAnnouncementVersion,publishedAnnouncements} from './class-announcements.js';
@@ -134,19 +135,32 @@ function notificationIcon(shape){
 }
 
 export function mountStudentNotifications(profileButton,isCurrent){
- if(!profileButton||!auth.currentUser||!isCurrent())return()=>{};
+ return mountWorkspaceNotifications(profileButton?.parentElement,isCurrent,'student',profileButton);
+}
+
+export function mountWorkspaceNotifications(container,isCurrent,role,profileButton=null){
+ if(!container||!auth.currentUser||!isCurrent())return()=>{};
+ if(!document.getElementById('notificationStyles')){
+  const style=document.createElement('link');
+  style.id='notificationStyles';
+  style.rel='stylesheet';
+  style.href=new URL('../css/notifications.css',import.meta.url).href;
+  document.head.append(style);
+ }
  const uid=auth.currentUser.uid;
  const current=()=>isCurrent()&&auth.currentUser?.uid===uid&&host.isConnected;
  const events=new AbortController();
  const listen=(node,type,handler)=>node.addEventListener(type,handler,{signal:events.signal});
  const host=document.createElement('div');
  host.className='student-notifications';
- profileButton.before(host);
+ if(profileButton)profileButton.before(host);
+ else container.append(host);
  const toggle=element('button','student-notification-toggle',host);
  toggle.type='button';
  toggle.setAttribute('aria-controls','studentNotificationsPanel');
  toggle.setAttribute('aria-expanded','false');
- toggle.setAttribute('aria-label','Class notifications');
+ toggle.setAttribute('aria-label','Notifications');
+ toggle.title='Notifications';
  toggle.append(notificationIcon(bellPath));
  const dot=element('span','student-notification-dot',toggle);
  dot.hidden=true;
@@ -156,32 +170,46 @@ export function mountStudentNotifications(profileButton,isCurrent){
  panel.hidden=true;
  panel.setAttribute('aria-labelledby','studentNotificationsTitle');
  const heading=element('header','student-notification-heading',panel);
- element('h2','student-notification-title',heading,'Class notifications').id='studentNotificationsTitle';
+ element('h2','student-notification-title',heading,'Notifications').id='studentNotificationsTitle';
  const count=element('span','student-notification-count',heading);
  count.hidden=true;
  const close=element('button','student-notification-close',heading);
  close.type='button';
- close.setAttribute('aria-label','Close class notifications');
+ close.setAttribute('aria-label','Close notifications');
  element('span','student-notification-close-mark',close,'×').setAttribute('aria-hidden','true');
- const notice=element('p','student-notification-status',panel,'Checking for updates…');
+ const content=element('div','notification-content',panel);
+ const system=element('section','system-notices',content);
+ const classroom=element('section','notification-classroom',content);
+ classroom.hidden=!profileButton;
+ element('h3','notification-source',classroom,'My class');
+ const notice=element('p','student-notification-status',classroom,'Checking for updates…');
  notice.setAttribute('role','status');
- const list=element('ul','student-notification-list',panel);
+ const list=element('ul','student-notification-list',classroom);
  const footer=element('div','student-notification-footer',panel);
  const openClass=element('a','student-notification-class',footer,'Open My Class');
  openClass.href='my-class.html';
+ openClass.hidden=!profileButton;
  const retry=element('button','student-notification-retry',footer,'Refresh');
  retry.type='button';
  const badgeKey='lakbay:class-notification-badge:'+uid;
- let pending=false,refreshQueued=false,lastLoaded=0;
+ let pending=false,refreshQueued=false,lastLoaded=0,classCount=0,systemCount=0;
 
- function setBadge(unread){
-  dot.hidden=!unread;
-  toggle.setAttribute('aria-label',unread?'Class notifications, new updates':'Class notifications');
+ function updateBadge(){
+  const total=classCount+systemCount;
+  dot.hidden=!total;
+  count.hidden=!total;
+  count.textContent=total?total+' new':'';
+  toggle.setAttribute('aria-label',total?'Notifications, '+total+' new':'Notifications');
  }
+ const announcements=mountSystemAnnouncements({
+  system,footer,uid,role,current,signal:events.signal,
+  onUnread:value=>{systemCount=value;updateBadge();},
+  closePanel:()=>show(false,true), openPanel:()=>show(true)
+ });
  function draw({entries,incomplete}){
   const focusedLink=document.activeElement?.closest('.student-notification-link');
   const focusedHref=list.contains(focusedLink)?focusedLink.getAttribute('href'):null;
-  const scrollTop=list.scrollTop;
+  const scrollTop=content.scrollTop;
   list.replaceChildren();
   for(const {kind,id,label,detail,time,due,classId,activityType,version} of entries.slice(0,maxDisplayed)){
    const item=element('li','student-notification-item',list);
@@ -201,23 +229,22 @@ export function mountStudentNotifications(profileButton,isCurrent){
    else if(time)element('span','student-notification-date',copy,noticeDate.format(time));
    element('span','student-notification-chevron',link).setAttribute('aria-hidden','true');
   }
-  setBadge(entries.length>0);
-  count.hidden=!entries.length;
-  count.textContent=entries.length?entries.length+' new':'';
+  classCount=entries.length;
+  updateBadge();
   notice.textContent=incomplete?'Some updates could not load. Use Refresh to check again.':
-   entries.length>maxDisplayed?'Showing the newest updates. Open My Class to see more.':entries.length?'':'You’re caught up.';
+   entries.length>maxDisplayed?'Showing the newest updates. Open My Class to see more.':entries.length?'':'No new class updates.';
   panel.dataset.state=incomplete?'retry':entries.length?'ready':'empty';
-  list.scrollTop=scrollTop;
+  content.scrollTop=scrollTop;
   if(focusedHref&&!panel.hidden){
    const replacement=[...list.querySelectorAll('a')].find(link=>link.getAttribute('href')===focusedHref);
    (replacement||openClass).focus({preventScroll:true});
   }
   if(!incomplete){
-   try{sessionStorage.setItem(badgeKey,JSON.stringify({at:lastLoaded,unread:entries.length>0}));}catch{}
+   try{sessionStorage.setItem(badgeKey,JSON.stringify({at:lastLoaded,count:entries.length}));}catch{}
   }
  }
  async function refresh(){
-  if(!current())return;
+  if(!profileButton||!current())return;
   if(pending){refreshQueued=true;return;}
   pending=true;
   retry.disabled=true;
@@ -250,8 +277,10 @@ export function mountStudentNotifications(profileButton,isCurrent){
  }
  listen(toggle,'click',()=>show(panel.hidden));
  listen(close,'click',()=>show(false,true));
- listen(retry,'click',refresh);
- listen(document,'click',event=>{if(!panel.hidden&&!host.contains(event.target))show(false);});
+ listen(retry,'click',()=>{announcements.refresh();void refresh();});
+ listen(document,'click',event=>{
+  if(!panel.hidden&&!host.contains(event.target)&&!event.target.closest('.lakbay-dialog'))show(false);
+ });
  listen(host,'keydown',event=>{
   if(event.key==='Escape'&&!panel.hidden){event.preventDefault();show(false,true);}
  });
@@ -265,11 +294,15 @@ export function mountStudentNotifications(profileButton,isCurrent){
  });
  let cached=null;
  try{cached=JSON.parse(sessionStorage.getItem(badgeKey));}catch{}
- if(cached&&Date.now()-cached.at>=0&&Date.now()-cached.at<badgeLifetime)setBadge(cached.unread===true);
+ if(profileButton&&Number.isInteger(cached?.count)&&Date.now()-cached.at>=0&&Date.now()-cached.at<badgeLifetime){
+  classCount=cached.count;
+  updateBadge();
+ }
  else void refresh();
 
  return()=>{
   events.abort();
+  announcements.dispose();
   host.remove();
   if(!isCurrent()&&auth.currentUser?.uid!==uid){
    try{sessionStorage.removeItem(badgeKey);}catch{}

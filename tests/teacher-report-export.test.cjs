@@ -1,6 +1,21 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const context=vm.createContext({Date,Blob});vm.runInContext(fs.readFileSync(require.resolve('../js/teacher-report-export.js'),'utf8').replace(/export /g,''),context);
 
+test('a class export requires the same active class, membership periods and published goals as its snapshot',()=>{
+ const stamp=ms=>({toMillis:()=>ms});
+ const classroom={id:'class1',name:'Class 1',status:'active'};
+ const members=[{userId:'a',joinedAt:stamp(2000)},{userId:'b',joinedAt:stamp(3000)}];
+ const activity={id:'goal1',title:'Map evidence',missionId:'m1',chapterId:'c1',submissionVersion:1,publishedAt:stamp(4000),dueAt:stamp(6000)};
+ const scope=input=>context.classReportScope({classroom,members,activities:[activity],...input});
+ const original=scope();
+ assert.equal(scope({members:[...members].reverse()}),original);
+ assert.notEqual(scope({members:members.slice(1)}),original);
+ assert.notEqual(scope({members:[members[0],{...members[1],joinedAt:stamp(5000)}]}),original);
+ assert.notEqual(scope({classroom:{...classroom,status:'archived'}}),original);
+ assert.notEqual(scope({activities:[{...activity,dueAt:stamp(7000)}]}),original);
+ assert.notEqual(scope({activities:[]}),original);
+});
+
 test('malformed timestamps and invalid scores cannot break or misrepresent an individual export',()=>{
  const broken={toMillis(){throw Error('bad timestamp');}},overflow={toMillis:()=>1e20};
  const report={progress:[{missionId:'m',bestScore:101,completedAt:overflow}],attempts:[{missionId:'m',score:-1,completedAt:broken},{missionId:'m',score:0,completedAt:{toMillis:()=>1000}}]};
@@ -34,6 +49,30 @@ test('classroom snapshot distinguishes missing records, zero scores and duplicat
 test('classroom snapshot does not select tied, future or undated quiz scores',()=>{
  const attempt=ms=>({missionId:'m1',chapterId:'c1',score:90,completedAt:{toMillis:()=>ms}});
  const rows=context.classroomReportRows({className:'Class',generatedAt:new Date(10000),missions:[{id:'m1',chapterId:'c1'}],students:[{name:'Ana',report:{progress:[],attempts:[attempt(1000),attempt(1000),attempt(20000),{missionId:'m1',chapterId:'c1',score:100}]}}]});assert.equal(rows[7][4],'Unavailable');assert.equal(rows[7][5],'Latest attempt unclear');
+});
+test('class report CSV includes class work and leaves unavailable counts blank',()=>{
+ const report={progress:[],attempts:[],classActivities:{assigned:3,completed:1,overdue:1,upcoming:0,noDueDate:1,dueBeforeJoining:0,unavailable:0,latest:{title:'Map the coast',completedAt:1000}}};
+ const rows=context.classroomReportRows({className:'Grade 5',missions:[],assignedActivities:3,students:[{name:'Ana',report},{name:'Unknown',report:null}]});
+ const column=label=>rows[6].indexOf(label);
+ assert.equal(rows[7][column('Class activities completed')],1);
+ assert.equal(rows[7][column('Overdue class activities')],1);
+ assert.equal(rows[7][column('Latest class completion')],'Map the coast');
+ assert.equal(rows[7][column('Latest class completion time (UTC)')],'1970-01-01T00:00:01.000Z');
+ assert.equal(rows[8][column('Class activity records')],'Unavailable');
+ assert.equal(rows[8][column('Class activities assigned')],3);
+ assert.equal(rows[8][column('Class activities completed')],'');
+ const empty=context.classroomReportRows({className:'Grade 5',missions:[],assignedActivities:0,students:[{name:'Ana',report:null}]});
+ assert.equal(empty[7][column('Class activity records')],'No activities assigned');
+});
+test('roster glance counts current completions once and only displays a valid completion date',()=>{
+ const missions=[{id:'m1',chapterId:'c1'},{id:'m2',chapterId:'c1'},{id:'m3',chapterId:'c1'}];
+ const completion=(missionId,time)=>({missionId,chapterId:'c1',completed:true,completedAt:time===null?undefined:{toMillis:()=>time}});
+ const records=[completion('m1',1000),completion('m1',2000),completion('m2',null),completion('m3',20000),completion('retired',5000)];
+ const summary=context.missionProgressSummary(records,missions,10000);
+ assert.equal(summary.completed,3);
+ assert.equal(summary.total,3);
+ assert.equal(summary.lastCompletion,2000);
+ assert.equal(context.missionProgressSummary([completion('m2',null)],missions,10000).lastCompletion,null);
 });
 
 test('evidence interpretation separates participation, completion, understanding and retention',()=>{

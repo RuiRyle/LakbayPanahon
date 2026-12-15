@@ -1,11 +1,12 @@
 import {appConfirm} from './app-dialog.js';
 import {auth} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
-import {loadTeacherApplication,refreshTeacherEmail,sendTeacherVerification,saveTeacherApplication,readTeacherEvidence,watchTeacherApplication} from './teacher-application-client.js';
+import {loadTeacherApplication,refreshTeacherEmail,sendTeacherVerification,saveTeacherApplication,readTeacherEvidence,watchTeacherApplication} from './teacher-application-client.js?v=20261214-teacher-suffix';
 import {showTeacherEvidence} from './teacher-evidence-viewer.js';
-import {applicationFields,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED} from './teacher-application-policy.js';
+import {applicationFields,approvedTeacherName,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED,isTeacherFullName,registeredTeacherName} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 const $=id=>document.getElementById(id),form=$('teacherApplicationForm'),accountFields=$('teacherSetupAccount');
 const submitButton=form.querySelector('button[type=submit]');
+const viewingApplicationRecord=new URLSearchParams(location.search).get('view')==='record';
 let accountStatus=null,verifiedRevision=0,application=null,epoch=0,busy=false,editing=true,lastVerificationSent=0;
 let registering=true,setupReady=false,lastEmailCheck=0;
 let stopApplicationWatch,applicationRefresh;
@@ -14,7 +15,7 @@ const checkLatestDecision=document.createElement('button');
 checkLatestDecision.type='button';checkLatestDecision.className='secondary';checkLatestDecision.hidden=true;
 checkLatestDecision.textContent='Check Latest Application';
 $('applicationFormFeedback').append(checkLatestDecision);
-const reviewState=row=>JSON.stringify([row?.status,row?.revision,row?.emailVerified,row?.decisionReason]);
+const reviewState=row=>JSON.stringify([row?.status,row?.revision,row?.emailVerified,row?.decisionReason,row?.nameCorrection?.name]);
 function followReview(){
  if(stopApplicationWatch||registering||!auth.currentUser)return;
  const current=epoch;
@@ -35,7 +36,7 @@ function followReview(){
    stopApplicationWatch();
    stopApplicationWatch=null;
    clearTimeout(applicationRefresh);
-   $('applicationLiveStatus').hidden=false;
+   $('applicationLiveStatus').hidden=editing||dashboardReady();
   }
  );
 }
@@ -51,38 +52,24 @@ function verificationPending(){
  if(registering||!auth.currentUser||!setupReady)return false;
  return auth.currentUser.emailVerified!==true||(!editing&&['submitted','approved'].includes(application?.status)&&application.emailVerified!==true);
 }
-function renderNextStep(){
- const state=application?.status;
- const card=$('teacherNextStep');
- card.hidden=!['submitted','approved'].includes(state)||verificationPending()||editing;
- if(card.hidden)return;
- let title,description;
- if(dashboardReady()){
-  title='Classroom Access Is Active';
-  description='Open the teacher dashboard to create a class or invite students.';
- }else if(state==='approved'){
-  title=accountStatus==='active'?'Approval Needs Review':'Account Activation Pending';
-  description=accountStatus==='active'
-   ? 'Your approval needs to match your current account before classroom access is available.'
-   : 'An administrator will activate classroom access. Your application is already saved.';
- }else{
-  title='Check Back Later';
-  description='Log in any time to check the decision. If the reviewer needs anything else, you will see their note here.';
- }
- $('teacherNextStepTitle').hidden=false;
- $('teacherNextStepTitle').textContent=title;
- $('teacherNextStepDescription').textContent=description;
-}
 function renderApplicationJourney(){
- const submitted=application?.status==='submitted';
+ renderSubmittedApplication();
+ const state=application?.status;
+ const submitted=state==='submitted';
  const phase=registering?'account':verificationPending()?'email':editing?'details':'review';
  const verified=auth.currentUser?.emailVerified===true&&(!submitted||application.emailVerified===true);
  document.body.dataset.setupPhase=phase;
  const ready=dashboardReady();
+ const underReview=phase==='review'&&submitted;
+ $('teacherApprovalEmailNotice').hidden=!underReview;
+ $('teacherApprovalEmailAddress').textContent=underReview?(application.email||'the email address you used to apply'):'';
+ $('teacherReviewStepLabel').textContent=phase==='review'
+  ? ready?'Application Approved':submitted?'Under Review':state==='approved'?'Awaiting Activation':'Application Review'
+  : 'Submit Application';
  for(const step of document.querySelectorAll('[data-application-step]')){
   const key=step.dataset.applicationStep;
   const complete=(key==='apply'&&!registering&&setupReady)||(key==='email'&&verified)
-   ||(key==='review'&&!editing&&(submitted||application?.status==='approved'));
+   ||(key==='review'&&phase==='review'&&ready);
   const current=key===(phase==='account'?'apply':phase==='details'?'review':phase)&&!ready&&!complete;
   step.dataset.state=current?'current':complete?'complete':'pending';
   step.querySelector('.application-step-complete').hidden=current||!complete;
@@ -90,12 +77,68 @@ function renderApplicationJourney(){
  }
  document.querySelector('.application-status-card').dataset.status=application?.status||'none';document.body.dataset.applicationState=application?.status||'none';
  document.body.dataset.setupEditing=String(editing);
- const state=application?.status||'none',copy={draft:['Submit Your Application','Your draft is saved. Attach proof of teaching, then submit the application for review.'],submitted:['Application Submitted','An administrator will review your application.'],needs_changes:['Application Update Requested','Read the reviewer’s feedback, update your saved details, and submit them again.'],declined:['Review Your Application Feedback','Read the decision below. You can revise your details before requesting another review.'],approved:['Your Classroom Is Ready','Open your dashboard to create a class and invite students.']}[state]||['Submit Your Application','You’re signed in to your teacher account. Attach proof of teaching, then submit your application for review.'];
- $('teacherSetupTitle').textContent=copy[0];$('teacherSetupDescription').textContent=copy[1];
- if(state==='approved'&&!dashboardReady()){$('teacherSetupTitle').textContent='Your Application Is Approved';$('teacherSetupDescription').textContent='Your dashboard will be available after an administrator activates your account. Log in to check your status.';}
- if(state==='approved'&&accountStatus==='active'&&!dashboardReady()){$('teacherSetupTitle').textContent='Your Access Needs Administrator Review';$('teacherSetupDescription').textContent='Your account and approved application must match before classroom access is available. Select Check Status or contact your administrator.';}
- if(registering){$('teacherSetupTitle').textContent='Create Your Teacher Account';$('teacherSetupDescription').textContent='We will send a confirmation link to your email address.';}
- else if(phase==='email'){$('teacherSetupTitle').textContent='Confirm Your Email';$('teacherSetupDescription').textContent='';}
+ let title='Submit Your Application', description='', nextStep='';
+ if(phase==='account'){
+  title='Create Your Teacher Account';
+  description='We will send a confirmation link to your email address.';
+ }else if(phase==='email'){
+  title='Confirm Your Email';
+ }else if(phase==='details'){
+  if(state==='needs_changes'||state==='declined'){
+   title=state==='needs_changes'?'Update Your Application':'Review Your Application';
+   description='Read the feedback below, then submit an updated application when you’re ready.';
+  }else if(['approved','submitted'].includes(state)){
+   title='Revise Your Application';
+  }
+ }else if(state==='submitted'){
+  title='Application Submitted';
+  description='An administrator will review your application. You don’t need to do anything while the review is underway.';
+ }else if(state==='approved'){
+  title=ready&&!viewingApplicationRecord?'Your Account Is Ready':'Application Approved';
+  description=ready?(viewingApplicationRecord
+   ? 'Review the details of your approved teacher application below.'
+   : 'Your application has been approved. Your teacher dashboard is ready to use.') : '';
+  nextStep=ready?''
+   :accountStatus==='active'?'Classroom access needs an administrator’s review. Check your status again or contact your administrator.'
+   :'Your dashboard will be available after an administrator activates classroom access.';
+ }
+ $('teacherSetupTitle').textContent=title;
+ $('teacherSetupDescription').textContent=description;
+ $('teacherNextStepDescription').textContent=nextStep;
+}
+function renderSubmittedApplication(){
+ const panel=$('submittedTeacherApplication'), details=$('submittedTeacherDetails');
+ details.replaceChildren();
+ const state=application?.status;
+ panel.hidden=registering||!['submitted','approved','needs_changes','declined'].includes(state);
+ form.hidden=!registering&&!editing&&!panel.hidden;
+ $('teacherSetupDetails').hidden=form.hidden;
+ $('teacherEvidenceStatus').hidden=!panel.hidden;
+ if(panel.hidden)return;
+ const formatDate=timestamp=>timestamp?.toDate ? new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeZone:'Asia/Manila'}).format(timestamp.toDate()) : '';
+ for(const [label,value] of [
+  ...(state==='approved'&&application.nameCorrection?[['Approved name',approvedTeacherName(application)],['Name on submitted application',application.legalName]]:[['Full name',application.legalName]]),
+  ['Email address',application.email],
+  ['Institution',application.institution],['Location',application.locality],['Teaching role',application.roleTitle],
+  ['Institution website',application.officialWebsite],['Work email',application.workEmail],['PRC number',application.prcNumber],
+  ['PRC expiry',formatDate(application.prcExpiresAt)],['Supervisor or organization',application.sponsorName],
+  ['Supervisor contact',application.sponsorContact],['Note for the reviewer',application.statement],
+  ['Acknowledgement',application.acknowledged?'Confirmed':null]
+ ]){
+  if(!value)continue;
+  const item=document.createElement('div'),term=document.createElement('dt'),definition=document.createElement('dd');
+  term.textContent=label;definition.textContent=value;item.append(term,definition);details.append(item);
+ }
+ const available=application.evidenceRevision>0&&!teacherEvidenceExpired(application.evidenceUploadedAt);
+ const fileName=$('submittedTeacherFileName');
+ fileName.textContent=application.evidenceName||'';
+ fileName.hidden=!application.evidenceName;
+ const uploaded=formatDate(application.evidenceUploadedAt);
+ const status=available?'Available to you and authorized reviewers.':application.evidenceRevision?
+  'This file expired and can no longer be opened.':state!=='submitted'&&application.evidenceName?
+  'The file was removed after review.':'No supporting file is available for this submission.';
+ $('submittedTeacherFileStatus').textContent=(uploaded?'Uploaded '+uploaded+'. ':'')+status;
+ $('viewTeacherEvidence').hidden=!available;
 }
 
 function updateSignupProgress(){
@@ -120,7 +163,7 @@ accountFields.addEventListener('input',updateSignupProgress);
 accountFields.addEventListener('change',updateSignupProgress);
 
 function controls(){
- renderApplicationJourney();renderNextStep();form.setAttribute('aria-busy',String(busy));
+ renderApplicationJourney();form.setAttribute('aria-busy',String(busy));
  $('teacherSetupLogout').hidden=!auth.currentUser;
  $('teacherSetupLogin').hidden=!!auth.currentUser;
  $('teacherResumeLink').hidden=!registering||!!auth.currentUser;
@@ -128,7 +171,7 @@ function controls(){
  $('teacherSignedInAccount').hidden=registering||!email;
  $('teacherSignedInEmail').textContent=registering?'':email;
  $('teacherSubmitNote').hidden=registering;
- $('teacherSubmitNote').textContent='An administrator will review your application. Log in later to check your status.';
+ $('teacherSubmitNote').textContent='After you submit, an administrator will review your application.';
  form.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=busy||!editing);
  accountFields.hidden=!registering;accountFields.disabled=!registering||busy;
  for(const id of ['teacherTeachingDetails','teacherSupportingDetails','teacherAcknowledgementRow']) $(id).hidden=registering;
@@ -137,21 +180,21 @@ function controls(){
  $('teacherApplicationFormTitle').textContent=registering?'Teacher Registration':'Teacher Application';
  updateSignupProgress();
  const legalName=form.elements.legalName.value.trim();
- $('teacherApplicationName').hidden=registering||(legalName.length>0&&legalName.length<=100);
+ $('teacherApplicationName').hidden=registering||(legalName.length<=100&&isTeacherFullName(legalName));
  form.elements.legalName.disabled=busy||!editing||registering;
  form.elements.legalName.required=!registering;
  $('teacherEmail').readOnly=registering&&!!auth.currentUser;
  $('teacherPasswordField').hidden=registering&&!!auth.currentUser;
  $('teacherPassword').disabled=$('teacherConfirmPassword').disabled=busy||!registering||!!auth.currentUser;
- $('saveTeacherDraft').hidden=registering;
  $('cancelTeacherEdit').hidden=!editing||(!applicationConflict&&!['submitted','approved'].includes(application?.status));
  checkLatestDecision.hidden=!applicationConflict||!editing;
  checkLatestDecision.textContent=confirmedSaveNeedsRefresh?'Reload Saved Application':'Check Latest Application';
- $('saveTeacherDraft').disabled=busy||!editing||applicationConflict;
- $('reviseTeacherApplication').hidden=editing||!application;
- $('reviseTeacherApplication').disabled=busy;
- $('reloadApplication').hidden=editing;
- $('removeTeacherEvidenceLabel').hidden=!application?.evidenceRevision;
+ const canOpenDashboard=!editing&&dashboardReady();
+ $('openApprovedWorkspace').hidden=!canOpenDashboard||viewingApplicationRecord;
+ $('backToTeacherVerification').hidden=!canOpenDashboard||!viewingApplicationRecord;
+ $('teacherApprovedLoginInstruction').hidden=viewingApplicationRecord;
+ $('teacherVerifiedConfirmation').hidden=!canOpenDashboard;
+ $('reloadApplication').hidden=editing||canOpenDashboard;
  const feedback=$('applicationMessage');
  const feedbackHost=editing&&setupReady&&!verificationPending()&&!$('applicationWorkspace').hidden?$('applicationFormFeedback'):$('applicationPageFeedback');
  if(feedback.parentElement!==feedbackHost){
@@ -194,14 +237,13 @@ async function task(work,success='',progress='Loading your teacher setup...'){
 }
 async function load({keepEdits=false,result=null}={}){const generation=epoch;result??=await loadTeacherApplication();if(generation!==epoch)return;application=result.application;accountStatus=result.profile.status;verifiedRevision=result.profile.teacherVerifiedRevision||0;applicationConflict=false;confirmedSaveNeedsRefresh=false;
  $('applicationWorkspace').hidden=false;$('teacherEmailStatus').textContent=auth.currentUser.email+(auth.currentUser.emailVerified?' — verified':' — verification needed');
- $('teacherApplicationStatus').textContent=({draft:'Draft — not sent for review',submitted:application?.emailVerified===true?'Submitted — awaiting administrator review':'Submitted — email confirmation pending',needs_changes:'More Information Requested',declined:'Declined — see the reason below',approved:'Approved — '+(application?.applicantType==='school_teacher'?'school affiliation verified':application?.applicantType==='licensed_teacher'?'licensed teacher':application?.applicantType==='student_teacher'?'student teacher':application?.applicantType==='general_teacher'?'teaching role verified':'learning facilitator')})[application?.status]||'No application submitted yet';
+ $('teacherApplicationStatus').textContent=({submitted:'Awaiting Review',needs_changes:'Changes Requested',declined:'Declined',approved:'Approved'})[application?.status]||'Not Submitted';
  $('teacherDecisionReason').textContent=application?.decisionReason||'';
  editing=keepEdits||!application||['draft','needs_changes','declined'].includes(application.status);
- $('openApprovedWorkspace').hidden=editing||!dashboardReady();
  if(!keepEdits){
   form.reset();updateEvidenceSelection();if(application)for(const field of form.elements){if(!field.name)continue;if(field.name!=='applicantType'&&application[field.name]!=null)field.value=application[field.name];}
   if(!form.elements.legalName.value.trim()){
-   form.elements.legalName.value=[result.profile.firstName,result.profile.middleName,result.profile.lastName].filter(Boolean).join(' ').trim();
+   form.elements.legalName.value=registeredTeacherName(result.profile);
   }
   $('teacherQualificationAcknowledged').checked=application?.acknowledged===true;
  }
@@ -218,18 +260,18 @@ async function load({keepEdits=false,result=null}={}){const generation=epoch;res
  if(!stopApplicationWatch)$('applicationLiveStatus').hidden=true;
  followReview();
 }
-function readSubmission(submit){
+function readSubmission(){
  const values=Object.fromEntries(new FormData(form));
  values.acknowledged=$('teacherQualificationAcknowledged').checked;
  for(const field of ['workEmail','officialWebsite','locality']) values[field]=application?.[field]||'';
- const options={submit,file:$('teacherEvidenceFile').files[0]||null,removeEvidence:$('removeTeacherEvidence').checked,expectedRevision:application?.revision||0,expectedStatus:application?.status||null,expectedReviewId:application?.reviewId||null};
+ const options={submit:true,file:$('teacherEvidenceFile').files[0]||null,expectedRevision:application?.revision||0,expectedStatus:application?.status||null,expectedReviewId:application?.reviewId||null};
  return {values,options};
 }
 function validateSubmission({values,options}){
  try{
-  applicationFields(values,options.submit);
+  applicationFields(values,true);
   if(options.file)safeEvidence(options.file);
-  if(options.submit&&values.applicantType==='general_teacher'&&!hasTeacherProof(application,options)){
+  if(values.applicantType==='general_teacher'&&!hasTeacherProof(application,options)){
    throw Error(TEACHER_EVIDENCE_REQUIRED);
   }
   return true;
@@ -255,7 +297,7 @@ async function sendVerificationLink(){
  if(generation!==epoch)return;
  lastVerificationSent=Date.now();setTimeout(controls,60000);
 }
-function save(submit,{values,options}=readSubmission(submit)){
+function submitApplication({values,options}){
  const generation=epoch;
  let emailFailed=false;
  return task(async()=>{
@@ -269,30 +311,22 @@ function save(submit,{values,options}=readSubmission(submit)){
    confirmedSaveNeedsRefresh=true;
    throw Object.assign(Error('Your application was saved. Check the latest application to reload its status.'),{code:'teacher/save-status-unavailable'});
   }
-  if(generation===epoch&&submit&&verificationPending()&&auth.currentUser.emailVerified!==true&&!lastVerificationSent){
+  if(generation===epoch&&verificationPending()&&auth.currentUser.emailVerified!==true&&!lastVerificationSent){
    try{await sendVerificationLink();}catch{emailFailed=true;}
   }
-  if(generation===epoch&&submit)$('teacherSetupTitle').focus();
- },()=>!submit?'Draft saved. It is not submitted for review.'
-  :emailFailed?'Application submitted. Use Send verification link to try sending the email again.'
-  :verificationPending()?''
-  :'Application submitted for administrator review.',submit?'Submitting your application...':'Saving your draft...');
+  if(generation===epoch)$('teacherSetupTitle').focus();
+ },()=>emailFailed?'Application submitted. Select Send Confirmation Link to try sending the email again.':'','Submitting your application...');
 }
 form.addEventListener('submit',event=>{
  event.preventDefault();
- if(busy||applicationConflict||!setupReady||verificationPending()||form.dataset.authReady!=='true'||form.dataset.creating==='true'){
+ if(busy||!editing||applicationConflict||!setupReady||verificationPending()||form.dataset.authReady!=='true'||form.dataset.creating==='true'){
   event.stopImmediatePropagation();return;
  }
  if(registering)return;
- const submission=readSubmission(true);
+ const submission=readSubmission();
  if(!validateSubmission(submission)){event.stopImmediatePropagation();return;}
- save(true,submission);
+ void submitApplication(submission);
 },true);
-$('saveTeacherDraft').addEventListener('click',()=>{
- if(busy||applicationConflict)return;
- const submission=readSubmission(false);
- if(validateSubmission(submission))save(false,submission);
-});
 checkLatestDecision.addEventListener('click',()=>{
  if(confirmedSaveNeedsRefresh){
   void task(async()=>{
@@ -310,11 +344,11 @@ checkLatestDecision.addEventListener('click',()=>{
   const result=await loadTeacherApplication();
   if(generation!==epoch)return;
   const latest=result.application;
-  const description={approved:'Your application was approved. Saving a new revision pauses classroom access and requires another review.',declined:'Your application was declined.',needs_changes:'An administrator requested changes.',submitted:'A different submission is on file.',draft:'A different draft is on file.'}[latest?.status]||'Your saved application changed.';
+  const description={approved:'Your application was approved. Submitting a revision pauses classroom access until it is reviewed again.',declined:'Your application was declined.',needs_changes:'An administrator requested changes.',submitted:'A different submission is on file.'}[latest?.status]||'Your saved application changed.';
   const reason=latest?.decisionReason?' Reviewer feedback: '+latest.decisionReason:'';
   keepEdits=await appConfirm(description+reason+' Keep the details you typed and continue editing?');
   if(generation===epoch&&keepEdits)await load({keepEdits:true,result});
- },()=>keepEdits?'Your edits are ready. Save or submit when you are ready.':'Your unsaved details are still here. Use Cancel edit to view the saved version.','Checking your latest application...');
+ },()=>keepEdits?'Your edits are ready to submit.':'Your unsaved details are still here. Select Cancel Edits to view the saved version.','Checking your latest application...');
 });
 $('cancelTeacherEdit').addEventListener('click',()=>task(async()=>{
  const generation=epoch;
@@ -335,21 +369,9 @@ $('refreshTeacherEmail').addEventListener('click',()=>task(async()=>{
  if(verified){await load();$('teacherSetupTitle').focus();return;}
  $('teacherEmailStatus').textContent=auth.currentUser.email+(verified?' — verified':' — verification needed');
 },()=>auth.currentUser?.emailVerified
- ? verificationPending()?'This application uses a different email address. Update your application or contact an administrator.':'Email confirmed. You can continue with your application.'
+ ? verificationPending()?'This application uses a different email address. Update your application or contact an administrator.':''
  : 'Email is not verified yet. Open the link in your inbox and check again.','Checking your email verification...'));
 $('sendTeacherVerification').addEventListener('click',()=>task(sendVerificationLink,'Verification email sent. Open the link, then return here.','Sending verification link...'));
-$('reviseTeacherApplication').addEventListener('click',async ()=>{
- if(busy||editing)return;
- const generation=epoch;
- if(application?.status==='approved'&&!(await appConfirm('Changing an approved application requires a new review. Classroom access pauses when you save the revision; classes and student progress stay saved. Continue?')))return;
- if(generation!==epoch||busy)return;
- editing=true;
- $('teacherSetupDetails').open=true;
- $('teacherSetupDetails').dataset.editing='true';
- controls();
- message('Edit your information, then save a draft or submit a new revision.');
- form.elements.institution.focus();
-});
 function clear(){stopApplicationWatch?.();stopApplicationWatch=null;clearTimeout(applicationRefresh);++epoch;busy=false;application=null;applicationConflict=false;confirmedSaveNeedsRefresh=false;accountStatus=null;verifiedRevision=0;editing=false;setupReady=false;lastVerificationSent=0;lastEmailCheck=0;form.reset();updateEvidenceSelection();$('applicationWorkspace').hidden=true;$('applicationLiveStatus').hidden=true;$('teacherDecisionReason').textContent='';$('teacherEvidenceStatus').textContent='';$('teacherEmailStatus').textContent='';$('teacherApplicationStatus').textContent='';controls();}
 window.addEventListener('pagehide',clear);window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 function showRegistration(user){

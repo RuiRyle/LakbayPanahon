@@ -1,0 +1,191 @@
+/* The all-classes teacher dashboard loads this after the shared workspace styles. */
+body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .teacher-overview-home .overview-hero {
+    display: block;
+    min-height: 0;
+    padding: clamp(22px, 3.2vw, 44px);
+    border-color: #8a7957;
+    border-radius: 20px;
+    background:
+        linear-gradient(90deg, #102c38 7%, #112c39f5 30%, #112d3ab0 58%, #10283b24 100%),
+        linear-gradient(0deg, #10283bab, transparent 60%),
+        var(--desk-coast) center 55% / cover #102c38;
+}
+
+body.teacher-workspace[data-role="teacher"][data-teacher-page="overview"] .teacher-overview-home .overview-hero .workspace-hero-copy h1 {
+    max-width: 24ch;
+    margin: 0;
+    color: #fff5e4;
+    font: 700 clamp(1.9rem, 4vw, 3.65rem) / 1.1 var(--desk-title, Georgia);
+    text-wrap: balance;
+}
+
+.teacher-overview-home .workspace-hero-copy .workspace-hero-actions {
+    margin: 1.2rem 0 0;
+}
+
+.teacher-overview-home :is(.workspace-hero-actions, .dashboard-join-icon) svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .dashboard-workspace .overview-metrics {
+    gap: .75rem;
+    border: 0;
+    background: none;
+}
+
+body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .dashboard-workspace .overview-metric {
+    min-width: 0;
+    border: 1px solid #4e6c78;
+    border-radius: 14px;
+    background: linear-gradient(120deg, #1c3a45, #132d3f);
+    box-shadow: inset 0 1px #ffffff0b !important;
+}
+
+.dashboard-workspace .overview-metric[data-metric="students"] { --metric-accent: #bce6d2; }
+.dashboard-workspace .overview-metric[data-metric="goals"] { --metric-accent: #c6e1f4; }
+body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .dashboard-workspace .overview-metric :is(strong, .overview-metric-icon) {
+    color: var(--metric-accent, #f1d499);
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-columns {
+    align-items: start;
+    gap: 1rem;
+}
+
+body.teacher-workspace.lakbay-theme #teacher-main .dashboard-workspace :is(.overview-attention, .overview-classrooms, .overview-activity, .teacher-week-recap) {
+    min-width: 0;
+    padding: clamp(16px, 2.25vw, 28px);
+    border: 1px solid #466777;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #173647, #112b3d 70%);
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace :is(.overview-panel-heading, .overview-section-heading, .pulse-heading, .teacher-week-recap) h2 {
+    margin-block: 0;
+    color: #f3efe5;
+    font: 700 clamp(1.3rem, 2vw, 1.65rem) / 1.22 var(--desk-title, Georgia);
+}
+
+.dashboard-workspace #overviewAttentionHeading { scroll-margin-block-start: 6rem; }
+.dashboard-workspace .dashboard-join-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    justify-content: start;
+    gap: .7rem;
+}
+
+.dashboard-join-icon {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid #658488;
+    border-radius: 11px;
+    background: #24454e;
+    color: #cbe7e5;
+}
+
+[data-waiting="true"] > .dashboard-join-icon {
+    color: #ffe3a6;
+    background: #444839;
+    border-color: #aa905b;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .attention-card {
+    gap: .65rem;
+    margin-block: 0 .75rem;
+    padding: clamp(13px, 1.5vw, 18px);
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .attention-card-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .8rem;
+    margin-top: .15rem;
+    padding-top: .65rem;
+}
+
+.dashboard-workspace .attention-card-footer time { flex-basis: 100%; }
+body[data-teacher-page="overview"] .dashboard-workspace .attention-card-footer .attention-action {
+    width: auto;
+    min-height: 44px;
+    max-width: 100%;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-class-card {
+    padding: clamp(14px, 1.6vw, 20px);
+    background: linear-gradient(140deg, #24494e, #173446 68%);
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .room-card-heading {
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+.dashboard-workspace .room-card-identity h3 { color: #f1f4ef; }
+.dashboard-workspace .room-stat-grid > div { gap: .3rem; }
+.dashboard-workspace .room-stat-grid > div + div { padding-inline-start: .55rem; }
+.dashboard-class-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .55rem .75rem;
+}
+
+.dashboard-class-footer .overview-class-summary { flex: 1 1 9rem; }
+body[data-teacher-page="overview"] .dashboard-workspace .dashboard-open-class {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    padding: .5rem .75rem;
+    border: 1px solid #668486;
+    border-radius: 9px;
+    background: #1d404a;
+    color: #ffdfa6;
+    text-decoration: none;
+}
+
+.dashboard-open-class::after { content: "\2192" / ""; }
+body[data-teacher-page="overview"] .dashboard-workspace .dashboard-open-class:hover {
+    border-color: #d7bc82;
+    background: #2c5156;
+}
+
+.dashboard-workspace .teacher-week-recap { margin-block: 1rem 0; }
+.dashboard-workspace .teacher-recap-grid { gap: .75rem; }
+.dashboard-workspace .teacher-recap-card {
+    padding: .9rem;
+    background: #102b3c;
+    border-color: #456775;
+}
+
+@media (max-width: 1080px) and (min-width: 701px) {
+    body[data-teacher-page="overview"] .dashboard-workspace .overview-class-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .teacher-overview-home .overview-hero {
+        padding: 20px;
+        background: linear-gradient(90deg, #102c38f7, #102c38b0),
+            var(--desk-coast) center 55% / cover #102c38;
+    }
+    body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .dashboard-workspace .overview-metrics {
+        gap: .5rem;
+    }
+    .dashboard-workspace .teacher-week-recap { order: 6; margin: 0; }
+}
+
+@media (max-width: 500px) {
+    .dashboard-workspace .dashboard-join-summary { grid-template-columns: auto minmax(0, 1fr); }
+    .dashboard-workspace .dashboard-join-summary a { grid-column: 2; justify-self: start; }
+}

@@ -8,7 +8,7 @@ import {renderStudentFeedback,renderClassmates,renderMissionHelp,renderClassRepl
 ﻿import {auth,db} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {collection,doc,getDocFromServer,getDocs,getDocsFromServer,onSnapshot,query,where} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
-import {joinStudentClass,leaveStudentClass,normalizeClassCode} from './student-class-client.js';
+import {joinStudentClass,leaveStudentClass,normalizeClassCode,loadStudentClassroomTeacherName} from './student-class-client.js?v=20261214-approved-name';
 import {buildJourneyPath,assignmentReadiness} from './journey-path.js';
 import {instructionalSnapshot} from './instructional-snapshot.js';
 const container=document.getElementById('studentClasses'),status=document.getElementById('classPageStatus'),refresh=document.getElementById('refreshClasses'),joinForm=document.getElementById('joinClassForm'),joinButton=document.getElementById('joinClassButton'),joinStatus=document.getElementById('joinClassStatus'),code=document.getElementById('classCode');
@@ -41,8 +41,8 @@ function watchClassAnnouncements(record,card,current){
  const stop=onSnapshot(address,{includeMetadataChanges:true},snapshot=>{
   if(!current()||!card.isConnected||snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
   const updates=rows(snapshot);
-  if(!record.announcementError&&classAnnouncementVersion(publishedAnnouncements(updates,record.id),record.teacherName)===
-      classAnnouncementVersion(publishedAnnouncements(record.announcements,record.id),record.teacherName)&&
+  if(!record.announcementError&&classAnnouncementVersion(publishedAnnouncements(updates,record.id),record.announcementVersionTeacherName)===
+      classAnnouncementVersion(publishedAnnouncements(record.announcements,record.id),record.announcementVersionTeacherName)&&
       updates.every(row=>record.announcements.some(old=>old.id===row.id))&&updates.length===record.announcements.length)return;
   record.announcements=updates;
   record.announcementError=false;
@@ -184,7 +184,7 @@ function organizeClass(card,record){
   filter.addEventListener('change',filterItems);card.addEventListener('class-help-state',filterItems);filterItems();
  }
  const unseenKey=classAnnouncementSeenKey(auth.currentUser?.uid,card.dataset.classId);
- let announcementVersion=record.announcementError?'':classAnnouncementVersion(publishedAnnouncements(record.announcements||[],record.id),record.teacherName);
+ let announcementVersion=record.announcementError?'':classAnnouncementVersion(publishedAnnouncements(record.announcements||[],record.id),record.announcementVersionTeacherName);
  let announcementsSeen=false;
  try{announcementsSeen=localStorage.getItem(unseenKey)===announcementVersion;}catch{}
  const updateBadge=()=>{
@@ -206,7 +206,7 @@ function organizeClass(card,record){
   const section=sections[2].panel;
   section.querySelector('.class-announcements')?.remove();
   renderClassAnnouncements(section,record);
-  announcementVersion=classAnnouncementVersion(publishedAnnouncements(record.announcements,record.id),record.teacherName);
+  announcementVersion=classAnnouncementVersion(publishedAnnouncements(record.announcements,record.id),record.announcementVersionTeacherName);
   announcementsSeen=false;
   try{announcementsSeen=localStorage.getItem(unseenKey)===announcementVersion;}catch{}
   if(!section.hidden&&announcementVersion){
@@ -460,6 +460,8 @@ async function loadClasses({background=false}={}){
     const snapshot=await getDocFromServer(doc(db,'classes',id));
     if(!snapshot.exists())throw Error('Missing class');
     const record={...snapshot.data(),id,membership:memberships.find(m=>m.classId===id)};
+    record.announcementVersionTeacherName=record.teacherName;
+    const teacherName=loadStudentClassroomTeacherName({classId:id});
     const openingThisClass=openingUpdate&&id===returningClass;
     const readAnnouncements=openingThisClass&&updateKind==='announcement'?getDocsFromServer:getDocs;
     const readActivities=background||(openingThisClass&&activityUpdate)?getDocsFromServer:getDocs;
@@ -478,6 +480,7 @@ async function loadClasses({background=false}={}){
      record.assignments.push(...rows(reviews).map(a=>({...a,assignmentType:'targeted-review'})));
     }catch{record.assignmentError=true;}
     record.assignments.sort((a,b)=>(dueDate(a.dueAt)?.getTime()??Infinity)-(dueDate(b.dueAt)?.getTime()??Infinity)||a.id.localeCompare(b.id));
+    record.teacherName=await teacherName;
     return record;
    }))
   ]);if(!current()||deferUpdate())return;

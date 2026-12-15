@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..');
 const pages=['index.html','404.html',...['student-dashboard','student-shell','journey-finale','my-journey','my-class','history-timeline','chapters','era','mission','story','story-playground','guest-preview','quiz','practice','chapter-challenge','achievements','my-profile','bayani-ai','settings','login','register','student-access','auth-action','teacher','teacher-register','teacher-application','teacher-dashboard','teacher-classes','teacher-classroom','teacher-students','teacher-announcements','teacher-assignments','teacher-settings','admin-dashboard','admin-applications','admin-accounts','admin-decisions','admin-administration'].map(n=>'pages/'+n+'.html')];
+pages.push('pages/admin-subscriptions.html');
 const selected=new Set(),missing=[],rejected=[],queue=[...pages,'js/student-recovery-settings.js','js/teacher-student-access.js'];
 const supported=/\.(?:html|js|css|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|mp3|wav|ogg|mp4)$/i;
 function add(from,reference){
@@ -21,6 +22,7 @@ while(queue.length){
  if(file.endsWith('.html'))for(const match of source.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/g))add(file,match[1]);
  if(file.endsWith('.css'))for(const match of source.matchAll(/url\(\s*["']?([^\s)'";]+)["']?\s*\)/g))add(file,match[1]);
  if(file.endsWith('.js'))for(const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)["']([^"']+)["']/g))add(file,match[1]);
+ if(file.endsWith('.js'))for(const match of source.matchAll(/new URL\(\s*["']([^"']+\.css)["']\s*,\s*import\.meta\.url\s*\)/g))add(file,match[1]);
 }
 // Story images are also selected through Firestore metadata, not static page links.
 function assets(folder){for(const entry of fs.readdirSync(path.join(root,folder),{withFileTypes:true})){const name=folder+'/'+entry.name;if(entry.isDirectory())assets(name);else if(supported.test(name)&&!name.endsWith('.html')&&!name.endsWith('.js')&&!name.endsWith('.css'))selected.add(name);}}

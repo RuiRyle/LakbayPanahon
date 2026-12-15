@@ -24,6 +24,33 @@ test('solo completion and unrelated attempts cannot complete a classroom assignm
  for(const patch of [{assignmentId:'other'},{classId:'other'},{version:2},{joinedAtKey:'old'},{issuedAt:ms-3000}])assert.equal(context.classroomAssignmentEvidence(assignment,[{...linked,classroom:{...linked.classroom,...patch}}],member,'u',ms).completed,false);
  assert.equal(context.classroomAssignmentEvidence({...assignment,submissionVersion:2},[linked],member,'u',ms).completed,false);
 });
+test('class reports count linked completions and distinguish overdue, future, undated and pre-join deadlines',()=>{
+ const member={userId:'u',classId:'class',status:'active',joinedAt:stamp(ms-5000)};
+ const base={classId:'class',chapterId:'c',missionId:'m',status:'published',publishedAt:stamp(ms-8000)};
+ const goal=(id,dueAt,patch={})=>({...base,id,title:id,dueAt,...patch});
+ const activities=[
+  goal('Map the coast',stamp(ms-1000)),
+  goal('Overdue',stamp(ms-1000)),
+  goal('Upcoming',stamp(ms+1000)),
+  goal('No deadline',null),
+  goal('Before joining',stamp(ms-6000)),
+  goal('Invalid evidence',stamp(ms-1000),{publishedAt:null}),
+  goal('Closed',stamp(ms-1000),{status:'closed'}),
+  goal('Review',stamp(ms-1000),{assignmentType:'targeted-review'})
+ ];
+ const solo={userId:'u',chapterId:'c',missionId:'m',passed:true,score:100,completedAt:stamp(ms-1500)};
+ const linked={...solo,classroom:{classId:'class',assignmentId:'Map the coast',version:1,joinedAtKey:'ms:'+(ms-5000),issuedAt:ms-3500,assignedAt:ms-8000}};
+ const summary=context.summarizeClassActivities(activities,[solo,linked],member,'u',ms);
+ assert.equal(summary.assigned,6);
+ assert.equal(summary.completed,1);
+ assert.equal(summary.overdue,1);
+ assert.equal(summary.upcoming,1);
+ assert.equal(summary.noDueDate,1);
+ assert.equal(summary.dueBeforeJoining,1);
+ assert.equal(summary.unavailable,1);
+ assert.equal(summary.latest.title,'Map the coast');
+ assert.equal(summary.latest.completedAt,ms-1500);
+});
 test('trusted issuance binds classroom context and rejects revisions, removal and invented assignments',async()=>{
  const f=fixture(),issued=await f.service.start('u',{...f.identity,requestId:randomUUID()});assert.equal(issued.classroom.assignmentId,'a');assert.equal(issued.classroom.version,1);
  f.rows.get('classAssignments/a').submissionVersion=2;await assert.rejects(()=>f.service.resume('u',{attemptId:issued.attemptId}),e=>e.code==='assessment/classroom-changed');

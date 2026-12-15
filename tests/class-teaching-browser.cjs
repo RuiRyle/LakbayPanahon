@@ -116,10 +116,11 @@ async function docs(name){return (await admin(name)).documents||[];}
  await evaluate("[...document.querySelectorAll('.classroom-report-tools button')].find(b=>b.textContent==='Prepare class report').click()");await wait("document.querySelector('.classroom-report-results table')&&!document.getElementById('refreshTeacher').disabled");check(await evaluate("document.querySelector('.classroom-report-results').innerText.includes('90%')"),'class-wide report reads the latest saved student quiz evidence');
  await evaluate("[...document.querySelectorAll('#teacherRoster button')].find(b=>b.hasAttribute('data-report-open')).click()");
  await wait("document.getElementById('teacherFeedbackForm')&&!document.getElementById('refreshTeacher').disabled");
- await evaluate(`(()=>{const form=document.getElementById('teacherFeedbackForm');form.closest('.teacher-report-tool').open=true;form.querySelector('select').value=${JSON.stringify(mission)};const encouragement=form.querySelector('.teacher-encouragement');encouragement.open=true;[...encouragement.querySelectorAll('button')].find(b=>b.textContent==='Recognize effort').click();form.requestSubmit();})()`);
+ check(await evaluate("!document.querySelector('#teacherFeedbackForm .teacher-encouragement')"),'guidance form opens without message starters');
+ await evaluate(`(()=>{const form=document.getElementById('teacherFeedbackForm');form.closest('.teacher-report-tool').open=true;form.elements.missionId.value=${JSON.stringify(mission)};form.elements.body.value='Revisit the map and name one clue that explains the trade route.';form.requestSubmit();})()`);
  await wait("document.getElementById('teacherStatus').textContent.includes('Feedback sent.')");
  const feedbackId=fixture+'_'+student+'_'+mission;cleanup.push('classFeedback/'+feedbackId);
- check((await admin('classFeedback/'+feedbackId)).fields.body.stringValue.includes('kept working'),'teacher sends editable private encouragement using the existing feedback flow');
+ check((await admin('classFeedback/'+feedbackId)).fields.body.stringValue==='Revisit the map and name one clue that explains the trade route.','teacher sends the guidance they wrote');
  await evaluate("document.getElementById('teacherFeedbackForm').scrollIntoView({block:'center'})");await delay(300);
  await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false}).then(r=>fs.writeFileSync('docs/validation/class-teaching-teacher.png',Buffer.from(r.data,'base64')));
 

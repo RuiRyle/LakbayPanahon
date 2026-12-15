@@ -1,11 +1,38 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const context=vm.createContext({Date});vm.runInContext(fs.readFileSync(require.resolve('../js/teacher-application-policy.js'),'utf8').replace(/export /g,''),context);
 const fields={legalName:'Ana Teacher',institution:'Example School',locality:'Cebu',roleTitle:'Grade 5 teacher',statement:'I support history learners.',applicantType:'licensed_teacher',prcNumber:'1234567',prcExpiry:'2030-01-01',acknowledged:true};
+test('teacher names preserve accents, apostrophes, hyphens, and optional middle names',()=>{
+ for(const legalName of ['María Anne-Marie D’Angelo',"Ana D'Angelo",'Jose\u0301 de la Cruz','李 小龍']){
+  assert.equal(context.applicationFields({...fields,legalName},true).legalName,legalName);
+ }
+ for(const legalName of ['Ana2 Cruz','🎓 Cruz','Ana@Cruz','Ana--Cruz','-Ana','Ana\nCruz']){
+  assert.throws(()=>context.applicationFields({...fields,legalName},true),/Use letters/);
+ }
+ assert.equal(context.registeredTeacherName({firstName:' María ',middleName:'Niño',lastName:' Cruz '}),'María Niño Cruz');
+ assert.equal(context.registeredTeacherName({firstName:'Ana',lastName:'Cruz'}),'Ana Cruz');
+});
+test('teacher applications and approved-name corrections retain supported suffixes',()=>{
+ for(const nameSuffix of ['Jr.','Sr.','III','IV']){
+  const legalName=context.registeredTeacherName({firstName:'Ana',middleName:'Reyes',lastName:'Cruz',nameSuffix});
+  assert.equal(legalName,'Ana Reyes Cruz '+nameSuffix);
+  assert.equal(context.applicationFields({...fields,legalName},true).legalName,legalName);
+  assert.equal(context.teacherNameCorrectionDetails(legalName,'Update legal name').name,legalName);
+  assert.equal(context.approvedTeacherName({status:'approved',legalName}),legalName);
+ }
+ assert.equal(context.registeredTeacherName({firstName:'Ana',lastName:'Cruz'}),'Ana Cruz');
+ assert.equal(context.isTeacherName('Cruz Jr.'),false);
+ assert.throws(()=>context.teacherNameCorrectionDetails('Ana Cruz Ph.D.','Update legal name'),/suffix/);
+});
 test('licensed teacher submits bounded PRC declarations',()=>{assert.equal(context.applicationFields(fields,true).prcNumber,'1234567');assert.throws(()=>context.applicationFields({...fields,prcExpiry:'2020-01-01'},true));assert.throws(()=>context.applicationFields({...fields,acknowledged:false},true));});
 test('nonlicensed route requires an endorsement and keeps a distinct label',()=>{assert.throws(()=>context.applicationFields({...fields,applicantType:'facilitator'},true));assert.equal(context.applicationFields({...fields,applicantType:'student_teacher',sponsorName:'Supervisor',sponsorContact:'office@example.com'},true).applicantType,'student_teacher');});
 test('drafts permit incomplete data but reject unsafe website schemes and oversized statements',()=>{assert.equal(context.applicationFields({applicantType:'licensed_teacher'},false).legalName,'');assert.throws(()=>context.applicationFields({...fields,officialWebsite:'javascript:alert(1)'},false));assert.throws(()=>context.applicationFields({...fields,statement:'x'.repeat(1501)},false));});
 test('approval requires identity, affiliation and route-specific recorded checks',()=>{const a={applicantType:'licensed_teacher',emailVerified:true},v={decision:'approved',reason:'Qualifications checked.',identity:true,affiliation:true,prc:true,affiliationReference:'Official school contact.',credentialReference:'PRC record checked.'};assert.equal(context.reviewFields(a,v).decision,'approved');assert.throws(()=>context.reviewFields(a,{...v,prc:false}));assert.throws(()=>context.reviewFields(a,{...v,affiliationReference:''}));assert.throws(()=>context.reviewFields({...a,emailVerified:false},v));});
 test('revision/decline reasons are required while additional evidence is sought',()=>{assert.equal(context.reviewFields({}, {decision:'needs_changes',reason:'Please update your institution details.'}).decision,'needs_changes');assert.throws(()=>context.reviewFields({}, {decision:'declined',reason:'No'}));});
+test('standard approval generates its audit notes from the document confirmation',()=>{
+ const result=context.reviewFields({applicantType:'general_teacher',emailVerified:true},{decision:'approved',identity:true,affiliation:true});
+ assert.match(result.reason,/approved/);
+ assert.match(result.affiliationReference,/name and role/);
+});
 test('evidence is bounded to safe image types',()=>{assert.equal(context.safeEvidence({type:'image/png',size:100}),true);assert.throws(()=>context.safeEvidence({type:'text/html',size:100}));assert.throws(()=>context.safeEvidence({type:'image/jpeg',size:256001}));});
 test('evidence accepts PDF and DOCX within the document size limit', () => {
  for (const type of ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local website preview server: serves only a reviewed package, never the repository root.
+// Local website preview server. Live mode serves only browser-facing files.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const root=path.resolve(__dirname,'..'),build=path.join(root,'build');
 function resolvePackage(value){
@@ -14,12 +14,17 @@ function resolvePackage(value){
     if(path.dirname(folder)!==build||!/^student-web-[a-zA-Z0-9]+$/.test(path.basename(folder)))throw Error('Choose a build/student-web-* package inside this workspace.');
     return folder;
 }
-function createStudentWebServer(folder){
+function isPublicSource(name){
+    if(/[\\:\u0000-\u001f]/.test(name)||name.split('/').some(part=>!part||part.startsWith('.')))return false;
+    return /^(?:index\.html|404\.html|pages\/[^/]+\.html|js\/[^/]+\.js|css\/[^/]+\.css|assets\/.+\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|ttf|mp3|wav|ogg|mp4))$/i.test(name);
+}
+function createStudentWebServer(folder,{live=false}={}){
     const manifest=JSON.parse(fs.readFileSync(path.join(folder,'release-manifest.json'),'utf8'));
     const config=JSON.parse(fs.readFileSync(path.join(folder,'firebase.json'),'utf8'));
     const publicRoot=fs.realpathSync(path.join(folder,'public'));
     const selected=new Set(manifest.files.map(item=>item.file));
     const headers=Object.fromEntries(config.hosting.headers[0].headers.map(item=>[item.key,item.value]));
+    const {createHostingConfig}=require('../functions/student-hosting-config.cjs');
     // The local server is HTTP; HTTPS upgrade applies to an eventual HTTPS host.
     headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace('; upgrade-insecure-requests','');
     const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.mp4':'video/mp4','.woff':'font/woff','.woff2':'font/woff2'};
@@ -28,11 +33,19 @@ function createStudentWebServer(folder){
             if(!['GET','HEAD'].includes(request.method)){response.writeHead(405,{Allow:'GET, HEAD'});response.end();return;}
             const url=new URL(request.url,'http://localhost');
             const name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).replace(/^\//,'');
-            const known=selected.has(name),file=path.resolve(publicRoot,known?name:'404.html');
-            if(!file.startsWith(publicRoot+path.sep)||!selected.has(known?name:'404.html')){response.writeHead(404);response.end();return;}
-            const real=fs.realpathSync(file);if(!real.startsWith(publicRoot+path.sep))throw Error('Path outside public package');
+            const base=live?root:publicRoot;
+            const known=live?isPublicSource(name)&&fs.existsSync(path.resolve(base,name)):selected.has(name);
+            const file=path.resolve(base,known?name:'404.html');
+            if(!file.startsWith(base+path.sep)||(!live&&!selected.has(known?name:'404.html'))){response.writeHead(404);response.end();return;}
+            const real=fs.realpathSync(file);
+            const relative=path.relative(base,real).split(path.sep).join('/');
+            if(!real.startsWith(base+path.sep)||(live&&!isPublicSource(relative)))throw Error('Path outside public source directory');
             const bytes=fs.readFileSync(real),type=mime[path.extname(real)]||'application/octet-stream';
             const standard={...headers,'Content-Type':type,'Cache-Control':'no-store','Accept-Ranges':'bytes'};
+            if(live&&path.extname(real).toLowerCase()==='.html') {
+                const pageHeaders=createHostingConfig([bytes.toString('utf8')]).hosting.headers[0].headers;
+                standard['Content-Security-Policy']=pageHeaders.find(item=>item.key==='Content-Security-Policy').value.replace('; upgrade-insecure-requests','');
+            }
             if(known&&request.headers.range){
                 const range=/^bytes=(\d*)-(\d*)$/.exec(request.headers.range);
                 let start,end;

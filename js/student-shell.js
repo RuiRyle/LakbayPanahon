@@ -22,6 +22,7 @@ const signOutButton = document.getElementById('studentJoinSignOut');
 const leaveEndedClass = document.getElementById('studentLeaveEndedClass');
 const cancelRequest = document.getElementById('studentCancelClassRequest');
 let stopWatchingRequest;
+let disposeJoinNotifications;
 let loadTimer;
 let accessCheck = 0;
 let mayLoadRoute = false;
@@ -84,6 +85,8 @@ frame.addEventListener('error', () => {
 
 async function openStudentWorkspace(user) {
     const request = ++accessCheck;
+    disposeJoinNotifications?.();
+    disposeJoinNotifications = undefined;
     stopWatchingRequest?.();
     stopWatchingRequest = undefined;
     const current = () => request === accessCheck && auth.currentUser === user;
@@ -158,6 +161,9 @@ async function openStudentWorkspace(user) {
                 }, () => { if (current()) joinStatus.textContent = 'Could not check your request. Reload this page to try again.'; });
             }
             joinScreen.hidden = false;
+            void import('./student-notifications.js').then(({mountWorkspaceNotifications}) => {
+                if (current()) disposeJoinNotifications = mountWorkspaceNotifications(joinScreen, current, 'student');
+            }).catch(error => console.warn('Notifications unavailable', error.message));
             joinTitle.focus();
             return;
         }

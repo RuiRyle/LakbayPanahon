@@ -7,6 +7,29 @@ export const learningEvidenceGuide = Object.freeze([
  {label:'Retention and application',meaning:'Current completion and immediate retry results do not establish lasting learning or transfer to another example.',next:'Use a later check and a new example during learning evaluation. No retention score is inferred here.'}
 ]);
 function reportTime(value){try{const ms=value?.toMillis?.();return Number.isFinite(ms)&&Number.isFinite(new Date(ms).getTime())?ms:null;}catch{return null;}}
+export function classReportScope({classroom,members,activities}){
+    const membership=members.map(member=>[member.userId,reportTime(member.joinedAt),member.joinedAt?.nanoseconds??null]).sort((a,b)=>a[0].localeCompare(b[0]));
+    const assignments=activities.map(activity=>[
+        activity.id,activity.title,activity.missionId,activity.chapterId,activity.submissionVersion??1,
+        reportTime(activity.publishedAt),reportTime(activity.dueAt),reportTime(activity.updatedAt)
+    ]).sort((a,b)=>a[0].localeCompare(b[0]));
+    return JSON.stringify([classroom.id,classroom.name,classroom.status,membership,assignments]);
+}
+function missionKey(chapterId,missionId){return chapterId+'|'+missionId;}
+function catalogMissionKeys(missions){return new Set(missions.map(mission=>missionKey(mission.chapterId,mission.id)));}
+function savedMissionCompletions(progress,missionKeys){
+    return progress.filter(record=>record.completed===true&&missionKeys.has(missionKey(record.chapterId,record.missionId)));
+}
+export function missionProgressSummary(progress,missions,now=Date.now()){
+    const missionKeys=catalogMissionKeys(missions);
+    const completed=savedMissionCompletions(progress,missionKeys);
+    let lastCompletion=null;
+    for(const record of completed){
+        const time=reportTime(record.completedAt);
+        if(time>0&&time<=now&&time>lastCompletion)lastCompletion=time;
+    }
+    return {completed:new Set(completed.map(record=>missionKey(record.chapterId,record.missionId))).size,total:missionKeys.size,lastCompletion};
+}
 function reportScore(value){return Number.isFinite(value)&&value>=0&&value<=100?value:'Unavailable';}
 export function learningReportRows({studentName,className,report,missions,generatedAt=new Date()}) {
     const timestamp=value=>{const ms=reportTime(value);return ms===null?'Unavailable':new Date(ms).toISOString();};
@@ -42,16 +65,47 @@ export function printLearningReport(rows) {
     frame.contentWindow.focus();frame.contentWindow.print();
 }
 
-export function classroomReportRows({className,students,missions,generatedAt=new Date()}) {
+export function classroomReportRows({className,students,missions,generatedAt=new Date(),assignedActivities}) {
     const rows=[['LakbayPanahon classroom learning report'],['Class',className],['Generated (UTC)',generatedAt.toISOString()],['Students in snapshot',students.length],['Scope','Current members; completion uses the currently available mission catalog. Latest quiz scores are saved practice evidence, not official grades. Unavailable records are not zero scores. Completion and XP do not establish understanding; explanations, guidance, retention and transfer are not assessed by this export. Private notes and feedback are excluded.'],[],['Student','Record availability','Completed missions','Available missions','Latest quiz score (%)','Latest quiz result','Latest quiz time (UTC)']];
-    const missionKeys=new Set(missions.map(m=>m.chapterId+'|'+m.id));
+    const includesClassActivities=Number.isInteger(assignedActivities);
+    if(includesClassActivities){
+        rows[4][1]+=' Class activity counts use published class goals and passing attempts linked to those goals. Work already due before a student joined is counted separately from overdue work.';
+        rows[6].push('Class activity records','Class activities assigned','Class activities completed','Overdue class activities','Class activities due later','Class activities without a deadline','Class activities due before joining','Class activities unable to check','Latest class completion','Latest class completion time (UTC)');
+    }
+    const missionKeys=catalogMissionKeys(missions);
     for(const student of students){
-        if(!student.report){rows.push([student.name,'Unavailable','','','','','']);continue;}
+        if(!student.report){
+            const row=[student.name,'Unavailable','','','','',''];
+            if(includesClassActivities)appendClassActivityColumns(row,null,assignedActivities);
+            rows.push(row);
+            continue;
+        }
         const {report}=student,name=[report.profile?.firstName,report.profile?.lastName].filter(Boolean).join(' ')||student.name;
-        const completed=new Set(report.progress.filter(p=>p.completed===true&&missionKeys.has(p.chapterId+'|'+p.missionId)).map(p=>p.chapterId+'|'+p.missionId)).size;
+        const completed=new Set(savedMissionCompletions(report.progress,missionKeys).map(record=>missionKey(record.chapterId,record.missionId))).size;
         const attempts=report.attempts.filter(a=>missionKeys.has(a.chapterId+'|'+a.missionId)&&reportTime(a.completedAt)!==null&&reportTime(a.completedAt)>0&&reportTime(a.completedAt)<=generatedAt.getTime()).sort((a,b)=>reportTime(b.completedAt)-reportTime(a.completedAt));
         const latest=attempts[0],ambiguous=latest&&attempts[1]?.completedAt.toMillis()===latest.completedAt.toMillis();
-        rows.push([name,'Available',completed,missionKeys.size,latest&&!ambiguous&&Number.isFinite(latest.score)&&latest.score>=0&&latest.score<=100?latest.score:'Unavailable',!latest?'No dated quiz attempt':ambiguous?'Latest attempt unclear':latest.passed===true?'Passed':latest.passed===false?'Review suggested':'Unavailable',latest&&!ambiguous?new Date(latest.completedAt.toMillis()).toISOString():'Unavailable']);
+        const row=[name,'Available',completed,missionKeys.size,latest&&!ambiguous&&Number.isFinite(latest.score)&&latest.score>=0&&latest.score<=100?latest.score:'Unavailable',!latest?'No dated quiz attempt':ambiguous?'Latest attempt unclear':latest.passed===true?'Passed':latest.passed===false?'Review suggested':'Unavailable',latest&&!ambiguous?new Date(latest.completedAt.toMillis()).toISOString():'Unavailable'];
+        if(includesClassActivities)appendClassActivityColumns(row,report.classActivities,assignedActivities);
+        rows.push(row);
     }
     return rows;
+}
+function appendClassActivityColumns(row,summary,assigned){
+    if(!assigned){
+        row.push('No activities assigned',0,0,0,0,0,0,0,'','');
+    }else if(!summary){
+        row.push('Unavailable',assigned,'','','','','',assigned,'','');
+    }else{
+        const status=summary.unavailable===assigned?'Unavailable':summary.unavailable?'Some records unavailable':'Available';
+        row.push(
+            status,assigned,
+            status==='Unavailable'?'':summary.completed,
+            status==='Unavailable'?'':summary.overdue,
+            status==='Unavailable'?'':summary.upcoming,
+            status==='Unavailable'?'':summary.noDueDate,
+            status==='Unavailable'?'':summary.dueBeforeJoining,
+            summary.unavailable,
+            summary.latest?.title||'',summary.latest?new Date(summary.latest.completedAt).toISOString():''
+        );
+    }
 }

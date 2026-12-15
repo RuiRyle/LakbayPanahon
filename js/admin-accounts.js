@@ -1,5 +1,6 @@
 import {auth,db} from './firebase-config.js';
 import {executeAdminDecision} from './admin-decision-recovery.js';
+import {registeredTeacherName} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 import {doc,collection,query,where,orderBy,documentId,limit,startAfter,getDocFromServer,getDocsFromServer,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 
 function session() {
@@ -38,7 +39,7 @@ export async function loadAdminAccount(uid) {
 }
 function applicationSummary(id, application, profile, stage) {
     return {
-        ...application, id, firstName: application?.legalName || [profile?.firstName, profile?.lastName].filter(Boolean).join(' '),
+        ...application, id, firstName: application?.legalName || registeredTeacherName(profile),
         lastName: '', email: application?.email || profile?.email || '', status: application?.status || 'not_submitted',
         applicationStage: stage
     };
@@ -49,6 +50,7 @@ function needsActivation(application, profile) {
 }
 const applicationStatuses={review:['submitted'],ready:['submitted'],email:['submitted'],revision:['needs_changes'],reviewed:['approved','declined']};
 function applicationQueueQuery(group,cursor){
+    if(group==='name-corrections')return query(collection(db,'teacherNameRequests'),where('status','==','pending'),orderBy(documentId()),...(cursor?[startAfter(cursor)]:[]),limit(26));
     const profiles=['activation','awaiting'].includes(group);
     const statuses=applicationStatuses[group];
     const source=collection(db,profiles?'users':'teacherApplications');
@@ -59,7 +61,7 @@ function applicationQueueQuery(group,cursor){
 function applicationQueueVersion(snapshot){
     return JSON.stringify(snapshot.docs.map(entry=>{
         const row=entry.data();
-        return [entry.id,row.status,row.revision,row.emailVerified,row.teacherVerifiedRevision,row.updatedAt?.toMillis?.()];
+        return [entry.id,row.status,row.revision,row.emailVerified,row.teacherVerifiedRevision,row.updatedAt?.toMillis?.(),row.requestedAt?.toMillis?.()];
     }));
 }
 async function loadApplicationWorkPage(s, group, cursor) {
@@ -89,14 +91,23 @@ async function loadApplicationWorkPage(s, group, cursor) {
     return {rows:rows.filter(Boolean),hasNext:snapshot.size>25,cursor:page.at(-1)?.id||null,sourcePageCount:page.length,sourceVersion:applicationQueueVersion(snapshot)};
 }
 export async function loadSubmittedTeacherApplications(cursor=null,group='pending'){
-    const statuses={pending:['submitted'],review:['submitted'],ready:[],email:[],activation:[],awaiting:[],revision:['needs_changes'],reviewed:['approved','declined']}[group];
+    const statuses={pending:['submitted'],review:['submitted'],ready:[],email:[],activation:[],awaiting:[],revision:['needs_changes'],reviewed:['approved','declined'],'name-corrections':[]}[group];
     if(!statuses)throw Error('Choose a valid application status.');
     const s=session();await administrator(s);
+    if(group==='name-corrections'){
+        const snapshot=await getDocsFromServer(applicationQueueQuery(group,cursor));
+        const page=snapshot.docs.slice(0,25);
+        const rows=await Promise.all(page.map(async entry=>{
+            const profile=(await getDocFromServer(targetRef(entry.id))).data();
+            return {id:entry.id,email:profile?.email||'',firstName:entry.data().name,applicationStage:'Name correction requested'};
+        }));s.check();
+        return {rows,hasNext:snapshot.size>25,cursor:page.at(-1)?.id||null,sourceVersion:applicationQueueVersion(snapshot)};
+    }
     if(['ready','email','activation'].includes(group))return loadApplicationWorkPage(s,group,cursor);
     if(group==='awaiting'){
         const snapshot=await getDocsFromServer(applicationQueueQuery(group,cursor));s.check();
         const page=snapshot.docs.slice(0,25);
-        const checked=await Promise.all(page.map(async d=>{const profile=d.data(),form=await getDocFromServer(doc(db,'teacherApplications',d.id));s.check();const application=form.exists()?form.data():null;if(application&&!['draft'].includes(application.status))return null;return{...application,id:d.id,firstName:application?.legalName||[profile.firstName,profile.lastName].filter(Boolean).join(' '),lastName:'',email:application?.email||profile.email||'',status:application?.status||'not_submitted',applicationStage:application?'Draft - not submitted':'Application not submitted'};}));s.check();
+        const checked=await Promise.all(page.map(async d=>{const profile=d.data(),form=await getDocFromServer(doc(db,'teacherApplications',d.id));s.check();const application=form.exists()?form.data():null;if(application&&!['draft'].includes(application.status))return null;return applicationSummary(d.id,application,profile,application?'Draft - not submitted':'Application not submitted');}));s.check();
         return{rows:checked.filter(Boolean),hasNext:snapshot.size>25,cursor:page.at(-1)?.id||null,sourcePageCount:page.length,sourceVersion:applicationQueueVersion(snapshot)};
     }
     if(group==='pending'){
@@ -114,14 +125,46 @@ export async function loadSubmittedTeacherApplications(cursor=null,group='pendin
             if(!a){const snap=await getDocFromServer(doc(db,'teacherApplications',id));s.check();a=snap.exists()?snap.data():null;}
             if(!p){const snap=await getDocFromServer(doc(db,'users',id));s.check();p=snap.exists()?snap.data():null;}
             const stage=a?.status==='submitted'?'Qualifications awaiting review':a?.status==='approved'?(Number.isInteger(a.revision)&&a.revision>0&&a.revision===p?.teacherVerifiedRevision?'Approved qualifications - awaiting activation':'Approval needs recheck'):a?.status==='needs_changes'?'Changes requested':a?.status==='declined'?'Application declined':!a||a.status==='draft'?'Application not submitted':'Application status unavailable';
-            return{...a,id,firstName:a?.legalName||[p?.firstName,p?.lastName].filter(Boolean).join(' '),lastName:'',email:a?.email||p?.email||'',status:a?.status||'not_submitted',applicationStage:stage};
+            return applicationSummary(id,a,p,stage);
         }));s.check();
         return{rows,hasNext:ids.length>25||submitted.size>25||pending.size>25,cursor:page.at(-1)||null};
     }
     const snapshot=await getDocsFromServer(applicationQueueQuery(group,cursor));s.check();
     const page=snapshot.docs.slice(0,25);
-    const rows=await Promise.all(page.map(async d=>{const application=d.data();let profile=null;if(!application.legalName||!application.email){const snapshot=await getDocFromServer(doc(db,'users',d.id));s.check();profile=snapshot.exists()?snapshot.data():null;}return{...application,id:d.id,firstName:application.legalName||[profile?.firstName,profile?.lastName].filter(Boolean).join(' '),lastName:'',email:application.email||profile?.email||''};}));s.check();
+    const rows=await Promise.all(page.map(async d=>{const application=d.data();let profile=null;if(!application.legalName||!application.email){const snapshot=await getDocFromServer(doc(db,'users',d.id));s.check();profile=snapshot.exists()?snapshot.data():null;}return{...application,id:d.id,firstName:application.legalName||registeredTeacherName(profile),lastName:'',email:application.email||profile?.email||''};}));s.check();
     return{rows,hasNext:snapshot.size>25,cursor:page.at(-1)?.id||null,sourceVersion:applicationQueueVersion(snapshot)};
+}
+export async function loadTeacherNameCorrection(uid) {
+    targetRef(uid);
+    const s=session();await administrator(s);
+    const snapshot=await getDocFromServer(doc(db,'teacherNameRequests',uid));s.check();
+    return snapshot.data()||null;
+}
+
+export async function decideTeacherNameCorrection(uid,expectedAt,decision) {
+    const profileRef=targetRef(uid);
+    if(!['approved','declined'].includes(decision)||!Number.isFinite(expectedAt))throw Error('Refresh the request before deciding.');
+    const s=session();await administrator(s);
+    const requestRef=doc(db,'teacherNameRequests',uid),applicationRef=doc(db,'teacherApplications',uid);
+    const matchesReceipt=request=>request?.requestedAt?.toMillis?.()===expectedAt&&request.status===decision&&request.reviewedBy===s.user.uid;
+    await executeAdminDecision(()=>runTransaction(db,async transaction=>{
+        const [requestSnap,applicationSnap,profileSnap]=await Promise.all([transaction.get(requestRef),transaction.get(applicationRef),transaction.get(profileRef)]);s.check();
+        const request=requestSnap.data(),application=applicationSnap.data(),profile=profileSnap.data();
+        if(matchesReceipt(request))return;
+        if(request?.status!=='pending'||request.requestedAt?.toMillis?.()!==expectedAt){
+            throw Object.assign(Error('This request has changed. Refresh the review.'),{code:'admin/stale-name-correction'});
+        }
+        const review={reviewedBy:s.user.uid,reviewedAt:serverTimestamp()};
+        if(decision==='approved'){
+            if(profile?.role!=='teacher'||application?.status!=='approved'||application.revision!==profile.teacherVerifiedRevision||
+                application.emailVerified!==true||application.email!==profile.email)throw Error('A current approved teacher application is required.');
+            transaction.update(applicationRef,{nameCorrection:{name:request.name,...review}});
+        }
+        transaction.update(requestRef,{status:decision,...review});
+    }),async()=>{
+        const snapshot=await getDocFromServer(requestRef);s.check();
+        return {exists:()=>matchesReceipt(snapshot.data()),data:()=>({confirmed:true})};
+    },{confirmed:true});s.check();
 }
 export async function loadAdminHistory(uid,cursor=null) {
     targetRef(uid);const s=session();await administrator(s);
@@ -192,7 +235,7 @@ export async function loadAdminOverview() {
         const a=applicationMap.get(p.id),status=a?.status;
         const workGroup=status==='submitted'?(a.emailVerified===true?'ready':'email'):needsActivation(a,p)?'activation':null;
         const stage=workGroup==='ready'?'Ready for review':workGroup==='email'?'Waiting for email verification':workGroup==='activation'?'Approved — awaiting activation':status==='approved'?'Approval needs recheck':status==='needs_changes'?'Changes requested':status==='declined'?'Application declined':!a||status==='draft'?'Application not submitted':'Application status unavailable';
-        return{id:p.id,legalName:a?.legalName||[p.firstName,p.lastName].filter(Boolean).join(' '),email:p.email||a?.email||'',stage,workGroup,reviewApplication:status==='submitted'};
+        return{id:p.id,legalName:a?.legalName||registeredTeacherName(p),email:p.email||a?.email||'',stage,workGroup,reviewApplication:status==='submitted'};
     });
     const seen=new Set(teacherQueue.map(p=>p.id));
     for(const a of submitted)if(!seen.has(a.id)){teacherQueue.push({...a,stage:a.emailVerified===true?'Ready for review':'Waiting for email verification',workGroup:a.emailVerified===true?'ready':'email',reviewApplication:true});seen.add(a.id);}

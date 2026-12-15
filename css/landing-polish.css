@@ -828,8 +828,14 @@ body.landing-page.page-visible:not([data-role]) > main { animation: none; }
     overflow: hidden;
     border-bottom-color: var(--landing-line);
 }
-.student-landing-page .landing-hero h1 { letter-spacing: -.05em; }
-.student-landing-page .landing-hero h1 em { text-shadow: 0 4px 28px #050c1460; }
+.student-landing-page {
+    --landing-section-space: clamp(44px, 5.4vw, 82px);
+}
+.student-landing-page :is(.landing-section-heading h2, .landing-start h2) {
+    font-size: clamp(2rem, 3.8vw, 3.55rem);
+    line-height: 1.09;
+    letter-spacing: -.043em;
+}
 .student-landing-page .landing-hero .landing-actions .landing-button { padding-inline: clamp(12px, 2.2vw, 26px); }
 .student-landing-page .landing-intro :is(.landing-actions, .landing-hero-support) {
     display: grid;
@@ -978,45 +984,8 @@ body.landing-page.page-visible:not([data-role]) > main { animation: none; }
     .student-landing-page .landing-nav-actions { gap: 8px; }
 }
 
-@media (min-width: 761px) {
-    .student-landing-page .landing-hero {
-        background: #102733;
-    }
-    .student-landing-page .landing-hero::after {
-        background:
-            linear-gradient(0deg, #0b1923 0%, #0b192366 22%, transparent 57%),
-            linear-gradient(90deg, #0b1923 7%, #0b1923f5 29%, #0b1923bb 51%, #0b19234a 69%, #0b19230d 91%);
-    }
-    .student-landing-page .landing-hero-inner {
-        min-height: clamp(470px, 42vw, 650px);
-        padding-block: clamp(42px, 6vw, 82px);
-    }
-    .student-landing-page .landing-intro { max-inline-size: min(100%, 700px); }
-    .student-landing-page .landing-hero h1 {
-        font-size: clamp(3.5rem, 6.3vw, 6.3rem);
-        line-height: .99;
-    }
-    .student-landing-page .landing-hero h1 em { font-size: .87em; }
-    .student-landing-page .landing-hero-copy { max-width: 43ch; }
-    .student-landing-page .landing-hero-art {
-        display: block;
-        inset-inline-start: 23%;
-    }
-    .student-landing-page .landing-hero-art img { object-position: 80% 55%; }
-}
-
 @media (max-width: 760px) {
-    .student-landing-page .landing-hero-inner {
-        align-items: end;
-        min-height: 0;
-        padding-block: clamp(104px, 19vw, 144px) 28px;
-    }
-    .student-landing-page .landing-hero::after {
-        background: linear-gradient(0deg, #0b1923 1%, #0b1923f5 27%, #0b1923c7 64%, #0b192330 100%);
-    }
-    .student-landing-page .landing-hero h1 { font-size: clamp(2.85rem, 9.6vw, 4.75rem); }
-    .student-landing-page .landing-hero-art img { object-position: 66% 54%; }
-    .student-landing-page .landing-hero-copy { margin-block-start: 16px; font-size: 1rem; }
+    .student-landing-page .landing-hero-copy { margin-block-start: 14px; font-size: 1rem; }
     .student-landing-page .landing-actions { margin-block-start: 18px; }
 }
 .student-landing-page .landing-quick-guide {
@@ -1069,6 +1038,21 @@ body.landing-page.page-visible:not([data-role]) > main { animation: none; }
     border-radius: 19px;
     background: linear-gradient(150deg, #132d3a, #0d1e2b 70%);
 }
+.student-landing-page .landing-mission-grid {
+    grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+    gap: clamp(24px, 4.5vw, 70px);
+}
+.student-landing-page .landing-preview-artwork {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    max-height: 370px;
+    background: var(--landing-night);
+}
+.student-landing-page .landing-preview-caption {
+    min-height: 88px;
+    padding-block: 10px;
+}
+.student-landing-page .landing-preview-controls button { cursor: pointer; }
 .student-landing-page :is(.landing-history, .landing-student-workspace, .landing-faq) {
     --landing-ink: #162e38;
     --landing-muted: #475861;
@@ -1092,8 +1076,9 @@ body.landing-page.page-visible:not([data-role]) > main { animation: none; }
     position: relative;
     background: #fffbf2;
     border-color: #ad8b5d6b;
-    box-shadow: 0 8px 18px #64461b17;
+    box-shadow: 0 5px 14px #64461b17;
 }
+.student-landing-page .landing-topics li > div { padding-block: clamp(12px, 1.35vw, 19px); }
 .student-landing-page .landing-topics li:first-child {
     --landing-muted: #f1e3ca;
     border-color: #997542;
@@ -1212,6 +1197,7 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
     border-radius: 13px;
     background: linear-gradient(150deg, #1b3942, #142a36);
     color: var(--landing-muted);
+    cursor: pointer;
 }
 .student-landing-page .landing-museum .landing-exhibit-picker button:hover { border-color: var(--landing-frame); }
 .student-landing-page .landing-museum .landing-exhibit-picker button[aria-pressed="true"] {
@@ -1232,7 +1218,12 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
     border-top: 1px solid var(--landing-line);
     color: #ffe9be;
 }
-.student-landing-page .landing-museum-note { padding-inline: 10px; background: #142a33; }
+.student-landing-page .landing-museum-note {
+    padding-inline: 12px;
+    border: 1px solid var(--landing-line);
+    border-radius: 10px;
+    background: #142a33;
+}
 .student-landing-page .landing-museum-note summary:hover { color: #ffe3a3; }
 
 .student-landing-page .landing-student-workspace .landing-tool-list li {
@@ -1293,13 +1284,19 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
     background: #fff4df;
     box-shadow: 0 6px 16px #68461916;
 }
-.student-landing-page .landing-questions summary { min-height: 64px; }
+.student-landing-page .landing-questions summary { min-height: 60px; }
+.student-landing-page .landing-questions summary:focus-visible { outline-offset: 1px; border-radius: 6px; }
+.student-landing-page :is(.landing-questions, .landing-museum-note) summary { cursor: pointer; }
+.student-landing-page .landing-questions p { padding-inline-end: 16px; }
 
 .student-landing-page .landing-start {
     padding-block: var(--landing-section-space);
     background: radial-gradient(ellipse at 56% 0%, #233a40, transparent 81%), #0b1a25;
 }
 .student-landing-page .landing-start-panel { border-radius: 16px; border-color: #d8af7680; }
+.student-landing-page .landing-start-content { padding-inline: clamp(22px, 4.5vw, 62px); }
+.student-landing-page .landing-start h2 { max-width: 15ch; text-wrap: balance; }
+.student-landing-page .landing-start-actions { gap: 10px; }
 .student-landing-page .landing-footer { background: #07131c; }
 .student-landing-page .landing-footer-grid { padding-block: clamp(38px, 5vw, 63px) 30px; }
 .student-landing-page .landing-footer nav { justify-items: stretch; }
@@ -1339,6 +1336,7 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
 }
 @media (max-width: 480px) {
     .student-landing-page .landing-start-actions { display: grid; }
+    .student-landing-page .landing-start-content { padding-block-end: 24px; }
     .student-landing-page .landing-hero .landing-actions .landing-button { gap: 7px; }
     .student-landing-page .landing-access-link { gap: 6px; font-size: .8125rem; }
 }
@@ -1361,22 +1359,13 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
 
 @media (prefers-reduced-motion: no-preference) {
     .student-landing-page:not(.lakbay-reduce-motion) .landing-topic-dialog[open] {
-        animation: student-landing-arrive 240ms ease-out both;
+        animation: student-landing-arrive 180ms ease-out both;
     }
-    .student-landing-page:not(.lakbay-reduce-motion) .landing-hero-art img {
-        animation: student-landing-scene 2.4s cubic-bezier(.18,.7,.3,1) both;
-    }
-    .student-landing-page:not(.lakbay-reduce-motion) .landing-intro > * {
-        animation: student-landing-arrive 650ms cubic-bezier(.21,.75,.34,1) both;
-    }
-    .student-landing-page .landing-intro > h1 { animation-delay: 75ms; }
-    .student-landing-page .landing-intro > .landing-hero-copy { animation-delay: 150ms; }
-    .student-landing-page .landing-intro > .landing-actions { animation-delay: 225ms; }
     .student-landing-page:not(.lakbay-reduce-motion) .landing-preview [role="tabpanel"]:not([hidden]) .landing-preview-caption {
-        animation: student-landing-arrive 230ms ease-out both;
+        animation: student-landing-arrive 160ms ease-out both;
     }
     .student-landing-page:not(.lakbay-reduce-motion) [data-landing-exhibit]:not([hidden]) .landing-exhibit-copy {
-        animation: student-landing-arrive 280ms ease-out both;
+        animation: student-landing-arrive 180ms ease-out both;
     }
     .student-landing-page:not(.lakbay-reduce-motion) :is(.landing-button, .landing-access-link, .landing-guide-links a, .landing-guide-mark) {
         transition: translate 180ms ease, rotate 180ms ease, border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
@@ -1386,15 +1375,6 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
         transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
     }
     .student-landing-page:not(.lakbay-reduce-motion) :is(.landing-button, .landing-guide-links a):active { translate: 0 1px; }
-    @supports (animation-timeline: view()) {
-        .student-landing-page:not(.lakbay-reduce-motion)
-            :is(.landing-preview, .landing-topics li, .landing-museum-display,
-                .landing-tool-list li, .landing-teacher-example, .landing-start-panel):not(:focus-within) {
-            animation: student-landing-arrive linear both;
-            animation-timeline: view();
-            animation-range: entry 0% entry 75%;
-        }
-    }
     @supports (animation-timeline: scroll(root block)) {
         .student-landing-page:not(.lakbay-reduce-motion) .landing-header::after {
             position: absolute;
@@ -1411,16 +1391,12 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .student-landing-page:not(.lakbay-reduce-motion) :is(.landing-button, .landing-guide-links a):hover:not(:active) { translate: 0 -3px; }
+    .student-landing-page:not(.lakbay-reduce-motion) :is(.landing-button, .landing-guide-links a):hover:not(:active) { translate: 0 -1px; }
     .student-landing-page:not(.lakbay-reduce-motion) .landing-guide-links a:hover .landing-guide-mark { rotate: -7deg; }
 }
 
-@keyframes student-landing-scene {
-    from { scale: 1.045; }
-    to { scale: 1; }
-}
 @keyframes student-landing-arrive {
-    from { opacity: .78; translate: 0 12px; }
+    from { opacity: .83; translate: 0 4px; }
     to { opacity: 1; translate: 0 0; }
 }
 @keyframes student-landing-progress {
@@ -1434,72 +1410,97 @@ body.student-landing-page:has(.landing-topic-dialog[open]) { overflow: hidden; }
 .student-landing-page .landing-hero::after { content: none; }
 .student-landing-page .landing-hero-inner {
     display: grid;
-    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
     align-items: center;
-    gap: clamp(24px, 5vw, 72px);
+    gap: clamp(22px, 4vw, 58px);
     min-height: 0;
-    padding-block: clamp(24px, 3.2vw, 46px) 22px;
+    padding-block: clamp(24px, 3vw, 44px) clamp(18px, 2vw, 28px);
 }
 .student-landing-page .landing-hero h1 {
-    font-size: clamp(3rem, 5.6vw, 5.8rem);
-    text-wrap: balance;
+    font-size: clamp(2.8rem, 5.35vw, 5.15rem);
+    line-height: 1;
+    letter-spacing: -.05em;
 }
+.student-landing-page .landing-hero h1 em { font-size: .875em; }
+.student-landing-page .landing-hero-copy { max-width: 43ch; }
 .student-landing-page .landing-hero-art {
     position: relative;
     inset: auto;
     z-index: auto;
     display: block;
     overflow: hidden;
-    aspect-ratio: 16 / 10;
+    aspect-ratio: 16 / 9;
     border: 1px solid #9a8061;
-    border-radius: 24px 24px 24px 6px;
-    box-shadow: 0 16px 36px #050f17a3;
+    border-radius: clamp(12px, 1.5vw, 22px) clamp(12px, 1.5vw, 22px) clamp(12px, 1.5vw, 22px) 8px;
+    box-shadow: 0 12px 30px #050f1773;
 }
 .student-landing-page .landing-hero-art img { object-position: 69% center; }
 .landing-entry-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-    padding-block-end: clamp(24px, 4vw, 52px);
+    gap: clamp(10px, 1.25vw, 18px);
+    padding-block-end: clamp(26px, 3vw, 44px);
 }
 .landing-entry-card {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: .7rem;
+    gap: .6rem;
     min-width: 0;
-    padding: clamp(16px, 2vw, 24px);
+    padding: clamp(14px, 1.7vw, 24px);
     border: 1px solid var(--landing-line);
-    border-radius: 16px;
+    border-radius: 14px;
     background: #122831;
 }
 .landing-entry-card:first-child {
     border-color: #a58a58;
     background: linear-gradient(125deg, #223f3e, #152c35);
 }
-.landing-entry-heading { display: flex; align-items: center; gap: .7rem; }
+.landing-entry-heading { display: flex; align-items: center; gap: .65rem; }
 .landing-entry-icon {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
-    flex: 0 0 44px;
+    width: clamp(32px, 3vw, 42px);
+    aspect-ratio: 1;
+    flex: none;
     border: 1px solid #8e7851;
-    border-radius: 11px;
+    border-radius: 9px;
     color: var(--landing-gold);
     background: #10252e;
 }
-.landing-entry-card h2 { margin: 0; font-size: clamp(1.28rem, 2.05vw, 1.8rem); line-height: 1.14; }
-.landing-entry-card p { max-width: 48ch; margin: 0; color: var(--landing-muted); line-height: 1.5; }
-.landing-entry-card .landing-entry-requirement { color: var(--landing-gold); font-size: .875rem; font-weight: 700; }
+.landing-entry-icon .interface-icon { width: 56%; height: 56%; }
+.landing-entry-card h2 { margin: 0; font-size: clamp(1.15rem, 1.76vw, 1.6rem); font-weight: 600; line-height: 1.18; }
+.landing-entry-card p { max-width: 48ch; margin: 0; color: var(--landing-muted); font-size: .9375rem; line-height: 1.55; }
+.landing-entry-card .landing-entry-requirement { color: var(--landing-gold); font-size: .85rem; font-weight: 650; }
 .landing-entry-card .landing-button { min-height: 44px; margin-top: auto; text-align: start; }
+.landing-entry-card:focus-within { border-color: var(--landing-gold); }
+
+@media (min-width: 761px) and (max-width: 1024px) {
+    .student-landing-page .landing-entry-card .landing-button { padding-inline: 10px; font-size: .875rem; }
+    .landing-entry-heading { gap: .5rem; }
+}
+
+@media (min-width: 761px) and (max-width: 920px) {
+    .student-landing-page .landing-preview-controls button { padding-inline: 4px; font-size: .875rem; }
+    .student-landing-page .landing-preview-controls .interface-icon { display: none; }
+}
 
 @media (max-width: 760px) {
-    .student-landing-page .landing-hero-inner { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-block-end: 18px; }
-    .student-landing-page .landing-hero h1 { font-size: clamp(2.85rem, 9.6vw, 4.75rem); text-wrap: initial; }
-    .student-landing-page .landing-hero-art { aspect-ratio: 2 / 1; border-radius: 16px; }
-    .student-landing-page .landing-hero-art img { object-position: center 45%; }
-    .landing-entry-grid { grid-template-columns: minmax(0, 1fr); }
+    .student-landing-page .landing-hero-inner { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .student-landing-page .landing-hero h1 { font-size: clamp(2.25rem, 10.1vw, 4.4rem); }
+    .student-landing-page .landing-hero-art { aspect-ratio: 2.15 / 1; border-radius: 14px; }
+    .student-landing-page .landing-hero-art img { object-position: center 44%; }
+    .student-landing-page :is(.landing-mission-grid, .landing-entry-grid) { grid-template-columns: minmax(0, 1fr); }
+    .student-landing-page .landing-preview { width: min(100%, 620px); }
+    .student-landing-page .landing-preview-artwork { aspect-ratio: 4 / 3; }
+}
+
+@media (max-width: 480px) {
+    .student-landing-page .landing-hero .landing-kicker { gap: 8px; font-size: .75rem; }
+    .student-landing-page .landing-hero .landing-music-control { margin-block-start: 10px; }
+    .student-landing-page .landing-preview-caption { min-height: 104px; }
+    .student-landing-page .landing-preview-controls button { gap: 4px; padding-inline: 3px; font-size: .8125rem; }
+    .student-landing-page .landing-preview-controls .interface-icon { display: none; }
 }
 
 .landing-mission-steps {

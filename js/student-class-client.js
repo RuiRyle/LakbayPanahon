@@ -1,6 +1,21 @@
 ﻿import {auth,db} from './firebase-config.js';
 import {doc,getDocFromServer,getDocsFromServer,collection,query,where,onSnapshot,runTransaction,serverTimestamp,writeBatch,deleteDoc} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 export function normalizeClassCode(value){const code=String(value||'').replace(/[\s-]/g,'').toUpperCase();if(!/^[A-Z0-9]{12}$/.test(code))throw Error('Enter the 12-character code your teacher provided.');return code;}
+export async function loadStudentClassroomTeacherName(reference) {
+    const user=auth.currentUser;
+    if(!user)return 'Teacher';
+    let timer;
+    try {
+        const lookup=import('./student-access-client.js').then(({studentAccessRequest})=>
+            studentAccessRequest({action:'classroom-teacher-name',...reference}));
+        const result=await Promise.race([lookup,new Promise(resolve=>{timer=setTimeout(resolve,4000);})]);
+        return auth.currentUser===user&&typeof result?.teacherName==='string'&&result.teacherName ? result.teacherName : 'Teacher';
+    } catch {
+        return 'Teacher';
+    } finally {
+        clearTimeout(timer);
+    }
+}
 export async function findStudentClass(user) {
     const memberships = await getDocsFromServer(query(collection(db, 'classMembers'), where('userId', '==', user.uid)));
     let endedClass = null;
@@ -49,7 +64,11 @@ export async function joinStudentClass(value, confirmClass) {
         try { expires=data.expiresAt.toMillis(); } catch { throw unavailable(); }
         if(!Number.isFinite(expires)||expires<=Date.now())throw unavailable();
     }
-    if(confirmClass && !await confirmClass({classId:data.classId,className:data.className||'',teacherName:data.teacherName||'',code}))return {cancelled:true};
+    if(confirmClass){
+        const teacherName=await loadStudentClassroomTeacherName({code});
+        current();
+        if(!await confirmClass({classId:data.classId,className:data.className||'',teacherName:teacherName==='Teacher'?'':teacherName,code}))return {cancelled:true};
+    }
     current();
     const existing=memberships.docs.find(snapshot=>snapshot.data().status==='active'&&snapshot.data().classId===data.classId);
     if(existing)return {classId:data.classId,alreadyJoined:true};

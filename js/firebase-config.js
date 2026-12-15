@@ -41,10 +41,17 @@ const auth = getAuth(app);
 const db = emulator ? initializeFirestore(app,{experimentalForceLongPolling:true}) : getFirestore(app);
 const functions = getFunctions(app, 'asia-southeast1');
 if(emulator){
-    connectAuthEmulator(auth,'http://127.0.0.1:9099');
+    connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});
     connectFirestoreEmulator(db,'127.0.0.1',firebaseEnvironment.firestorePort === 8181 ? 8181 : 8180);
     connectFunctionsEmulator(functions,'127.0.0.1',5001);
-    const mark=()=>{const banner=document.createElement('div');banner.textContent='LOCAL EMULATOR — separate test accounts and data. AI functions are not running.';banner.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:100000;padding:6px;background:#e8c77e;color:#10243f;text-align:center;font:12px Arial;visibility:visible';document.body.append(banner);};
+    const mark=()=>{
+        const badge=document.createElement('div');
+        badge.id='localDevelopmentIndicator';
+        badge.textContent='Local development';
+        badge.title='Connected to the local Firebase emulator';
+        badge.style.cssText='position:fixed;bottom:8px;right:8px;z-index:100000;padding:5px 9px;border:1px solid #bda370;border-radius:6px;background:#132b3c;color:#f3deb0;font:12px Arial;visibility:visible;pointer-events:none';
+        document.body.append(badge);
+    };
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mark,{once:true});else mark();
 }
 initializeExplorationPreview();

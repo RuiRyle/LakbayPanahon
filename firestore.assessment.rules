@@ -14,6 +14,26 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
     }
+    match /systemAnnouncements/{noticeId} {
+      allow read: if activeAdmin() || (resource.data.status == 'published'
+        && (activeStudent() || activeTeacher()));
+      function validText(value, maximum) {
+        return value is string && value.size() <= maximum && value.matches('(?s).*\\S.*');
+      }
+      allow create: if activeAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'body', 'kind', 'status', 'publishedAt', 'publishedBy'])
+        && request.resource.data.publishedBy == request.auth.uid
+        && request.resource.data.publishedAt == request.time
+        && request.resource.data.status == 'published'
+        && request.resource.data.kind in ['maintenance', 'update']
+        && validText(request.resource.data.title, 100)
+        && validText(request.resource.data.body, 1500);
+      allow update: if activeAdmin() && resource.data.status == 'published'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'withdrawnAt', 'withdrawnBy'])
+        && request.resource.data.status == 'withdrawn'
+        && request.resource.data.withdrawnAt == request.time
+        && request.resource.data.withdrawnBy == request.auth.uid;
+    }
     function teacherApplicant(uid) {
       return signedIn() && request.auth.uid == uid
         && get(/databases/$(database)/documents/users/$(uid)).data.role == 'teacher';
@@ -52,6 +72,8 @@ service cloud.firestore {
           && data.status in ['draft','submitted'] && data.updatedAt == request.time
           && data.applicantType in ['general_teacher','school_teacher','licensed_teacher','student_teacher','facilitator']
           && data.legalName is string && data.legalName.size() <= 100
+          && (data.legalName == '' || validTeacherFullName(data.legalName)
+            || (resource != null && data.legalName == resource.data.legalName))
           && data.institution is string && data.institution.size() <= 150
           && data.locality is string && data.locality.size() <= 100
           && data.roleTitle is string && data.roleTitle.size() <= 100
@@ -79,11 +101,53 @@ service cloud.firestore {
                 ? data.prcNumber.matches('^[0-9]{4,12}$') && data.prcExpiresAt is timestamp && data.prcExpiresAt >= request.time
                 : data.sponsorName.size() > 0 && data.sponsorContact.size() > 0))))));
       }
-      allow create, update: if validApplicantData();
+      allow create: if validApplicantData();
+      allow update: if resource.data.status != 'approved' && validApplicantData();
+      allow update: if activeAdmin() && qualifiedTeacher(uid)
+        && resource.data.email == get(/databases/$(database)/documents/users/$(uid)).data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nameCorrection'])
+        && validTeacherNameCorrection(uid, request.resource.data.nameCorrection);
       allow update: if validTeacherDecision(uid,request.resource.data.reviewId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decisionReason','reviewId','reviewedAt','reviewedBy','updatedAt','evidenceRevision','evidenceName','evidenceUploadedAt'])
         && request.resource.data.status in ['approved','needs_changes','declined'] && request.resource.data.updatedAt == request.time
-        && request.resource.data.evidenceRevision == 0 && request.resource.data.evidenceName == '' && request.resource.data.evidenceUploadedAt == null;
+        && request.resource.data.evidenceRevision == 0
+        && ((request.resource.data.evidenceName == resource.data.evidenceName
+          && request.resource.data.evidenceUploadedAt == resource.data.evidenceUploadedAt)
+          || (request.resource.data.evidenceName == '' && request.resource.data.evidenceUploadedAt == null));
+      allow delete: if false;
+    }
+    function canonicalTeacherName(uid) {
+      let application = get(/databases/$(database)/documents/teacherApplications/$(uid)).data;
+      let name = application.get('nameCorrection', {}).get('name', application.get('legalName', ''));
+      return name is string && name.size() > 0 ? name : 'Teacher';
+    }
+    function validTeacherNameCorrection(uid, correction) {
+      let path = /databases/$(database)/documents/teacherNameRequests/$(uid);
+      return correction is map && correction.keys().hasOnly(['name', 'reviewedBy', 'reviewedAt'])
+        && validTeacherFullName(correction.name) && correction.reviewedBy == request.auth.uid
+        && correction.reviewedAt == request.time
+        && get(path).data.status == 'pending' && get(path).data.name == correction.name
+        && getAfter(path).data.status == 'approved' && getAfter(path).data.reviewedAt == request.time;
+    }
+    match /teacherNameRequests/{uid} {
+      function validRequest() {
+        let data = request.resource.data;
+        return signedIn() && request.auth.uid == uid && activeTeacher()
+          && data.keys().hasOnly(['name', 'reason', 'status', 'requestedAt'])
+          && validTeacherFullName(data.name) && data.name != canonicalTeacherName(uid)
+          && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 500
+          && data.status == 'pending' && data.requestedAt == request.time;
+      }
+      allow get: if activeAdmin() || teacherApplicant(uid);
+      allow list: if activeAdmin();
+      allow create: if validRequest();
+      allow update: if resource.data.status != 'pending' && validRequest();
+      allow update: if activeAdmin() && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.reviewedBy == request.auth.uid && request.resource.data.reviewedAt == request.time
+        && (request.resource.data.status == 'declined' || (request.resource.data.status == 'approved'
+          && getAfter(/databases/$(database)/documents/teacherApplications/$(uid)).data.nameCorrection.name == resource.data.name
+          && getAfter(/databases/$(database)/documents/teacherApplications/$(uid)).data.nameCorrection.reviewedAt == request.time));
       allow delete: if false;
     }
     match /teacherApprovalMail/{mailId} {
@@ -125,6 +189,11 @@ service cloud.firestore {
         && (request.resource.data.decision != 'approved' || (request.resource.data.checks.identity && request.resource.data.checks.affiliation
           && request.resource.data.affiliationReference.size() >= 5
           && get(/databases/$(database)/documents/teacherApplications/$(request.resource.data.userId)).data.emailVerified == true
+          && (request.resource.data.applicantType != 'general_teacher'
+            || (get(/databases/$(database)/documents/teacherApplications/$(request.resource.data.userId)).data.evidenceRevision > 0
+              && get(/databases/$(database)/documents/teacherEvidence/$(request.resource.data.userId)).data.revision
+                == get(/databases/$(database)/documents/teacherApplications/$(request.resource.data.userId)).data.evidenceRevision
+              && get(/databases/$(database)/documents/teacherEvidence/$(request.resource.data.userId)).data.uploadedAt + duration.value(30,'d') > request.time))
           && (request.resource.data.applicantType in ['school_teacher','general_teacher'] || (request.resource.data.credentialReference.size() >= 5 && (request.resource.data.applicantType == 'licensed_teacher'
             ? request.resource.data.checks.prc && get(/databases/$(database)/documents/teacherApplications/$(request.resource.data.userId)).data.prcExpiresAt >= request.time
             : request.resource.data.checks.endorsement)))));
@@ -212,7 +281,7 @@ service cloud.firestore {
       allow create: if activeTeacher() && code.matches('^[A-Z0-9]{12}$')
         && request.resource.data.keys().hasOnly(['classId','teacherId','className','teacherName','status','expiresAt','createdAt'])
         && request.resource.data.get('className',getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.name) == getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.name
-        && request.resource.data.get('teacherName',getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherName) == getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherName
+        && request.resource.data.get('teacherName',canonicalTeacherName(request.auth.uid)) == canonicalTeacherName(request.auth.uid)
         && ownsClass(request.resource.data.classId) && request.resource.data.teacherId == request.auth.uid
         && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.currentJoinCode == code
         && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.status == 'active'
@@ -223,6 +292,27 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status == 'revoked';
       allow delete: if false;
+    }
+    function teacherPlansEnabled() {
+      let config = /databases/$(database)/documents/learningSettings/teacherPlans;
+      return exists(config) && get(config).data.get('enabled', false) == true;
+    }
+    match /learningSettings/teacherPlans {
+      allow get: if activeTeacher() || activeAdmin();
+      allow list, write: if false;
+    }
+    match /teacherPlans/{teacherId} {
+      allow get: if (activeTeacher() && request.auth.uid == teacherId) || activeAdmin();
+      allow list, write: if false;
+    }
+    match /teacherPilotRequests/{teacherId} {
+      allow get: if (activeTeacher() && request.auth.uid == teacherId) || activeAdmin();
+      allow list: if activeAdmin();
+      allow write: if false;
+    }
+    match /teacherSandboxSubscriptions/{teacherId} {
+      allow get: if activeTeacher() && request.auth.uid == teacherId;
+      allow list, write: if false;
     }
     match /classes/{classId} {
       function validClass() {
@@ -236,9 +326,11 @@ service cloud.firestore {
       }
       allow get: if (activeStudent() && classMember(classId)) || (activeTeacher() && resource.data.teacherId == request.auth.uid);
       allow list: if activeTeacher() && resource.data.teacherId == request.auth.uid;
-      allow create: if activeTeacher() && validClass() && request.resource.data.teacherId == request.auth.uid
+      allow create: if activeTeacher() && !teacherPlansEnabled() && validClass() && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.teacherName == canonicalTeacherName(request.auth.uid)
         && request.resource.data.status == 'active' && request.resource.data.currentJoinCode == '' && request.resource.data.createdAt == request.time;
       allow update: if activeTeacher() && resource.data.teacherId == request.auth.uid && validClass()
+        && (request.resource.data.status == resource.data.status || !teacherPlansEnabled())
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','description','status','currentJoinCode','updatedAt'])
         && (request.resource.data.status == 'active' || request.resource.data.currentJoinCode == '')
         && (request.resource.data.currentJoinCode == '' || (getAfter(/databases/$(database)/documents/classJoinCodes/$(request.resource.data.currentJoinCode)).data.classId == classId
@@ -293,7 +385,7 @@ service cloud.firestore {
         || (ownsClass(resource.data.classId) && resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt'])
           && request.resource.data.reviewedAt == request.time
-          && (request.resource.data.status == 'declined' || (request.resource.data.status == 'approved'
+          && (request.resource.data.status == 'declined' || (!teacherPlansEnabled() && request.resource.data.status == 'approved'
             && getAfter(/databases/$(database)/documents/classMembers/$(studentId + '_' + resource.data.classId)).data.status == 'active'
             && getAfter(/databases/$(database)/documents/studentClassSlots/$(studentId)).data.classId == resource.data.classId)));
       allow delete: if activeStudent() && request.auth.uid == studentId && resource.data.status == 'pending';
@@ -316,7 +408,7 @@ service cloud.firestore {
       allow get: if activeStudent() && (!exists(/databases/$(database)/documents/classMembers/$(membershipId)) || ownRecord());
       allow list: if activeStudent() && ownRecord();
       allow read: if ownsClass(resource.data.classId);
-      allow create: if ownsClass(request.resource.data.classId)
+      allow create: if ownsClass(request.resource.data.classId) && !teacherPlansEnabled()
         && request.resource.data.keys().hasOnly(['userId','classId','joinCode','status','joinedAt'])
         && request.resource.data.userId is string && request.resource.data.classId is string
         && membershipId == request.resource.data.userId + '_' + request.resource.data.classId
@@ -701,6 +793,10 @@ service cloud.firestore {
         || (selected is string && selected.size() > 0 && selected.size() <= 128 && !selected.matches('.*[/].*')
           && get(/databases/$(database)/documents/avatars/$(selected)).data.status == 'active');
     }
+    function validTeacherFullName(value) {
+      return value is string && value.size() <= 100
+        && value.matches("\\p{L}[\\p{L}\\p{M}]*(?:[ '’‐‑-]\\p{L}[\\p{L}\\p{M}]*)*(?: (?:Jr|Sr)\\.)?");
+    }
     match /avatars/{avatarId} {
       allow read: if activeStudent() || activeTeacher();
       allow write: if false;
@@ -713,7 +809,7 @@ service cloud.firestore {
         && request.resource.data.moderatedAt == request.time && request.resource.data.updatedAt == request.time && request.resource.data.moderatedBy == request.auth.uid
         && request.resource.data.teacherVerifiedRevision == (getAfter(/databases/$(database)/documents/teacherApplications/$(userId)).data.status == 'approved' ? getAfter(/databases/$(database)/documents/teacherApplications/$(userId)).data.revision : 0)
         && request.resource.data.teacherAccessType == (getAfter(/databases/$(database)/documents/teacherApplications/$(userId)).data.status == 'approved' ? getAfter(/databases/$(database)/documents/teacherApplications/$(userId)).data.applicantType : '')
-        && request.resource.data.status == (getAfter(/databases/$(database)/documents/teacherApplications/$(userId)).data.status == 'approved' ? 'active' : resource.data.status == 'inactive' ? 'inactive' : 'pending')
+        && request.resource.data.status == (getAfter(/databases/$(database)/documents/teacherApplications/$(userId)).data.status == 'approved' && resource.data.status != 'inactive' ? 'active' : resource.data.status == 'inactive' ? 'inactive' : 'pending')
         && getAfter(/databases/$(database)/documents/accountModeration/$(request.resource.data.moderationEventId)).data.userId == userId;
       allow read: if activeAdmin();
       allow update: if validModeration(userId);
@@ -721,7 +817,7 @@ service cloud.firestore {
       allow get: if teacherCanReport(userId);
       allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.keys().hasOnly([
-          'firstName', 'middleName', 'lastName', 'email', 'role', 'status', 'createdAt'
+          'firstName', 'middleName', 'lastName', 'nameSuffix', 'email', 'role', 'status', 'createdAt'
         ])
         && request.resource.data.keys().hasAll([
           'firstName', 'lastName', 'email', 'role', 'status', 'createdAt'
@@ -734,8 +830,10 @@ service cloud.firestore {
         && request.resource.data.get('middleName', '').size() <= 100
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.createdAt == request.time
-        && ((request.resource.data.role == 'student' && request.resource.data.status == 'active')
-          || (request.resource.data.role == 'teacher' && request.resource.data.status == 'pending'));
+        && ((request.resource.data.role == 'student' && request.resource.data.status == 'active'
+            && !request.resource.data.keys().hasAny(['nameSuffix']))
+          || (request.resource.data.role == 'teacher' && request.resource.data.status == 'pending'
+            && request.resource.data.get('nameSuffix','') in ['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']));
       // Names can be edited; rewards require a paired first-completion write.
       allow update: if signedIn() && request.auth.uid == userId && rewardUpdate();
       allow update: if signedIn() && request.auth.uid == userId
@@ -749,6 +847,8 @@ service cloud.firestore {
         && request.resource.data.get('middleName', '') is string
         && request.resource.data.get('middleName', '').size() <= 100
         && validAvatarChange()
+        && (resource.data.role != 'teacher'
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['firstName', 'middleName', 'lastName']))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['profileSetupCompletedAt'])
           || (activeStudent() && resource.data.get('profileSetupCompletedAt',null) == null
             && request.resource.data.profileSetupCompletedAt == request.time))

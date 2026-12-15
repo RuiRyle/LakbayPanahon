@@ -16,6 +16,11 @@ initializeApp();
 const { onDocumentUpdated } = require('firebase-functions/v2/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const { queueTeacherApprovalEmail } = require('./teacher-approval-email');
+const { teacherEmailSyncHandler } = require('./teacher-email-sync');
+
+exports.syncTeacherSignInEmail = onCall({region:'asia-southeast1'}, teacherEmailSyncHandler({
+    db:getFirestore(), auth:getAuth(), HttpsError
+}));
 
 exports.notifyTeacherApproval = onDocumentUpdated(
     {document: 'users/{uid}', region: 'asia-southeast1', retry: true},

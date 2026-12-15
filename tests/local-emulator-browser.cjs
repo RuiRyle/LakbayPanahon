@@ -18,7 +18,7 @@ async function login(email){
  socket=new WebSocket(target.webSocketDebuggerUrl);await new Promise(r=>socket.addEventListener('open',r,{once:true}));socket.addEventListener('message',event=>{const message=JSON.parse(event.data);const request=pending.get(message.id);if(request){pending.delete(message.id);message.error?request.reject(Error(message.error.message)):request.resolve(message.result);}});
  await send('Page.enable');await login('teacher@lakbay.local');
  await wait("location.pathname.endsWith('teacher-dashboard.html')&&document.body.classList.contains('authenticated')&&document.getElementById('refreshTeacher')&&!document.getElementById('refreshTeacher').disabled");
- check(await evaluate("document.body.innerText.includes('LOCAL EMULATOR')"),'approved local teacher signs in through the actual page and sees emulator banner');
+ check(await evaluate("document.getElementById('localDevelopmentIndicator')?.textContent==='Local development'"),'approved local teacher signs in and sees the local development indicator');
  check(await evaluate("(async()=>{const {app,auth}=await import('/js/firebase-config.js');return app.options.projectId==='demo-lakbay-local'&&auth.currentUser.emailVerified;})()"),'browser SDK uses demo project and local verified teacher');
  const classId=await evaluate("(async()=>{const c=await import('/js/teacher-class-client.js');const id=await c.createTeacherClass('Local emulator acceptance','Synthetic local records only');await c.rotateTeacherCode(id);return id;})()");
  const code=await evaluate(`(async()=>{const c=await import('/js/teacher-class-client.js');return(await c.loadTeacherClass(${JSON.stringify(classId)})).classroom.currentJoinCode;})()`);

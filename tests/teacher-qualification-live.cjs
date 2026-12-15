@@ -34,7 +34,9 @@ async function main(){
  await appPage(teacher);if(!await evaluate(`!document.getElementById('openApprovedWorkspace').hidden`))throw Error('Approved workspace action missing.');
  const evidence=await evaluate(`(async()=>{const {auth,db}=await import('/js/firebase-config.js');const f=await import('https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js');return(await f.getDocFromServer(f.doc(db,'teacherEvidence',auth.currentUser.uid))).exists();})()`);
  if(evidence)throw Error('Evidence image retained after final approval.');pass('Final review physically deletes its private evidence image');
- await click('#openApprovedWorkspace');await wait(`location.pathname.endsWith('teacher-dashboard.html')&&document.body.classList.contains('authenticated')&&!document.getElementById('refreshTeacher').disabled`,'qualified classroom workspace');pass('Qualified, email-verified teacher opens classroom tools');
+ await click('#openApprovedWorkspace');await wait(`location.pathname.endsWith('login.html')&&document.getElementById('loginForm')?.dataset.authReady==='true'`,'approved teacher login');
+ await evaluate(`document.getElementById('loginEmail').value=${JSON.stringify(teacher.email)};document.getElementById('loginPassword').value=${JSON.stringify(teacher.password)};document.getElementById('loginForm').requestSubmit();`);
+ await wait(`location.pathname.endsWith('teacher-dashboard.html')&&document.body.classList.contains('authenticated')&&!document.getElementById('refreshTeacher').disabled`,'qualified classroom workspace');pass('Qualified, email-verified teacher logs in and opens classroom tools');
  await evaluate(`(async()=>{const t=await import('/js/teacher-class-client.js');await t.loadTeacherClasses();})()`);pass('Protected teacher queries accept the approved qualification revision');
  h.report.status='pass';
 }

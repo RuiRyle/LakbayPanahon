@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="../css/navy-gold-theme.css">
     <link rel="stylesheet" href="../css/expedition.css">
     <link rel="stylesheet" href="../css/teacher-workspace.css">
-    <link rel="stylesheet" href="../css/teacher-application.css">
+    <link rel="stylesheet" href="../css/teacher-application.css?v=20261214-teacher-suffix">
     <link rel="stylesheet" href="../css/page-transition.css">
     <link rel="icon" href="../assets/brand/favicon.svg">
     <link rel="stylesheet" href="../css/interface-clarity.css">
@@ -54,7 +54,7 @@
                     <span class="application-step-number" aria-hidden="true">2</span><span><strong>Confirm Email</strong><span class="application-step-complete" hidden>Completed</span></span>
                 </li>
                 <li data-application-step="review" data-state="pending">
-                    <span class="application-step-number" aria-hidden="true">3</span><span><strong>Submit Application</strong><span class="application-step-complete" hidden>Completed</span></span>
+                    <span class="application-step-number" aria-hidden="true">3</span><span><strong id="teacherReviewStepLabel">Submit Application</strong><span class="application-step-complete" hidden>Completed</span></span>
                 </li>
             </ol>
 
@@ -102,9 +102,26 @@
                             <h2 id="teacherApplicationStatusHeading"><span class="application-card-icon interface-icon interface-icon--book-open" aria-hidden="true"></span> Application Status</h2>
                             <p id="teacherApplicationStatus" class="application-status-label" role="status"></p>
                         </header>
-                        <div id="teacherNextStep" class="application-next-step" hidden>
-                            <h3 id="teacherNextStepTitle"></h3>
-                            <p id="teacherNextStepDescription"></p>
+                        <div id="teacherVerifiedConfirmation" class="application-verification-confirmation" hidden>
+                            <div class="application-verification-summary" role="status">
+                                <span class="application-verification-check" aria-hidden="true"></span>
+                                <div>
+                                    <h3>Your teacher account is verified.</h3>
+                                    <p id="teacherApprovedLoginInstruction">Log in with your teacher email to open your dashboard.</p>
+                                </div>
+                            </div>
+                            <a id="openApprovedWorkspace" href="login.html" hidden>Log In</a>
+                            <a id="backToTeacherVerification" href="teacher-settings.html#account-verification" hidden>Back to Verification</a>
+                        </div>
+                        <p id="teacherNextStepDescription" class="teacher-note"></p>
+                        <div id="teacherApprovalEmailNotice" class="application-approval-email" hidden>
+                            <span class="application-approval-email-icon" aria-hidden="true"><span class="interface-icon interface-icon--mail"></span></span>
+                            <div>
+                                <h3>Approval email</h3>
+                                <p>We’ll send a confirmation to this address if your application is approved.</p>
+                                <strong id="teacherApprovalEmailAddress" class="application-approval-email-address"></strong>
+                                <p class="application-approval-email-help">If you don’t see the email, check your <strong>Spam or Junk</strong> folder. You can also check your status here anytime.</p>
+                            </div>
                         </div>
                         <div class="application-feedback">
                             <h3>Reviewer Feedback</h3>
@@ -112,17 +129,28 @@
                         </div>
                         <p id="teacherEvidenceStatus" class="teacher-note"></p>
                         <p id="applicationLiveStatus" class="teacher-note" role="status" hidden>Live updates paused. Use Check Status to refresh and reconnect.</p>
-                        <div class="teacher-actions application-side-actions">
-                            <a id="openApprovedWorkspace" href="teacher-dashboard.html" hidden>Open Teacher Dashboard</a>
-                            <button id="reviseTeacherApplication" type="button" class="secondary" hidden>Edit Application</button>
-                            <button id="reloadApplication" type="button" class="secondary">Check Status</button>
-                            <button id="viewTeacherEvidence" type="button" class="secondary" hidden>View Evidence</button>
+                        <div class="application-review-actions">
+                            <div class="teacher-actions application-side-actions">
+                                <button id="reloadApplication" type="button" class="secondary">Check Status</button>
+                            </div>
+                            <details id="submittedTeacherApplication" class="submitted-teacher-application" hidden>
+                                <summary><span>View submitted application</span></summary>
+                                <div class="submitted-teacher-content">
+                                    <dl id="submittedTeacherDetails"></dl>
+                                    <section class="submitted-teacher-file" aria-labelledby="submittedTeacherFileHeading">
+                                        <h3 id="submittedTeacherFileHeading">Proof of teaching</h3>
+                                        <p id="submittedTeacherFileName"></p>
+                                        <p id="submittedTeacherFileStatus" class="teacher-note"></p>
+                                        <button id="viewTeacherEvidence" type="button" class="secondary" hidden>Open submitted file</button>
+                                    </section>
+                                </div>
+                            </details>
                         </div>
                     </section>
                 </aside>
 
                 <details id="teacherSetupDetails" class="application-form-card" data-editing="true" open>
-                    <summary class="application-details-toggle">View Submitted Application</summary>
+                    <summary class="application-details-toggle">Edit application</summary>
                     <header class="application-form-heading">
                         <img class="application-form-compass" src="../assets/icons/lucide/compass.svg" width="44" height="44" alt="">
                         <h2 id="teacherApplicationFormTitle">Teacher Registration</h2>
@@ -141,6 +169,15 @@
                                         <label>First Name <input id="teacherFirstName" maxlength="100" autocomplete="given-name" required></label>
                                         <label><span>Middle Name <small class="teacher-field-optional">(optional)</small></span><input id="teacherMiddleName" maxlength="100" autocomplete="additional-name"></label>
                                         <label>Last Name <input id="teacherLastName" maxlength="100" autocomplete="family-name" required></label>
+                                        <label>
+                                            <span>Suffix <small class="teacher-field-optional">(optional)</small></span>
+                                            <select id="teacherNameSuffix" autocomplete="honorific-suffix">
+                                                <option value="">None</option>
+                                                <option>Jr.</option><option>Sr.</option>
+                                                <option>II</option><option>III</option><option>IV</option><option>V</option>
+                                                <option>VI</option><option>VII</option><option>VIII</option><option>IX</option><option>X</option>
+                                            </select>
+                                        </label>
                                     </div>
                                 </section>
                                 <section class="teacher-signup-group" aria-labelledby="teacherSignInHeading">
@@ -185,9 +222,17 @@
                             <section class="application-optional-details" aria-labelledby="teacherSupportingTitle">
                                 <h3 id="teacherSupportingTitle" class="application-support-heading"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Proof of Teaching <small>(required)</small></h3>
                                 <div class="application-optional-content">
-                                    <p class="application-proof-intro" id="teacherProofExamples">Attach one document that shows your name and teaching role. You can use a teacher ID, teaching certificate, appointment letter, or another document that confirms your role.</p>
+                                    <div class="application-proof-guidance" id="teacherProofExamples">
+                                        <p class="application-proof-intro">Upload one document that shows <strong>your name and your teaching role</strong>.</p>
+                                        <h4>Examples you can upload</h4>
+                                        <ul>
+                                            <li>A teacher ID that identifies your role</li>
+                                            <li>A teaching certificate or appointment letter</li>
+                                            <li>For independent educators, a workshop program or course listing that names you as the instructor</li>
+                                        </ul>
+                                    </div>
                                     <div class="application-upload">
-                                        <label for="teacherEvidenceFile">Choose a Supporting File</label>
+                                        <label for="teacherEvidenceFile">Teaching Document</label>
                                         <p id="teacherEvidenceHelp">PDF or DOCX up to 500 KB. JPG or PNG up to 250 KB.</p>
                                         <input id="teacherEvidenceFile" type="file" accept="application/pdf,.docx,image/jpeg,image/png" aria-describedby="teacherProofExamples teacherEvidenceHelp applicationFileName">
                                         <div class="application-file-status">
@@ -195,11 +240,9 @@
                                             <button id="clearTeacherEvidenceFile" type="button" class="secondary" hidden>Remove Selected File</button>
                                         </div>
                                     </div>
-                                    <label id="removeTeacherEvidenceLabel" class="application-check" hidden><input id="removeTeacherEvidence" type="checkbox"><span>Remove the previously uploaded file</span></label>
                                     <div class="application-privacy">
-                                        <p><strong>File privacy.</strong> Only you and authorized administrators can view your file.</p>
-                                        <p>Cover addresses, birth dates, signatures, and unrelated numbers unless needed for the review. Do not upload student records, passwords, or an unredacted full government ID.</p>
-                                        <p>File access expires after 30 days. Files are removed after a review decision and during expired-evidence cleanup. Qualification details and review decisions remain until the account-data process removes them.</p>
+                                        <p>Only you and authorized administrators can open your file. Cover private details that the reviewer does not need, and leave out student records.</p>
+                                        <p>File access ends after the review decision or after 30 days, whichever comes first.</p>
                                     </div>
                                 </div>
                             </section>
@@ -215,7 +258,6 @@
                             <p id="teacherRegisterMessage" class="form-message" role="status" aria-live="polite"></p>
                             <div class="teacher-actions application-submit-actions">
                                 <button class="application-primary" type="submit" disabled>Create Teacher Account</button>
-                                <button id="saveTeacherDraft" type="button" class="secondary" hidden>Save Draft</button>
                                 <button id="cancelTeacherEdit" type="button" class="secondary" hidden>Cancel Edits</button>
                             </div>
                             <p id="teacherSubmitNote" class="registration-submit-note">Next, confirm your email.</p>
@@ -231,8 +273,8 @@
             <a href="login.html#account-help">Account Help</a>
         </footer>
     </div>
-    <script type="module" async src="../js/auth-ui.js"></script>
-    <script type="module" async src="../js/teacher-application.js"></script>
+    <script type="module" async src="../js/auth-ui.js?v=20261214-teacher-suffix"></script>
+    <script type="module" async src="../js/teacher-application.js?v=20261214-teacher-suffix"></script>
     <script type="module" src="../js/logout.js"></script>
     <script type="module" src="../js/page-transition.js"></script>
     <script type="module" src="../js/password-field.js"></script>

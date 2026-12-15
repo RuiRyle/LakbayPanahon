@@ -5,6 +5,7 @@
 
 import { mountStudentProfile, syncStudentProfileOwner } from "./student-profile.js";
 import { findStudentClass } from "./student-class-client.js";
+import { syncTeacherSignInEmail } from "./teacher-email-client.js";
 import {
     auth,
     db
@@ -52,6 +53,7 @@ let guardSuspended = false;
 let guardRedirecting = false;
 let rejectingAccount = false;
 let recoveryDialog;
+let disposeWorkspaceNotifications;
 let verifiedStudent = null;
 const studentAccessListeners = new Set();
 
@@ -68,6 +70,8 @@ function setVerifiedStudent(value) {
 }
 
 function lockProtectedPage() {
+    disposeWorkspaceNotifications?.();
+    disposeWorkspaceNotifications = undefined;
     document.body.classList.remove("authenticated");
     document.querySelectorAll(".student-app, .chapter-challenge-page, .teacher-shell").forEach(root => { root.inert = true; });
     setVerifiedStudent(null);
@@ -141,7 +145,11 @@ async function checkPageAccess(user) {
             if(!isCurrent())return;
             const approval=application.data();
             if(approval?.status!=='approved'||approval.revision!==profile.teacherVerifiedRevision||
-                approval.emailVerified!==true||approval.email!==user.email){redirectPage('teacher-application.html');return;}
+                approval.emailVerified!==true){redirectPage('teacher-application.html');return;}
+            if(approval.email!==user.email||profile.email!==user.email){
+                await syncTeacherSignInEmail(user);
+                if(!isCurrent())return;
+            }
         }
         if (!snapshot.exists() || snapshot.data().status !== "active") {
             await rejectAccount(generation);
@@ -167,6 +175,12 @@ async function checkPageAccess(user) {
         if (profile.role === "student") {
             mountStudentProfile(profile);
             setVerifiedStudent({user, profile, classId: classroom.classId, classJoinedAt: classroom.joinedAt?.toMillis() ?? null});
+        } else if (document.querySelector('.teacher-topbar')) {
+            void import('./student-notifications.js').then(({mountWorkspaceNotifications}) => {
+                if (isCurrent()) disposeWorkspaceNotifications = mountWorkspaceNotifications(
+                    document.querySelector('.teacher-topbar'), isCurrent, profile.role
+                );
+            }).catch(error => console.warn('Notifications unavailable', error.message));
         }
     } catch (error) {
         if (!isCurrent()) return;

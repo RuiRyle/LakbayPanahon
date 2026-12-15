@@ -4,6 +4,7 @@ const { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } = require
 const { promisify } = require('node:util');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { recoveryCredentials, matchesAnswer, queueGuardianMail } = require('./student-self-recovery');
+const { classroomTeacherName } = require('./approved-teacher-name');
 
 const deriveKey = promisify(scrypt);
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -411,6 +412,14 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
 
     return async request => {
         const data = request.data;
+        if (data?.action === 'classroom-teacher-name') {
+            const uid = request.auth?.uid;
+            const { classId, code } = data;
+            if (!uid || !(validPathId(classId) && code === undefined || classId === undefined && typeof code === 'string' && /^[A-Z0-9]{12}$/.test(code))) throw unavailable();
+            const teacherName = await classroomTeacherName(db, uid, { classId, code }, now());
+            if (teacherName === null) throw unavailable();
+            return { teacherName };
+        }
         if (!data || !['register', 'sign-in', 'reset', 'backup', 'rotate-recovery', 'reissue',
             'question', 'question-prompt', 'question-verify', 'guardian-request', 'guardian-request-by-email', 'guardian-confirm', 'guardian-reset'].includes(data.action)) {
             throw new HttpsError('invalid-argument', 'Choose a student account action.');

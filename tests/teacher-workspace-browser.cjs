@@ -152,7 +152,7 @@ const submit=id=>document.getElementById(id).dispatchEvent(new Event('submit',{b
  check(document.getElementById('teacherAllClassRoster').textContent.includes('No students have joined'),'all-class student view distinguishes an empty roster from unloaded results');
  document.getElementById('teacherStudentClassFilter').value=firstClassId;document.getElementById('teacherStudentClassFilter').dispatchEvent(new Event('change'));await idle();
  check(selected===firstClassId&&document.getElementById('teacherAllClassRoster').hidden&&!document.getElementById('teacher-students').hidden,'specific-class filter restores the roster without leaving Student Progress');
- document.querySelector('[data-teacher-tab="announcements"]').click();await idle();
+ await tab('announcements');await idle();
  document.querySelector('#teacherClasses button[data-class-id=other]').click();await idle();
  check(!document.getElementById('teacher-announcements').hidden&&activeTab==='announcements','changing class preserves the selected workspace page');
  document.querySelector('#teacherClasses button[data-class-id="'+firstClassId+'"]').click();await idle();
@@ -307,7 +307,7 @@ const submit=id=>document.getElementById(id).dispatchEvent(new Event('submit',{b
  check(document.getElementById('teacherQuizInsights').dataset.state==='unavailable'&&!document.querySelector('#teacherQuizInsights table'),'failed topic reads display unavailable without fabricated zero counts');
  [...document.querySelectorAll('#studentReport button')].find(b=>b.textContent==='Back to Student List').click();await idle();
  check(document.getElementById('studentReport').childElementCount===0,'returning to the student list closes the previous report');
- document.querySelector('[data-teacher-tab="announcements"]').click();await idle();
+ await tab('announcements');await idle();
  const form=document.getElementById('announcementForm');
  form.elements.title.value='Our next discovery';form.elements.body.value='<img src=x onerror=alert(1)> Find evidence.';
  form.dispatchEvent(new Event('input',{bubbles:true}));
@@ -326,7 +326,7 @@ const submit=id=>document.getElementById(id).dispatchEvent(new Event('submit',{b
  [...document.querySelectorAll('#announcementList button')].find(b=>b.textContent==='Edit').click();await idle();
  form.elements.body.value='Bring one historical clue to our discussion.';submit('announcementForm');await idle();
  check(detail.announcements.length===1&&document.getElementById('announcementList').textContent.includes('Bring one historical clue'),'edit updates same announcement');
- document.querySelector('[data-teacher-tab="assignments"]').click();
+ await tab('assignments');
  document.getElementById('assignmentMission').value='m1';document.getElementById('assignmentMission').dispatchEvent(new Event('change',{bubbles:true}));
  check(document.getElementById('assignmentPreview').textContent.includes('Early Filipino Communities')&&document.getElementById('assignmentPreview').textContent.includes('Explain how boats connected communities.'),'mission preview shows authored chapter and objective');
  check(document.getElementById('assignmentPreview').textContent.includes('Draft: only you'),'draft preview explains student visibility');
@@ -445,7 +445,7 @@ const guard = strip('js/auth-guard.js').replace(/window\.location\.replace\(dest
 // This combined fixture exercises every route; real overview intentionally skips catalog reads.
 const workspace = strip('js/teacher-workspace.js').replace(/const needsCatalog=[^;]+;/,'const needsCatalog=true;').replace(/function goToClassroom\(id\)\{[^\n]+\}/,'async function goToClassroom(id){await refresh(id);}') .replace('if (workspaceReady && name !== routeName)', 'if (false && workspaceReady && name !== routeName)');
 const navigationHarness = `document.addEventListener('click', async event => { const link=event.target.closest?.('a[data-teacher-tab]'); if(link){event.preventDefault();if(await allowDiscard())await tab(link.dataset.teacherTab);} },true);`;
-html = html.replace('</head>',`<style>${css}</style></head>`).replace('</body>',`<script type="module">${mocks}\n${strip('js/classroom-submission-policy.js')}\n${strip('js/teacher-class-policy.js')}\n${strip('js/teacher-class-client.js')}
+html = html.replace('</head>',`<style>${css}</style></head>`).replace('</body>',`<script type="module">${mocks}\n${strip('js/classroom-submission-policy.js')}\n${strip('js/teacher-class-policy.js')}\n${strip('js/teacher-application-policy.js')}\n${strip('js/teacher-class-client.js')}
 ${strip('js/teacher-support-policy.js')}
 ${strip('js/teacher-quiz-insights.js')}
 ${strip('js/teacher-report-export.js')}\n${guard}\nconst {renderTeacherHelp,renderTeacherReflectionQueue}=(()=>{${strip('js/student-feedback.js')};return {renderTeacherHelp,renderTeacherReflectionQueue};})();\n${workspace}\n${navigationHarness}\n${exercise}</script></body>`);

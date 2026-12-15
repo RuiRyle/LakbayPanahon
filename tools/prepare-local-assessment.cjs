@@ -7,16 +7,26 @@ function prepareLocalBackend(){
  const parent=path.join(root,'build');fs.mkdirSync(parent,{recursive:true});
  const folder=fs.mkdtempSync(path.join(parent,'local-assessment-dev-')),functions=path.join(folder,'functions');fs.mkdirSync(functions);
  const files=[];
- for(const file of [...relativeFiles,'student-access-callable.js','student-self-recovery.js']){
+ for(const file of [...relativeFiles,'student-access-callable.js','student-self-recovery.js','teacher-plan-callable.js','teacher-billing-sandbox.js','teacher-xendit-test.js','approved-teacher-name.js','teacher-email-sync.js']){
   const source=path.join(file==='index.js'?path.join(base,'functions'):path.join(root,'functions'),file);
   const target=path.join(functions,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target,fs.constants.COPYFILE_EXCL);
   if(file==='index.js')fs.appendFileSync(target,`
 if (process.env.FUNCTIONS_EMULATOR === 'true' && process.env.GCLOUD_PROJECT === 'demo-lakbay-local' &&
     process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     const { getAuth } = require('firebase-admin/auth');
+    const { teacherEmailSyncHandler } = require('./teacher-email-sync');
+    exports.syncTeacherSignInEmail = onCall({ region: 'asia-southeast1' }, teacherEmailSyncHandler({
+        db: getFirestore(), auth: getAuth(), HttpsError
+    }));
     const { studentAccessHandler } = require('./student-access-callable');
     exports.studentClassroomAccess = onCall({ region: 'asia-southeast1' }, studentAccessHandler({
         db: getFirestore(), auth: getAuth(), timestamp: () => FieldValue.serverTimestamp()
+    }));
+    const { teacherPlanHandler } = require('./teacher-plan-callable');
+    const { Timestamp } = require('firebase-admin/firestore');
+    exports.teacherClassroomPlan = onCall({ region: 'asia-southeast1' }, teacherPlanHandler({
+        db: getFirestore(), HttpsError, timestamp: () => FieldValue.serverTimestamp(), timestampFromMillis: Timestamp.fromMillis,
+        sandboxEnabled: true, xenditTestKey: process.env.XENDIT_TEST_SECRET_KEY
     }));
 }
 `);

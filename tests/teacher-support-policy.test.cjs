@@ -1,6 +1,12 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const scope=vm.createContext({});vm.runInContext(fs.readFileSync(require.resolve('../js/teacher-support-policy.js'),'utf8').replace(/export /g,''),scope);
 const stamp=n=>({toMillis:()=>n});
+test('review topics tolerate legacy values and collapse duplicate tags',()=>{
+    assert.deepEqual([...scope.quizReviewTopics({topicsForReview:'legacy tag'})],[]);
+    assert.deepEqual([...scope.quizReviewTopics({topicsForReview:[null,17,' ',' maps ','maps','trade']})],['maps','trade']);
+    const attempt={missionId:'m1',passed:false,topicsForReview:'legacy tag',completedAt:stamp(1000)};
+    assert.equal(scope.quizSupportSignals([attempt],2000).review[0],attempt);
+});
 test('follow-up evidence uses status time and only later dated attempts for the same mission',()=>{
     const note={missionId:'m1',statusAt:stamp(2000)};
     const evidence=scope.followupQuizEvidence(note,[{missionId:'m1',score:40,completedAt:stamp(1000)},{missionId:'m1',score:80,completedAt:stamp(3000)},{missionId:'m2',score:100,completedAt:stamp(4000)}],5000);
@@ -31,4 +37,30 @@ test('tied or invalid dates cannot generate a definite support diagnosis',()=>{
  for(const extra of [{missionId:'m'}, {missionId:'m',completedAt:stamp(9000)}, {missionId:'m',passed:true,completedAt:stamp(2000)}]){
  const signals=scope.quizSupportSignals([{missionId:'m',passed:false,completedAt:stamp(2000)},extra],5000);assert.equal(signals.review.length,0);assert.equal(scope.quizSupportLabel(signals).state,'uncertain');}
  const mixed=scope.quizSupportSignals([{missionId:'m',passed:false,completedAt:stamp(2000)},{missionId:'other'}],5000);assert.equal(scope.quizSupportLabel(mixed).state,'review');assert.ok(scope.quizSupportLabel(mixed).reason.includes('Other mission results'));
+});
+
+test('current-mission signals exclude retired missions and records from a different chapter',()=>{
+    const missions=[{id:'m1',chapterId:'chapter-a'},{id:'m2',chapterId:'chapter-b'}];
+    const records=[
+        {missionId:'m1',chapterId:'chapter-a',passed:true,completedAt:stamp(1000)},
+        {missionId:'m1',chapterId:'old-chapter',passed:false,completedAt:stamp(3000)},
+        {missionId:'m2',chapterId:'chapter-b',passed:false,completedAt:stamp(2000)},
+        {missionId:'retired',chapterId:'chapter-c',passed:false,completedAt:stamp(4000)}
+    ];
+    const signals=scope.quizEvidenceByMission(missions,records,5000);
+    assert.equal(signals.attempts.length,2);
+    assert.equal(signals.review.length,1);
+    assert.equal(signals.review[0].missionId,'m2');
+});
+
+test('recent evidence ignores unusable dates and reports a tie instead of choosing a record',()=>{
+    const first={date:stamp(3000)}, tied={date:stamp(3000)}, later={date:stamp(4000)};
+    const invalid=[{}, {date:stamp(9000)}, {date:stamp(0)}];
+    const latest=records=>scope.mostRecentDatedEvidence(records,record=>record.date,5000);
+    assert.equal(latest(invalid).record,null);
+    assert.equal(latest([first,...invalid]).record,first);
+    assert.equal(latest([first,tied]).record,null);
+    assert.equal(latest([first,tied]).tied,true);
+    assert.equal(latest([first,tied,later]).record,later);
+    assert.equal(latest([first,tied,later]).tied,false);
 });

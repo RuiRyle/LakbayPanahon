@@ -1,0 +1,104 @@
+.admin-subscriptions {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.admin-subscription-toolbar,
+.admin-subscription-card > header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+}
+
+.admin-subscription-toolbar h2,
+.admin-subscription-card h3,
+.admin-subscription-card header p,
+.admin-subscriptions > [role="status"] {
+    margin: 0;
+}
+
+.admin-subscription-source {
+    display: grid;
+    gap: 6px;
+    width: min(100%, 18rem);
+}
+
+.admin-subscription-results,
+.admin-subscription-card {
+    display: grid;
+    gap: 12px;
+}
+
+.admin-subscription-results:empty { display: none; }
+
+.admin-subscription-card {
+    padding: clamp(14px, 2vw, 20px);
+    border: 1px solid #355477;
+    border-radius: 12px;
+    background: #10263e;
+    overflow-wrap: anywhere;
+}
+
+.admin-subscription-card header p { color: #b5c8da; }
+.admin-subscription-card > a { justify-self: start; }
+
+.admin-subscription-badge {
+    padding: 4px 12px;
+    border: 1px solid #6c8298;
+    border-radius: 999px;
+    color: #dce9f3;
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+.admin-subscription-badge:is([data-state="active"], [data-state="ending"]) {
+    border-color: #6fa795;
+    background: #174239;
+    color: #c4efdc;
+}
+
+.admin-subscription-badge:is([data-state="past_due"], [data-state="initial_failed"]) {
+    border-color: #c2887d;
+    background: #462a32;
+    color: #ffe0d9;
+}
+
+.admin-subscription-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    gap: 5px 12px;
+    margin: 0;
+}
+
+.admin-subscription-summary dt { color: #b5c8da; }
+.admin-subscription-summary dd { margin: 0; }
+
+.admin-subscription-history {
+    border-top: 1px solid #355477;
+    padding-top: 10px;
+}
+
+.admin-subscription-history summary {
+    width: fit-content;
+    padding-block: 6px;
+    cursor: pointer;
+    color: #ead298;
+}
+
+.admin-subscription-history ul { margin: 0; padding: 0; list-style: none; }
+.admin-subscription-history li {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px 12px;
+    padding-block: 8px;
+    border-bottom: 1px solid #355477;
+    font-size: .9rem;
+}
+
+@media (max-width: 580px) {
+    .admin-subscription-summary { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+    .admin-subscription-history li { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

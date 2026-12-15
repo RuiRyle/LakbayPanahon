@@ -30,7 +30,7 @@ async function evaluate(expression){
 async function wait(expression,label){for(let i=0;i<100;i++){try{if(await evaluate(expression))return;}catch{}await pause(200);}throw Error('Timed out: '+label+(report.suppressPageText?'':'; '+await evaluate('document.body.innerText.slice(-1000)')));}
 async function go(route){await send('Page.navigate',{url:base+'/pages/'+route});await pause(300);await wait('document.readyState==="complete"','page load');}
 async function click(selector){await wait(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return el&&!el.disabled&&el.getClientRects().length;})()`,'visible '+selector);await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);}
-async function idle(){await wait(`!document.getElementById('teacherStatus').textContent.includes('Working...')&&!document.getElementById('refreshTeacher').disabled`,'teacher action');const error=await evaluate(`document.getElementById('teacherStatus').dataset.error==='true'?document.getElementById('teacherStatus').textContent:''`);if(error)throw Error(error);}
+async function idle(){await wait(`!document.getElementById('teacherStatus').textContent.includes('Working...')&&document.getElementById('teacher-main')?.getAttribute('aria-busy')==='false'`,'teacher action');const error=await evaluate(`document.getElementById('teacherStatus').dataset.error==='true'?document.getElementById('teacherStatus').textContent:''`);if(error)throw Error(error);}
 const sdk=`const {auth,db}=await import('/js/firebase-config.js');const f=await import('https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js');`;
 async function query(name,field,value){return evaluate(`(async()=>{${sdk}return(await f.getDocsFromServer(f.query(f.collection(db,${JSON.stringify(name)}),f.where(${JSON.stringify(field)},'==',${JSON.stringify(value)})))).docs.map(d=>({id:d.id,...d.data()}));})()`);}
 async function denied(expression,label){const error=await evaluate(`(async()=>{try{await (${expression});return null;}catch(e){return e.code||e.message;}})()`);if(!error)throw Error('Unexpected access: '+label);if(!/permission-denied|approved teacher account|active administrator account|class code is unavailable/i.test(error))throw Error('Unexpected failure instead of an access denial: '+error);pass(label,{observedError:error});}
@@ -57,7 +57,20 @@ async function createIdentity(role){
 async function signIn(identity){await go('teacher-live-check.html');await evaluate(`(async()=>{const {auth}=await import('/js/firebase-config.js');const a=await import('https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js');await a.signOut(auth);await a.signInWithEmailAndPassword(auth,${JSON.stringify(identity.email)},${JSON.stringify(identity.password)});})()`);}
 async function teacherPage(identity){await signIn(identity);await go('teacher-dashboard.html');await wait(`document.body.classList.contains('authenticated')&&document.querySelector('#teacherClasses button')`,'teacher class');await click('#teacherClasses button');await idle();}
 async function studentPage(identity){await signIn(identity);await go('student-shell.html?route=my-class.html');await wait(`location.pathname.endsWith('my-class.html')&&document.body.classList.contains('authenticated')&&!document.getElementById('joinClassButton').disabled`,'student class page');}
-async function submitPublication(kind,values){await click(`[data-teacher-tab="${kind==='announcement'?'announcements':'assignments'}"]`);await evaluate(`(()=>{const form=document.getElementById(${JSON.stringify(kind+'Form')});for(const [key,value]of Object.entries(${JSON.stringify(values)}))form.elements.namedItem(key).value=value;form.requestSubmit();})()`);await idle();}
+async function openClassroomTool(tool){
+    await go('teacher-classroom.html?class='+encodeURIComponent(classId));
+    await idle();
+    await click(`[data-classroom-tool="${tool}"]`);
+    await wait(`location.pathname.endsWith('/teacher-classroom.html')&&new URL(location.href).searchParams.get('tool')===${JSON.stringify(tool)}&&!document.getElementById('teacher-${tool}').hidden`,'classroom tool '+tool);
+    if(tool==='assignments')await wait(`!document.querySelector('#assignmentNew')?.disabled`,'loaded classroom lesson catalog');
+    await idle();
+}
+async function submitPublication(kind,values){
+    await openClassroomTool(kind==='announcement'?'announcements':'assignments');
+    await click(kind==='announcement'?'#announcementNew':'#assignmentNew');
+    await evaluate(`(()=>{const form=document.getElementById(${JSON.stringify(kind+'Form')});for(const [key,value]of Object.entries(${JSON.stringify(values)}))form.elements.namedItem(key).value=value;form.requestSubmit(${kind==='announcement'?"document.getElementById('announcementSaveDraft')":"form.querySelector('button[type=submit]')"});})()`);
+    await idle();
+}
 async function launch(){
     if(process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('This opt-in check uses the configured project.');
     const cli=require(path.join(process.env.APPDATA,'npm/node_modules/firebase-tools/lib/auth.js')),account=cli.getProjectDefaultAccount(root);if(!account)throw Error('Firebase CLI login required.');
@@ -85,7 +98,7 @@ async function main(){
     await denied(`(async()=>{const t=await import('/js/teacher-class-client.js');return t.loadTeacherClasses();})()`,'Pending teacher cannot open classroom tools');
     const other=await createIdentity('teacher'),student=await createIdentity('student');
     for(const identity of [teacher,other])await admin(api+'/users/'+identity.uid+'?updateMask.fieldPaths=status',{fields:{status:{stringValue:'active'}}},'PATCH');
-    await signIn(teacher);await go('teacher-classes.html');await wait(`document.body.classList.contains('authenticated')&&!document.getElementById('refreshTeacher').disabled`,'approved teacher class directory');
+    await signIn(teacher);await go('teacher-classes.html');await wait(`document.body.classList.contains('authenticated')&&document.getElementById('teacher-main')?.getAttribute('aria-busy')==='false'`,'approved teacher class directory');
     await evaluate(`(()=>{document.getElementById('directoryCreateClassroom').click();document.getElementById('newClassName').value='Isolated acceptance class';document.getElementById('createClassForm').requestSubmit();})()`);await wait(`location.pathname.endsWith('teacher-classroom.html')&&document.querySelector('.teacher-intro h1')?.textContent==='Grade 5 - Isolated acceptance class'`,'new classroom opens');await idle();
     const classes=await query('classes','teacherId',teacher.uid);if(classes.length!==1)throw Error('Unexpected isolated class count.');classId=classes[0].id;known.add('classes/'+classId);recovery();
     pass('Approved teacher creates a real owned Grade 5 class through My Classes');
@@ -112,8 +125,8 @@ async function main(){
     await seedLearning(student,ordered[1],2);await click('#refreshTeacher');await idle();await click('[data-teacher-tab="students"]');await click('#teacherRoster button');await idle();
     if(!await evaluate(`document.getElementById('studentReport').textContent.includes('2 completed missions')`))throw Error('Updated completion missing.');
     pass('Teacher refresh picks up a newly saved synthetic completion');
-    await click('[data-teacher-tab="announcements"]');await evaluate(`[...document.querySelectorAll('#announcementList button')].find(b=>b.textContent==='Publish').click()`);await idle();
-    await click('[data-teacher-tab="overview"]');await click('#rotateTeacherCode');await idle();const newCode=await evaluate(`document.getElementById('teacherJoinCode').textContent`);known.add('classJoinCodes/'+newCode);recovery();
+    await openClassroomTool('announcements');await click('.announcement-filter-tabs [data-filter="draft"]');await click('#announcementList [data-visibility-action="publish"]');await click('.lakbay-dialog-ok');await idle();
+    await click('[data-teacher-tab="overview"]');await click('#rotateTeacherCode');await click('.lakbay-dialog-ok');await idle();const newCode=await evaluate(`document.getElementById('teacherJoinCode').textContent`);known.add('classJoinCodes/'+newCode);recovery();
     pass('Teacher publishes the announcement and rotates the invitation atomically');
     await studentPage(student);await wait(`document.querySelector('.student-class-card')?.textContent.includes('Bring one historical clue')`,'published announcement');
     pass('Joined student sees the published announcement in My Class');
@@ -127,7 +140,7 @@ async function main(){
     await denied(`(async()=>{${sdk}return f.getDocFromServer(f.doc(db,'classes',${JSON.stringify(classId)}));})()`,'Another approved teacher cannot read the class');
     await denied(`(async()=>{${sdk}return f.getDocsFromServer(f.query(f.collection(db,'classMembers'),f.where('classId','==',${JSON.stringify(classId)})));})()`,'Another approved teacher cannot query the roster');
     await denied(`(async()=>{${sdk}return f.getDocsFromServer(f.query(f.collection(db,'studentQuizAttempts'),f.where('userId','==',${JSON.stringify(student.uid)})));})()`,'Another approved teacher cannot query the student quiz results');
-    await teacherPage(teacher);await click('#archiveClass');await idle();
+    await teacherPage(teacher);await click('#archiveClass');await click('.lakbay-dialog-ok');await idle();
     if(!await evaluate(`document.getElementById('activeClassTools').hidden&&document.getElementById('archiveNote').hidden===false`))throw Error('Archive controls did not update.');
     pass('Real class archive disables invitations and publication');report.status='pass';
 }

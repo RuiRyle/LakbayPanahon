@@ -9,8 +9,12 @@ const fallback=()=>document.getElementById('teacherApplicationForm').dataset.cre
  const get=id=>document.getElementById(id),f=get('teacherApplicationForm'),original=location.href;
  await waitFor(()=>document.body.dataset.setupPhase==='account'&&!f.querySelector('button[type=submit]').disabled,'registration ready');
  check(!get('teacherSetupAccount').hidden&&get('teacherSupportingDetails').hidden,'sign-up shows account fields only');
- for(const[id,value]of Object.entries({teacherFirstName:'Ana',teacherLastName:'Teacher',teacherEmail:'new.teacher@example.com',teacherPassword:'SafeTest123!',teacherConfirmPassword:'SafeTest123!'})){get(id).value=value;get(id).dispatchEvent(new Event('input',{bubbles:true}));}
+ for(const[id,value]of Object.entries({teacherFirstName:'Ana',teacherLastName:'Teacher',teacherNameSuffix:'Jr.',teacherEmail:'new.teacher@example.com',teacherPassword:'SafeTest123!',teacherConfirmPassword:'SafeTest123!'})){get(id).value=value;get(id).dispatchEvent(new Event('input',{bubbles:true}));}
  check(get('teacherSignupBar').value===2,'matching passwords and name complete sign-up progress');
+ get('teacherMiddleName').value='María3';
+ f.requestSubmit();
+ check(creations===0&&get('teacherRegisterMessage').textContent.includes('Middle name'),'invalid optional middle name blocks registration');
+ get('teacherMiddleName').value='María';
  f.requestSubmit();await waitFor(()=>!!releaseProfile,'profile save pending');
  check(document.body.dataset.setupPhase==='account','registration waits for the profile to save');
  holdProfile=false;releaseProfile();await waitFor(()=>document.body.dataset.setupPhase==='email'&&!busy&&emailLinks===1,'email step');
@@ -18,20 +22,40 @@ const fallback=()=>document.getElementById('teacherApplicationForm').dataset.cre
  check(get('teacherEmailStatus').textContent.includes('new.teacher@example.com')&&getComputedStyle(get('teacherSetupDetails')).display==='none','email step shows the correct address and hides the form');
  check(get('teacherPassword').value===''&&get('teacherConfirmPassword').value==='','passwords clear after sign-up');
  verified=true;get('refreshTeacherEmail').click();await waitFor(()=>document.body.dataset.setupPhase==='details'&&!busy,'application step');
- check(!get('teacherSupportingDetails').hidden&&f.elements.legalName.value==='Ana Teacher','verification opens the general application with the name reused');
+ check(!get('teacherSupportingDetails').hidden&&f.elements.legalName.value==='Ana María Teacher Jr.','verification opens the general application with all registered name parts');
  check(f.elements.applicantType.value==='general_teacher'&&!f.elements.institution,'general application has no required school field');
+ check(f.querySelectorAll('button[type="submit"]').length===1&&!get('saveTeacherDraft')&&!get('removeTeacherEvidence'),'application has one submit action and lets teachers replace proof through the file picker');
  const appKey='teacherApplications/new-teacher',userKey='users/new-teacher';
  get('teacherQualificationAcknowledged').checked=true;f.requestSubmit();
  check(!records.has(appKey)&&get('applicationMessage').textContent.includes('Attach proof of teaching'),'application cannot be submitted without proof');
  const attachProof=()=>{const files=new DataTransfer();files.items.add(new File(['%PDF-1.7'],'certificate.pdf',{type:'application/pdf'}));const input=get('teacherEvidenceFile');input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));};
  attachProof();f.requestSubmit();await waitFor(()=>document.body.dataset.setupPhase==='review'&&!busy,'review step');
- check(records.get(appKey).status==='submitted'&&get('openApprovedWorkspace').hidden,'pending teacher sees status and cannot open the dashboard');
+ check(records.get(userKey).nameSuffix==='Jr.'&&records.get(appKey).legalName.endsWith(' Jr.')&&records.get(appKey).status==='submitted'&&get('openApprovedWorkspace').hidden,'pending teacher sees status and cannot open the dashboard');
+ check(get('teacherSetupTitle').textContent==='Application Submitted'&&get('teacherApplicationStatus').textContent==='Awaiting Review'&&get('teacherReviewStepLabel').textContent==='Under Review'&&get('teacherReviewStepLabel').closest('li').getAttribute('aria-current')==='step','submitted application keeps Step 3 active while under review');
+ check(!get('teacherApprovalEmailNotice').hidden&&get('teacherApprovalEmailAddress').textContent===auth.currentUser.email&&get('teacherApprovalEmailNotice').textContent.includes('Spam or Junk'),'review notice names the approval email address and mentions spam and junk folders');
+ f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,10));
+ check(records.get(appKey).revision===1,'the hidden form cannot submit another revision');
+ get('submittedTeacherApplication').open=true;
+ check(!get('submittedTeacherApplication').hidden&&get('teacherApplicationForm').hidden&&get('submittedTeacherFileName').textContent==='certificate.pdf'&&!get('viewTeacherEvidence').hidden,'submitted review shows the saved filename and open action in a read-only summary');
+ check(get('teacherSetupDetails').hidden&&get('submittedTeacherApplication').closest('.application-status-card')&&!get('reloadApplication').hidden,'pending review keeps status and submission in one place');
  records.set(appKey,{...records.get(appKey),status:'needs_changes',decisionReason:'Please add proof of teaching.',evidenceRevision:0,evidenceName:'',evidenceUploadedAt:null});records.delete('teacherEvidence/new-teacher');get('reloadApplication').click();await waitFor(()=>!busy&&document.body.dataset.setupPhase==='details','changes requested');
  check(get('teacherDecisionReason').textContent==='Please add proof of teaching.','review feedback appears with the editable form');
  get('teacherQualificationAcknowledged').checked=true;attachProof();f.requestSubmit();await waitFor(()=>document.body.dataset.setupPhase==='review'&&!busy,'resubmission');
  const latest=records.get(appKey);check(latest.revision===2&&latest.status==='submitted','revised application has a new revision');
- records.set(appKey,{...latest,status:'approved'});records.set(userKey,{...records.get(userKey),status:'active',teacherVerifiedRevision:latest.revision});get('reloadApplication').click();await waitFor(()=>!busy&&!get('openApprovedWorkspace').hidden,'approval');
- check(get('openApprovedWorkspace').getAttribute('href')==='teacher-dashboard.html','approved teacher receives a dashboard link');
+ records.set(appKey,{...latest,status:'approved',evidenceRevision:0});records.delete('teacherEvidence/new-teacher');
+ get('reloadApplication').click();await waitFor(()=>!busy&&get('teacherApplicationStatus').textContent==='Approved','approval pending activation');
+ check(get('openApprovedWorkspace').hidden&&!get('reloadApplication').hidden&&get('teacherVerifiedConfirmation').hidden&&get('teacherApprovalEmailNotice').hidden,'approval alone does not show account verification or unlock classroom access');
+ records.set(userKey,{...records.get(userKey),status:'active',teacherVerifiedRevision:latest.revision});get('reloadApplication').click();await waitFor(()=>!busy&&!get('openApprovedWorkspace').hidden,'activation');
+ check(get('submittedTeacherFileName').textContent==='certificate.pdf'&&get('viewTeacherEvidence').hidden&&get('submittedTeacherFileStatus').textContent.includes('removed after review'),'reviewed application keeps the filename with an explicit removal status');
+ check(get('openApprovedWorkspace').getAttribute('href')==='login.html'&&get('openApprovedWorkspace').textContent==='Log In','approved teacher continues to the standard login page');
+ check(get('teacherSetupTitle').textContent==='Your Account Is Ready'&&get('teacherReviewStepLabel').textContent==='Application Approved'&&get('teacherReviewStepLabel').closest('li').dataset.state==='complete','active approval completes Step 3 and confirms dashboard readiness');
+ check(get('reloadApplication').hidden&&!get('teacherVerifiedConfirmation').hidden&&get('teacherVerifiedConfirmation').textContent.includes('Your teacher account is verified.'),'active approved teacher sees verification confirmation');
+ const submittedDetails=get('submittedTeacherApplication');submittedDetails.open=true;
+ check(!submittedDetails.hidden&&!get('reviseTeacherApplication')&&f.hidden&&records.get(appKey).revision===2,'approved application details remain viewable without a revision action');
+
+ records.set(appKey,{...latest,status:'draft',statement:'Existing note'});
+ await load();
+ check(f.elements.statement.value==='Existing note'&&get('teacherApplicationStatus').textContent==='Not Submitted','previously saved details carry forward into Step 3');
  check(location.href===original&&document.documentElement.scrollWidth<=innerWidth+1&&!window.fixtureErrors.length,'all setup stages fit the screen without runtime errors');
  parent.postMessage({state:'PASS',width:innerWidth,checks},'*');
 })().catch(e=>parent.postMessage({state:'FAIL',width:innerWidth,error:e.stack},'*'));

@@ -116,89 +116,282 @@ export function renderReviewReflection(parent,classroom,assignment,evidence,isCu
  form.addEventListener('submit',async event=>{event.preventDefault();if(ended||!current()||busy||!loaded||!body.value.trim())return;const submittedText=body.value.trim();busy=true;save.disabled=true;body.readOnly=true;state.textContent='Sharing...';try{await runTransaction(db,async tx=>{const snapshot=await tx.get(ref);if(!current()||(snapshot.exists()?snapshot.data().revision:0)!==revision)throw Error('changed');tx.set(ref,{classId:classroom.id,userId:user.uid,reviewId:assignment.id,question:assignment.reflectionQuestion,body:submittedText,attemptId:evidence.passingAttemptId,revision:revision+1,submittedAt:serverTimestamp(),response:'',respondedAt:null});});if(current()){revision++;parent.dispatchEvent(new CustomEvent('review-reflection-changed',{detail:{reviewId:assignment.id,record:{classId:classroom.id,userId:user.uid,reviewId:assignment.id,body:submittedText,response:'',revision}}}));state.textContent='Explanation shared with your teacher. Your quiz result is unchanged.';previous.replaceChildren();save.textContent='Update my explanation';}}catch{if(current())state.textContent='Could not share your explanation. Your text is preserved; refresh if this record changed.';}finally{busy=false;if(current()){save.disabled=false;body.readOnly=false;}}});
 }
 // Shared, cursor-paged teacher inbox. Loading another page never replaces reply drafts.
-function renderTeacherFollowupInbox(parent,classroom,members,studentName,isCurrent,kind){
+const supportMessageDate = new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Manila'});
+function renderTeacherFollowupInbox(parent,classroom,members,studentName,isCurrent,kind,{standalone=false,loadMembers,activityTitle}={}){
  const reflection=kind==='explanation',name=reflection?'classReviewReflections':'classHelpRequests';
- const host=node('details','',parent,'teacher-help-inbox');host.dataset.followupKind=kind;
- const summary=node('summary',reflection?'Understanding checks and completed reviews':'Student help requests',host);
- const state=node('p',reflection?'Check student explanations alongside quiz evidence. Explanations are not automatically graded.':'Open this section to review private requests for this class.',host,'teacher-note');state.setAttribute('role','status');
- const toolbar=node('div','',host,'teacher-inbox-toolbar'),refresh=node('button',reflection?'Load understanding checks':'Refresh requests',toolbar,'text-button');refresh.type='button';
- const filterLabel=node('label','Show',toolbar),filter=node('select','',filterLabel);filter.setAttribute('aria-label',reflection?'Filter explanations':'Filter help requests');for(const [value,label]of [['all','All loaded'],['pending','Needs a response'],['answered','Guidance sent']]){const option=node('option',label,filter);option.value=value;}
+ const host=node(standalone?'section':'details','',parent,'teacher-help-inbox');host.dataset.followupKind=kind;
+ if(!standalone)node('summary',reflection?'Student explanations':'Student questions',host);
+ const state=node('p',standalone?'':reflection?'Read explanations alongside quiz results.':'Open this section to read and answer private questions.',host,'teacher-note');state.setAttribute('role','status');
+ const toolbar=node('div','',host,'teacher-inbox-toolbar');
+ const filters=[['pending','Needs a reply'],['answered','Replied'],['all','All']];
+ let selectedFilter=standalone?'pending':'all';
+ const filterButtons=new Map();
+ if(standalone){
+  const group=node('div','',toolbar,'classroom-support-filters');
+  group.setAttribute('role','group');group.setAttribute('aria-label','Filter inbox by reply status');
+  for(const [value,label] of filters){
+   const control=node('button',label,group,'text-button');control.type='button';
+   node('span','',control,'classroom-support-filter-count').hidden=true;
+   control.setAttribute('aria-pressed',String(value===selectedFilter));
+   filterButtons.set(value,control);
+   control.addEventListener('click',()=>{selectedFilter=value;if(loaded||records.size)update();});
+  }
+ }else{
+  const label=node('label','Show',toolbar),filter=node('select','',label);
+  filter.setAttribute('aria-label',reflection?'Filter explanations':'Filter help requests');
+  for(const [value,text] of [['all','All'],...filters.slice(0,2)])node('option',text,filter).value=value;
+  filter.addEventListener('change',()=>{selectedFilter=filter.value;if(loaded)update();});
+  filterButtons.set('select',filter);
+ }
+ const refresh=node('button',standalone?'Refresh inbox':reflection?'Load explanations':'Refresh questions',toolbar,'text-button');refresh.type='button';
+ if(!standalone)toolbar.prepend(refresh);
  const targetState=node('p','',host,'teacher-note');targetState.setAttribute('role','status');const targetRetry=node('button','Retry selected request',host,'text-button');targetRetry.type='button';targetRetry.hidden=true;
- const list=node('div','',host,'teacher-inbox-list'),pageState=node('p','',host,'teacher-note'),more=node('button','Load more requests',host,'text-button');more.type='button';more.hidden=true;
- const records=new Map(),allowed=new Set(members.map(member=>member.userId));const user=auth.currentUser;let loaded=false,busy=false,cursor=null,hasMore=false,pageCount=0,targetId=null,pendingTarget=null;
+ const list=node('div','',host,'teacher-inbox-list'),pageState=node('p','',host,'teacher-note'),more=node('button',reflection?'Load more explanations':'Load more questions',host,'text-button');more.type='button';more.hidden=true;
+ const records=new Map(),user=auth.currentUser;
+ let allowed=new Set(members.map(member=>member.userId)),loaded=false,busy=false,cursor=null,hasMore=false,pageCount=0,targetId=null,pendingTarget=null;
  const current=()=>isCurrent()&&auth.currentUser===user&&host.isConnected;
- const pending=row=>reflection?!row.response:row.status==='open'||row.understanding==='needs-help';
+ const pending=row=>reflection?!row.response:row.status==='open'||(row.status==='answered'&&row.understanding==='needs-help');
  const sending=()=>!!list.querySelector('form[data-sending=true]');
  const dirty=()=>[...list.querySelectorAll('textarea')].some(input=>!input.disabled&&input.value.trim());
- function controls(){for(const form of list.querySelectorAll('form')){const input=form.querySelector('textarea');if(input)input.readOnly=busy;const send=form.querySelector('button[type=submit]');if(send)send.disabled=busy||!!input?.disabled;}refresh.disabled=more.disabled=targetRetry.disabled=busy||sending();more.hidden=!hasMore;refresh.textContent=reflection?(loaded?'Refresh understanding checks':'Load understanding checks'):'Refresh requests';}
+ function controls(){
+  const locked=busy||sending();
+  for(const form of list.querySelectorAll('form')){
+   const input=form.querySelector('textarea');if(input)input.readOnly=busy;
+   const send=form.querySelector('button[type=submit]');if(send)send.disabled=locked||!!input?.disabled;
+  }
+  refresh.disabled=more.disabled=targetRetry.disabled=locked;
+  for(const filter of filterButtons.values())filter.disabled=locked;
+  more.hidden=!hasMore;
+  if(!standalone)refresh.textContent=reflection?(loaded?'Refresh explanations':'Load explanations'):'Refresh questions';
+ }
  function update(){
   const values=[...records.values()],count=values.filter(entry=>pending(entry.row)).length;
-  if(!reflection)summary.textContent='Student help requests - '+count+' need a response'+(!loaded||hasMore?' (loaded)':'');
-  state.textContent=count+(reflection?' explanations waiting for guidance.':' need your response.')+' Among '+values.length+' loaded current-member records.'+(!loaded?' Full inbox pages have not been loaded.':hasMore?' More records are available; load the next page before concluding the class is caught up.':' All pages in this loaded snapshot have been checked.');
-  for(const entry of values)entry.card.hidden=filter.value==='pending'?!pending(entry.row):filter.value==='answered'?pending(entry.row):false;
-  let empty=list.querySelector('.teacher-inbox-empty');const visible=values.some(entry=>!entry.card.hidden);if(!visible){if(!empty)empty=node('p','',list,'teacher-note teacher-inbox-empty');empty.textContent=values.length?'No loaded records match this filter.':reflection?'No explanations from current members in the loaded pages yet.':'No requests from current members in the loaded pages yet.';}else empty?.remove();
-  pageState.textContent=loaded?pageCount+' page'+(pageCount===1?'':'s')+' loaded'+(hasMore?' - more available.':' - end of current results.'):targetId?'Selected request only. Load the inbox to browse other records.':'Open or refresh the inbox to load records.';
+  const noun=reflection?(standalone?'review response':'explanation'):'question';
+  state.textContent=standalone&&loaded&&!hasMore?''
+   :!loaded?(standalone?'Refresh inbox to see the full list.':'Showing the selected item. Refresh to check the full inbox.')
+   :count?`${count} ${noun}${count===1?' needs':'s need'} a reply${hasMore?' on the pages loaded so far. More records are available.':'.'}`
+   :hasMore?`No ${noun}s on these pages need a reply. More records are available.`:standalone?'':`No ${noun}s need a reply.`;
+  for(const entry of values)entry.card.hidden=selectedFilter==='pending'?!pending(entry.row):selectedFilter==='answered'?pending(entry.row):false;
+  if(standalone){
+   const counts={pending:count,answered:values.length-count,all:values.length};
+   for(const [value,label] of filters){
+    const control=filterButtons.get(value);
+    const badge=control.querySelector('.classroom-support-filter-count');
+    badge.hidden=false;
+    badge.textContent=String(counts[value]);
+    control.setAttribute('aria-label',`${label} (${counts[value]})`);
+    control.setAttribute('aria-pressed',String(value===selectedFilter));
+   }
+  }
+  let empty=list.querySelector('.teacher-inbox-empty');const visible=values.some(entry=>!entry.card.hidden);
+  if(!visible&&(values.length||hasMore||(standalone&&loaded))){
+   if(!empty)empty=node('p','',list,'teacher-note teacher-inbox-empty');
+   empty.textContent=hasMore?'No matching messages on the pages loaded so far.':values.length
+    ?(standalone?(selectedFilter==='pending'?'You’re caught up. No replies are needed.':'No replies sent yet.'):'Nothing matches this filter.')
+    :reflection?'No review responses yet.':'No student questions yet.';
+  }else empty?.remove();
+  pageState.textContent=hasMore?`${pageCount} ${pageCount===1?'page':'pages'} loaded.`:'';
+  pageState.hidden=!hasMore;
   controls();
  }
  function render(row){
   if(!allowed.has(row.userId)||row.classId!==classroom.id||records.has(row.id))return;
   const card=node('article','',list,'teacher-help-request');card.dataset.followupId=row.id;card.dataset.followupUserId=row.userId;records.set(row.id,{row,card});
-  node('h4',studentName(row.userId),card);
-  node('p',reflection?(classroom.assignmentTitles?.[row.reviewId]||'Personal review'):(helpReasons[row.reason]||'Learning help'),card,'teacher-note');
-  if(reflection){node('strong',row.question,card);node('p',row.body,card,'class-feedback-body');}
-  else{node('p','Assignment: '+(classroom.assignmentTitles?.[row.assignmentId]||'Assigned mission'),card,'teacher-note');if(row.message)node('p',row.message,card,'class-feedback-body');}
-  if(row.response){node('strong',reflection?'Guidance sent':row.understanding==='understood'?'Student understands':row.understanding==='needs-help'?'Student still needs help':'Waiting for student response',card,'help-response-chip');node('p',row.response,card,'class-feedback-body teacher-saved-help-response');}
+  const header=standalone?node('header','',card,'classroom-followup-card-heading'):card;
+  const identity=standalone?node('div','',header):header;
+  const heading=node('h4',studentName(row.userId),identity);
+  const activityId=reflection?row.reviewId:row.assignmentId;
+  const lesson=activityTitle?.(activityId)||classroom.assignmentTitles?.[activityId];
+  node('p',standalone?(lesson||(reflection?'Personal review':'Assigned activity')):reflection?(lesson||'Personal review'):(helpReasons[row.reason]||'Learning help'),identity,'teacher-note');
+  const badge=standalone?node('span','',header,'classroom-followup-badge'):null;
+  if(standalone){
+   const stamp=(reflection?row.submittedAt:row.createdAt)?.toMillis?.();
+   if(Number.isFinite(stamp)){
+    const received=node('time',supportMessageDate.format(stamp),identity,'classroom-followup-date');
+    received.dateTime=new Date(stamp).toISOString();
+   }
+  }
+  function updateBadge(){
+   if(!badge)return;
+   badge.dataset.pending=String(pending(row));
+   badge.textContent=pending(row)?(!reflection&&row.understanding==='needs-help'?'Still needs help':'Needs a reply')
+    :!reflection&&row.understanding==='understood'?'Student understands':'Replied';
+  }
+  updateBadge();
+  const message=standalone?node('div','',card,'classroom-followup-message'):card;
+  if(standalone)node('span',reflection?'Student explanation':'Student question',message,'classroom-followup-author');
+  if(reflection){node('strong',row.question,message);node('p',row.body,message,'class-feedback-body');}
+  else{
+   if(standalone)node('strong',helpReasons[row.reason]||'Learning help',message);
+   else node('p','Assignment: '+(lesson||'Assigned mission'),message,'teacher-note');
+   if(row.message)node('p',row.message,message,'class-feedback-body');
+  }
+  const savedReply=standalone?node('div','',card,'classroom-followup-saved'):card;
+  const actions=standalone?node('div','',card,'classroom-followup-actions'):card;
+  if(standalone)savedReply.hidden=!row.response;
+  if(row.response){
+   const replyLabel=standalone?(reflection?'Your guidance':'Your reply'):reflection?'Guidance sent':row.understanding==='understood'?'Student understands':row.understanding==='needs-help'?'Student still needs help':'Waiting for student response';
+   node('strong',replyLabel,savedReply,standalone?'classroom-followup-author':'help-response-chip');
+   node('p',row.response,savedReply,'class-feedback-body teacher-saved-help-response');
+  }
   if(!pending(row))return;
-  const form=node('form','',card),label=node('label',reflection?'Acknowledge the idea or give one next step':'Give a helpful next step',form),reply=node('textarea','',label);reply.required=true;reply.maxLength=1500;reply.rows=3;
+  const disclosure=standalone?node('details','',card,'classroom-followup-reply'):card;
+  if(standalone){
+   node('summary',reflection?'Write guidance':'Write a reply',disclosure);
+   card.append(actions);
+  }
+  const form=node('form','',disclosure),label=node('label',standalone?(reflection?'Private guidance':'Private reply'):reflection?'Acknowledge the idea or give one next step':'Give a helpful next step',form),reply=node('textarea','',label);reply.required=true;reply.maxLength=1500;reply.rows=3;
+  if(standalone)reply.placeholder=reflection?'Acknowledge their explanation or suggest one next step.':'Suggest one next step for this student.';
   const send=node('button',reflection?'Send private guidance':'Send private reply',form,'text-button');send.type='submit';const notice=node('p','',form,'teacher-note');notice.setAttribute('role','status');
+  if(standalone){
+   const footer=node('div','',form,'classroom-followup-reply-footer');
+   const count=node('span',`0 / ${reply.maxLength}`,footer,'classroom-followup-char-count');
+   footer.append(send);
+   reply.addEventListener('input',()=>{count.textContent=`${reply.value.length} / ${reply.maxLength}`;});
+  }
+  reply.addEventListener('input',()=>reply.setCustomValidity(''));
   form.addEventListener('submit',async event=>{
-   event.preventDefault();if(!current()||busy||form.dataset.sending==='true'||!reply.value.trim())return;
-   const replyText=reply.value.trim();send.disabled=reply.disabled=true;form.dataset.sending='true';notice.textContent='Sending...';controls();
+   event.preventDefault();if(!current()||busy||sending())return;
+   const replyText=reply.value.trim();
+   if(!replyText){reply.setCustomValidity('Write a message before sending.');reply.reportValidity();return;}
+   send.disabled=reply.disabled=true;form.dataset.sending='true';notice.textContent='Sending...';controls();
    try{
-    await runTransaction(db,async tx=>{const ref=doc(db,name,row.id),fresh=await tx.get(ref);if(!current()||!fresh.exists()||fresh.data().classId!==classroom.id||fresh.data().revision!==row.revision)throw Error('changed');
-     if(reflection){if(fresh.data().response)throw Error('changed');tx.update(ref,{response:replyText,respondedAt:serverTimestamp()});}
-     else{if(fresh.data().answeredAt?.toMillis?.()!==row.answeredAt?.toMillis?.()||(fresh.data().status!=='open'&&fresh.data().understanding!=='needs-help'))throw Error('changed');tx.update(ref,{status:'answered',response:replyText,answeredAt:serverTimestamp(),updatedAt:serverTimestamp(),understanding:'',understandingAt:null});}
-    });
-    if(!current())return;row.response=replyText;if(!reflection){row.status='answered';row.understanding='';}
-    let saved=card.querySelector('.teacher-saved-help-response');if(saved)saved.textContent=replyText;else node('p',replyText,card,'class-feedback-body teacher-saved-help-response');
-    card.querySelector('.help-response-chip')?.remove();node('strong',reflection?'Guidance sent':'Waiting for student response',card,'help-response-chip');
-    notice.textContent=reflection?'Guidance sent. The student can read it beside their explanation.':'Reply sent. The student can read it under this assignment in My Class.';
+    const ref=doc(db,name,row.id);
+    const sameRevision=saved=>saved?.classId===classroom.id&&saved.userId===row.userId&&saved.revision===row.revision;
+    const sameAnswer=stamp=>{
+     if(!stamp||!row.answeredAt)return !stamp&&!row.answeredAt;
+     return stamp.isEqual?.(row.answeredAt)??(stamp.toMillis?.()===row.answeredAt.toMillis?.());
+    };
+    let recovered;
+    try{
+     await runTransaction(db,async tx=>{
+      const saved=(await tx.get(ref)).data();
+      if(!current()||!sameRevision(saved))throw Error('changed');
+      if(reflection){
+       if(saved.response)throw Error('changed');
+       tx.update(ref,{response:replyText,respondedAt:serverTimestamp()});
+      }else{
+       if(!sameAnswer(saved.answeredAt)||(saved.status!=='open'&&saved.understanding!=='needs-help'))throw Error('changed');
+       tx.update(ref,{status:'answered',response:replyText,answeredAt:serverTimestamp(),updatedAt:serverTimestamp(),understanding:'',understandingAt:null});
+      }
+     });
+    }catch(error){
+     if(!current())return;
+     const saved=await getDocFromServer(ref).then(snapshot=>snapshot.data(),()=>null);
+     const matchingReply=sameRevision(saved)&&saved.response===replyText&&(reflection
+      ? Boolean(saved.respondedAt)
+      : saved.status==='answered'&&Boolean(saved.answeredAt)&&!sameAnswer(saved.answeredAt));
+     if(!matchingReply)throw error;
+     recovered=saved;
+    }
+    if(!current())return;
+    if(recovered)Object.assign(row,recovered);
+    else{row.response=replyText;if(!reflection){row.status='answered';row.understanding='';}}
+    let saved=savedReply.querySelector('.teacher-saved-help-response');
+    if(standalone){
+     savedReply.hidden=false;
+     if(!saved){node('strong',reflection?'Your guidance':'Your reply',savedReply,'classroom-followup-author');saved=node('p','',savedReply,'class-feedback-body teacher-saved-help-response');}
+     saved.textContent=replyText;
+     updateBadge();
+    }else{
+     if(saved)saved.textContent=replyText;else node('p',replyText,card,'class-feedback-body teacher-saved-help-response');
+     card.querySelector('.help-response-chip')?.remove();node('strong',reflection?'Guidance sent':'Waiting for student response',card,'help-response-chip');
+     notice.textContent=reflection?'Guidance sent. The student can read it beside their explanation.':'Reply sent. The student can read it under this assignment in My Class.';
+    }
+    if(pending(row)){
+     reply.value='';
+     reply.disabled=false;
+     reply.dispatchEvent(new Event('input'));
+    }
     delete form.dataset.sending;update();host.dispatchEvent(new Event('followups:updated'));
+    if(standalone){
+     const hadFocus=disclosure.contains(document.activeElement)||document.activeElement===document.body;
+     if(!pending(row))disclosure.remove();
+     if(hadFocus){heading.tabIndex=-1;(card.hidden?filterButtons.get(selectedFilter):heading)?.focus({preventScroll:true});}
+    }
    }catch{if(current()){notice.textContent=reflection?'Could not send. Your text is preserved. Reload if the explanation changed.':'Reply could not be sent. Your text is preserved; refresh if the request changed.';send.disabled=reply.disabled=false;}}
-   finally{delete form.dataset.sending;if(current())controls();}
+   finally{
+    delete form.dataset.sending;
+    if(current()){
+     controls();
+     if(pendingTarget){const next=pendingTarget;pendingTarget=null;void loadTarget(next);}
+    }
+   }
   });
  }
  function sort(){for(const entry of [...records.values()].sort((a,b)=>Number(!pending(a.row))-Number(!pending(b.row))||(b.row.updatedAt?.toMillis?.()||b.row.submittedAt?.toMillis?.()||0)-(a.row.updatedAt?.toMillis?.()||a.row.submittedAt?.toMillis?.()||0)))list.append(entry.card);}
  async function load(reset=true){
-  if(busy||sending()||!current())return;if(reset&&dirty()&&!(await appConfirm('Refresh requests and discard your unsent guidance?')))return;
-  busy=true;controls();state.textContent=reset?'Loading '+(reflection?'explanations':'requests')+'...':'Loading the next page...';
+  if(busy||sending()||!current())return;
+  if(reset&&dirty()&&!(await appConfirm(standalone?'Refreshing will clear your unsent replies. Saved replies will stay in the inbox.':'Refresh requests and discard your unsent guidance?',
+   standalone?{title:'Refresh inbox?',confirmLabel:'Refresh inbox'}:{})))return;
+  if(busy||sending()||!current())return;
+  busy=true;controls();state.textContent=reset?'Loading '+(reflection?(standalone?'review responses':'explanations'):(standalone?'questions':'requests'))+'…':'Loading the next page…';
   try{
-   const snapshot=await getDocsFromServer(query(collection(db,name),where('classId','==',classroom.id),orderBy(documentId()),...(!reset&&cursor?[startAfter(cursor)]:[]),limit(101)));if(!current())return;
+   const [snapshot,latestMembers]=await Promise.all([
+    getDocsFromServer(query(collection(db,name),where('classId','==',classroom.id),orderBy(documentId()),...(!reset&&cursor?[startAfter(cursor)]:[]),limit(101))),
+    reset&&loadMembers?loadMembers():null
+   ]);if(!current())return;
+   if(latestMembers)allowed=new Set(latestMembers.map(member=>member.userId));
    const docs=snapshot.docs.slice(0,100);if(reset){records.clear();list.replaceChildren();pageCount=0;}
    for(const document of docs)render({...document.data(),id:document.id});
-   cursor=docs.at(-1)||null;hasMore=snapshot.docs.length>100;loaded=true;pageCount++;if(targetId&&!records.has(targetId))pendingTarget=targetId;sort();update();host.dataset.followupsLoaded='true';host.dispatchEvent(new Event('followups:loaded'));
+   cursor=docs.at(-1)||null;hasMore=snapshot.docs.length>100;loaded=true;pageCount++;
+   if(targetId&&!records.has(targetId))pendingTarget=targetId;
+   sort();
+   if(targetId&&records.has(targetId))showTarget();
+   else{update();host.dataset.followupsLoaded='true';host.dispatchEvent(new Event('followups:loaded'));}
   }catch{if(current())state.textContent=(reflection?'Understanding checks':'Requests')+' could not load. '+(records.size?'Previously loaded records and unsent text are kept. ':'')+'Use '+(reset?'Refresh':'Load more')+' to try again. No automatic retry was sent.';}
   finally{busy=false;if(current()){controls();if(pendingTarget){const id=pendingTarget;pendingTarget=null;loadTarget(id);}}}
  }
  async function loadTarget(id){
   if(!current()||typeof id!=='string'||!id||id.includes('/')||id.length>1500)return;
-  targetId=id;if(busy){pendingTarget=id;return;}if(records.has(id)){filter.value='all';update();host.dispatchEvent(new Event('followups:loaded'));return;}
+  targetId=id;if(busy||sending()){pendingTarget=id;return;}if(records.has(id)){showTarget();return;}
   busy=true;controls();targetRetry.hidden=true;targetState.textContent='Finding the selected request in this classroom...';
   try{
-   const snapshot=await getDocsFromServer(query(collection(db,name),where('classId','==',classroom.id),where(documentId(),'==',id),limit(1)));if(!current())return;
+   const [snapshot,latestMembers]=await Promise.all([
+    getDocsFromServer(query(collection(db,name),where('classId','==',classroom.id),where(documentId(),'==',id),limit(1))),
+    loadMembers?loadMembers():null
+   ]);if(!current()||targetId!==id)return;
+   if(latestMembers)allowed=new Set(latestMembers.map(member=>member.userId));
    for(const document of snapshot.docs)render({...document.data(),id:document.id});sort();
-   if(records.has(id)){filter.value='all';targetState.textContent='Selected request loaded directly; no need to load all earlier pages.';update();}
+   if(records.has(id)){showTarget();return;}
    else targetState.textContent='This request is unavailable or no longer belongs to a current class member.';
    host.dataset.followupsLoaded='true';host.dispatchEvent(new Event('followups:loaded'));
-  }catch{if(current()){targetState.textContent='The selected request could not load. Your current records and text are kept.';targetRetry.hidden=false;}}
-  finally{busy=false;if(current())controls();}
+  }catch{if(current()&&targetId===id){targetState.textContent='The selected request could not load. Your current records and text are kept.';targetRetry.hidden=false;}}
+  finally{
+   busy=false;
+   if(current()){
+    controls();
+    if(pendingTarget){const next=pendingTarget;pendingTarget=null;void loadTarget(next);}
+    else if(standalone&&!targetId&&!loaded)void load(true);
+   }
+  }
  }
- filter.addEventListener('change',()=>{if(loaded)update();});refresh.addEventListener('click',async ()=>(await load(true)));more.addEventListener('click',async ()=>(await load(false)));targetRetry.addEventListener('click',()=>loadTarget(targetId));
- host.addEventListener('followups:target',event=>loadTarget(event.detail?.id));host.addEventListener('toggle',async ()=>{if(host.open&&!loaded&&!targetId)(await load(true));});if(!reflection)queueMicrotask(async ()=>(await load(true)));
+ function showTarget(){
+  selectedFilter='all';
+  const select=filterButtons.get('select');
+  if(select)select.value='all';
+  targetState.textContent=standalone?'':'Selected request loaded directly; no need to load all earlier pages.';
+  targetRetry.hidden=true;
+  update();
+  host.dataset.followupsLoaded='true';
+  host.dispatchEvent(new Event('followups:loaded'));
+ }
+ refresh.addEventListener('click',async ()=>(await load(true)));more.addEventListener('click',async ()=>(await load(false)));targetRetry.addEventListener('click',()=>loadTarget(targetId));
+ host.addEventListener('followups:target',event=>{
+  const id=event.detail?.id;
+  if(standalone&&!id){targetId=pendingTarget=null;targetState.textContent='';targetRetry.hidden=true;if(!loaded&&!busy)void load(true);return;}
+  void loadTarget(id);
+ });
+ if(standalone)host.addEventListener('followups:reopen',()=>{if(!dirty()&&!sending()&&!busy)void load(true);});
+ if (standalone) queueMicrotask(() => {if(!targetId)void load(true);});
+ else {
+  host.addEventListener('toggle',async ()=>{if(host.open&&!loaded&&!targetId)(await load(true));});
+  if(!reflection)queueMicrotask(async ()=>(await load(true)));
+ }
  return host;
 }
 
-export function renderTeacherReflectionQueue(parent,classroom,members,studentName,isCurrent){return renderTeacherFollowupInbox(parent,classroom,members,studentName,isCurrent,'explanation');}
+export function renderTeacherReflectionQueue(parent,classroom,members,studentName,isCurrent,options){return renderTeacherFollowupInbox(parent,classroom,members,studentName,isCurrent,'explanation',options);}
 function renderUnderstanding(parent,reference,request,current,reload){
  const panel=node('div','',parent,'help-understanding');node('strong','Did this explanation help?',panel);
  const notice=node('p',request.understanding==='understood'?'You told your teacher you understand.':request.understanding==='needs-help'?'Your teacher knows you still need help.':'Choose a response when you have read the guidance.',panel);notice.setAttribute('role','status');
@@ -379,7 +572,7 @@ export function renderMissionHelp(parent,classroom,assignment,isCurrent){
  });
 }
 
-export function renderTeacherHelp(parent,classroom,members,studentName,isCurrent){return renderTeacherFollowupInbox(parent,classroom,members,studentName,isCurrent,'help');}
+export function renderTeacherHelp(parent,classroom,members,studentName,isCurrent,options){return renderTeacherFollowupInbox(parent,classroom,members,studentName,isCurrent,'help',options);}
 
 export function renderClassmates(parent, classroom, isCurrent) {
     const user = auth.currentUser;

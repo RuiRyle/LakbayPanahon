@@ -4,7 +4,8 @@ import {doc,getDocFromServer} from 'https://www.gstatic.com/firebasejs/12.4.0/fi
 import {reviewTeacherApplication} from './teacher-application-review.js';
 import {showTeacherEvidence} from './teacher-evidence-viewer.js';
 import {readTeacherEvidence} from './teacher-application-client.js';
-import {APPLICANT_LABELS,reviewFields} from './teacher-application-policy.js';
+import {APPLICANT_LABELS,approvedTeacherName,registeredTeacherName,reviewFields} from './teacher-application-policy.js?v=20261214-teacher-suffix';
+import {decideTeacherNameCorrection,loadTeacherNameCorrection} from './admin-accounts.js?v=20261214-teacher-suffix';
 export function loadTeacherReviewSnapshot(uid){return getDocFromServer(doc(db,'teacherApplications',uid));}
 export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot){
  const user=auth.currentUser,snapshot=loadedSnapshot??await loadTeacherReviewSnapshot(profile.id);
@@ -15,23 +16,38 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
  const heading=focusedReview?null:add('header','');
  if(heading){heading.className='qualification-review-heading';add('h3','Teacher Application',heading);add('p','Review the applicant’s information and qualifications before recording a decision.',heading);}
  const hasApplication=snapshot.exists();
- const application=hasApplication?snapshot.data():{status:'not_submitted',legalName:[profile.firstName,profile.lastName].filter(Boolean).join(' '),email:profile.email||''};
+ const application=hasApplication?snapshot.data():{status:'not_submitted',email:profile.email||''};
  const emailVerified=application.emailVerified===true;
+ const signInEmail=profile.email||'';
+ const primaryEmail=signInEmail||application.email||'';
+ const matchingVerifiedEmail=Boolean(signInEmail)&&emailVerified&&application.email===signInEmail;
  if(heading&&document.body.dataset.adminView==='applications'){const cap=document.createElementNS('http://www.w3.org/2000/svg','svg');cap.setAttribute('viewBox','0 0 80 60');cap.setAttribute('aria-hidden','true');cap.classList.add('qualification-heading-cap');cap.innerHTML='<path d="M4 20 40 4 76 20 40 36Z M18 28v18q22 16 44 0V28 M73 22v29"/>';heading.append(cap);}
  root.dataset.applicationStatus=application.status;root.dataset.applicationRevision=String(application.revision||0);root.dataset.emailVerified=String(emailVerified);
  const statusNames={submitted:'Pending review',not_submitted:'Not submitted',draft:'Not submitted',needs_changes:'Revision requested',approved:'Approved',declined:'Declined'};
  const accessNames={pending:'Pending',active:'Active',inactive:'Inactive'};
- const decisionNames={approved:profile.status==='active'?'Approve application':profile.status==='inactive'?'Approve & reactivate':'Approve & activate',needs_changes:'Request changes',declined:'Decline application'};
+ const decisionNames={approved:profile.status==='pending'?'Approve and activate':'Approve application',needs_changes:'Request changes',declined:'Decline application'};
  const identity=add('section','');identity.className='qualification-applicant-card';
  const avatar=add('span',(application.legalName||profile.firstName||'T').trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase(),identity);avatar.className='qualification-applicant-avatar';avatar.setAttribute('aria-hidden','true');if(document.body.dataset.adminView==='applications'){avatar.textContent='';const personIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');personIcon.setAttribute('viewBox','0 0 48 48');personIcon.setAttribute('aria-hidden','true');personIcon.innerHTML='<circle cx="24" cy="15" r="8"/><path d="M9 40v-4c0-8 7-12 15-12s15 4 15 12v4Z"/>';avatar.append(personIcon);}
  const person=add('div','',identity);person.className='qualification-applicant-identity';
- const name=add(focusedReview?'h1':'h4',application.legalName||[profile.firstName,profile.lastName].filter(Boolean).join(' ')||'Teacher applicant',person);
- if(focusedReview){name.id='adminApplicantHeading';name.tabIndex=-1;}
- add('p',application.email||profile.email||'Email unavailable',person);add('p',APPLICANT_LABELS[application.applicantType]||'Applicant teacher',person);
- let submitted=hasApplication?'Submission time unavailable':'Application not submitted yet';try{if(application.updatedAt?.toDate)submitted='Application updated: '+new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'}).format(application.updatedAt.toDate())+' (PH)';}catch{}add('p',submitted,person);
+ const emailLabel=matchingVerifiedEmail?'Verified sign-in email':signInEmail?'Sign-in email':application.email?'Application email':'Email';
+ add('span',emailLabel,person).className='qualification-email-label';
+ const emailHeading=add(focusedReview?'h1':'h4',primaryEmail||'Email unavailable',person);
+ if(focusedReview){emailHeading.id='adminApplicantHeading';emailHeading.tabIndex=-1;}
+ const reviewedName=application.status==='approved'?approvedTeacherName(application):application.legalName;
+ const accountName=registeredTeacherName(profile);
+ const nameLabel=reviewedName?(application.status==='approved'?'Approved name':'Name on application'):'Account name';
+ const name=add('p',nameLabel+' · '+(reviewedName||accountName||'Name unavailable'),person);
+ name.className='qualification-reviewed-name';
+ const type=add('p',APPLICANT_LABELS[application.applicantType]||'Applicant teacher',person);
+ let submitted=hasApplication?'Submission time unavailable':'Application not submitted yet';try{if(application.updatedAt?.toDate)submitted='Application updated: '+new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'}).format(application.updatedAt.toDate())+' (PH)';}catch{}
+ const updated=add('p',submitted,person);
  if(document.body.dataset.adminView==='applications'){
-  const paths=['M4 6h16v12H4z M4 6l8 6 8-6','M2 8l10-5 10 5-10 5z M6 10v7q6 4 12 0v-7','M5 5h14v16H5z M8 2v6 M16 2v6 M5 10h14'];
-  [...person.querySelectorAll('p')].forEach((row,index)=>{const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML='<path d="'+paths[index]+'"/>';row.prepend(icon);});
+  const paths=['M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2','M2 8l10-5 10 5-10 5z M6 10v7q6 4 12 0v-7','M5 5h14v16H5z M8 2v6 M16 2v6 M5 10h14'];
+  [name,type,updated].forEach((row,index)=>{const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML='<path d="'+paths[index]+'"/>';row.prepend(icon);});
+ }
+ if(signInEmail&&application.email&&application.email!==signInEmail){
+  add('p','Application email · '+application.email,person);
+  add('p','The application email differs from the sign-in email.',person).className='teacher-note';
  }
  const workflow=add('section','');workflow.className='qualification-approval-flow';workflow.setAttribute('aria-label','Approval and classroom access');
  add('h4','Review progress',workflow).className='qualification-outcome-title';
@@ -63,6 +79,54 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
   else nextStep.textContent='Check the current account status before changing access.';
  }else nextStep.textContent='Wait for the teacher to submit their qualifications.';
  const layout=add('div','');layout.className='qualification-information-grid';const main=add('div','',layout);main.className='qualification-information-main';const side=add('aside','',layout);side.className='qualification-information-side';side.setAttribute('aria-label','Application summary and history');
+ if(verified){
+  const request=await loadTeacherNameCorrection(profile.id).catch(()=>undefined);
+  if(auth.currentUser!==user||!root.isConnected)return;
+  if(application.nameCorrection&&application.legalName)add('p','Name on original application · '+application.legalName,person);
+  if(request?.status==='pending'){
+   const panel=add('section','');panel.className='qualification-name-correction';workflow.after(panel);
+   add('h4','Name correction request',panel);
+   add('p','Requested name · '+request.name,panel);
+   add('p',request.reason,panel).className='teacher-note';
+   const actions=add('div','',panel);actions.className='teacher-actions';
+   const feedback=add('p','',panel);feedback.setAttribute('role','status');feedback.className='teacher-note';
+   const refresh=add('button','Refresh name correction',actions);
+   refresh.type='button';refresh.className='secondary';refresh.hidden=true;
+   refresh.addEventListener('click',async()=>{
+    refresh.disabled=true;
+    try{await onReviewed({refreshOnly:true});}
+    catch{if(root.isConnected)feedback.textContent='The review could not refresh. Please try again.';}
+    finally{if(root.isConnected)refresh.disabled=false;}
+   });
+   const controls=['approved','declined'].map(decision=>{
+    const control=add('button',decision==='approved'?'Approve name correction':'Decline request',actions);
+    control.type='button';
+    if(decision==='declined')control.className='secondary';
+    control.addEventListener('click',async()=>{
+     controls.forEach(button=>button.disabled=true);
+     let saved=false,refreshNeeded=false;
+     try{
+      const prompt=decision==='approved'?'Use '+request.name+' as the approved name for '+primaryEmail+'?':'Decline the requested name correction for '+primaryEmail+'?';
+      if(!await appConfirm(prompt,{title:'Confirm name correction decision'})||auth.currentUser!==user||!root.isConnected)return;
+      feedback.textContent='Saving the name correction decision...';
+      await decideTeacherNameCorrection(profile.id,request.requestedAt?.toMillis?.(),decision);
+      saved=true;
+      if(root.isConnected)feedback.textContent=decision==='approved'?'Name correction approved.':'Name correction declined.';
+      await onReviewed({nameCorrection:true,decision});
+     }catch(error){
+      refreshNeeded=saved||['admin/stale-name-correction','admin/decision-unknown'].includes(error.code);
+      refresh.hidden=!refreshNeeded;
+      if(root.isConnected)feedback.textContent=saved?'Decision saved. Refresh the review to see the result.':error.message;
+     }finally{
+      if(!saved&&!refreshNeeded)controls.forEach(button=>button.disabled=false);
+     }
+    });
+    return control;
+   });
+  }else if(request===undefined){
+   add('p','Name correction requests could not be loaded. Refresh the review to try again.',workflow).className='teacher-note';
+  }
+ }
  const general=application.applicantType==='general_teacher';
  const factsPanel=add('section','',main);factsPanel.className='qualification-facts-panel';add('h4','Qualification details',factsPanel);
  const details=add('dl','',factsPanel);details.className='qualification-facts';
@@ -102,11 +166,8 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
  form.innerHTML='<label>Decision<select name="decision"><option value="needs_changes">Request more information</option><option value="approved">Approve & Activate</option><option value="declined">Decline application</option></select></label><label class="application-check"><input type="checkbox" name="identity">I checked that the applicant owns the claimed identity.</label><label class="application-check"><input type="checkbox" name="affiliation">I independently confirmed the current institutional affiliation.</label><label class="application-check"><input type="checkbox" name="prc">Licensed route: I checked the PRC record and current credential details.</label><label class="application-check"><input type="checkbox" name="endorsement">Student-teacher/facilitator route: I confirmed the supervisor/organization endorsement.</label><label>Institution verification reference (admin only)<textarea name="affiliationReference" maxlength="500" placeholder="Record the independent contact method and result."></textarea></label><label>PRC or endorsement reference (only for those routes)<textarea name="credentialReference" maxlength="500" placeholder="Record the checked source/result, without unnecessary personal details."></textarea></label><label>Reason / next steps shown to the applicant<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button type="submit">Review &amp; confirm decision</button>';
  form.elements.decision.querySelector('option[value="approved"]').disabled=!emailVerified;
  if(general){
-  const roleCheck=form.elements.affiliation;
-  roleCheck.closest('label').lastChild.textContent='I verified the teaching role.';
-  const reference=form.elements.affiliationReference;
-  reference.closest('label').firstChild.textContent='Teaching verification notes (admin only)';
-  reference.placeholder='Record what you checked and the result.';
+  form.elements.identity.closest('label').lastChild.textContent='I reviewed the document and confirmed the applicant’s name and teaching role.';
+  for (const name of ['affiliation','affiliationReference']) form.elements[name].closest('label').hidden=true;
  }
  if(general||application.applicantType==='school_teacher')for(const name of ['prc','endorsement','credentialReference'])form.elements[name].closest('label').hidden=true;
  if(application.applicantType==='licensed_teacher')form.elements.endorsement.closest('label').hidden=true;
@@ -126,8 +187,8 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
  const feedback=add('p','');feedback.className='qualification-form-feedback';feedback.setAttribute('role','status');feedback.tabIndex=-1;
  const reloadReview=add('button','Reload application');reloadReview.type='button';reloadReview.hidden=true;reloadReview.className='secondary';
  form.querySelector('button[type=submit]').before(feedback,reloadReview);
- const approvalEffect=profile.status==='active'?'Save the qualification approval. The account keeps its active status.'
-  :`Save the qualification approval and ${profile.status==='inactive'?'restore':'grant'} classroom access. The decision is recorded in the account history.`;
+ const approvalEffect=profile.status==='inactive'?'Save the approval. Classroom access stays suspended.'
+  :'Save the approval and give the teacher classroom access.';
  const accessEffect=profile.status==='active'?' The account will move to pending and classroom access will pause.':'';
  const effects={approved:approvalEffect,needs_changes:'Send your reason so the teacher can revise and resubmit.'+accessEffect,declined:'Send your reason and mark the application declined.'+accessEffect};
  const syncDecision=()=>{
@@ -136,6 +197,10 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
   for(const button of choices.children)button.setAttribute('aria-pressed',String(button.dataset.decision===value));
   const summary=form.querySelector('.qualification-verification-details > summary');
   const approving=value==='approved';
+  const simpleApproval=general&&approving;
+  form.elements.reason.closest('label').hidden=simpleApproval;
+  form.elements.reason.required=!simpleApproval;
+  guidance.hidden=simpleApproval;
   if(summary)summary.textContent=decisionNames[value]+(focusedReview&&!approving?' – reason':' – checks and reason');
   if(optionalChecks){
    if(approving){decisionGroup.before(verificationGroup);optionalChecks.remove();}
@@ -153,7 +218,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
    syncDecision();
    const verification=form.querySelector('.qualification-verification-details');
    if(verification)verification.open=true;
-   (focusedReview&&value==='approved'?form.elements.identity:form.elements.reason).focus({preventScroll:document.body.dataset.adminView!=='applications'});
+   (value==='approved'?form.elements.identity:form.elements.reason).focus({preventScroll:document.body.dataset.adminView!=='applications'});
   });
  }
  if(document.body.dataset.adminView==='applications'){
@@ -184,12 +249,12 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
  const refreshSaved=async(mailStatus)=>{
   saved=true;uncertain=null;recovery.textContent='Refresh saved review';notice.textContent='Qualification decision saved with its audit record.';
   qualificationStage.textContent=statusNames[confirmedValues.decision];
-  const activationComplete=confirmedValues.decision==='approved';
+  const activationComplete=confirmedValues.decision==='approved'&&profile.status!=='inactive';
   if(activationComplete)showAccess(accessNames.active,'active');
-  else showAccess(accessNames[profile.status==='inactive'?'inactive':'pending'],'pending');
+  else {const status=profile.status==='inactive'?'inactive':'pending';showAccess(accessNames[status],status);}
   nextStep.textContent=activationComplete
     ? 'Qualifications approved. Classroom access is active.' + (mailStatus==='sent'?' Approval email sent.':' Approval email could not be confirmed.')
-    : 'Refresh the review for the latest decision and next action.';
+    : confirmedValues.decision==='approved'?'Application approved. Classroom access stays suspended.':'Refresh the review for the latest decision and next action.';
   try{await onReviewed({decision:form.elements.decision.value,userId:profile.id,activationComplete});}catch{if(active()){notice.textContent='Qualification decision saved with its audit record, but the view could not refresh. Refresh the saved review before another decision.';recovery.hidden=false;}}
  };
  recovery.addEventListener('click',async()=>{
@@ -201,10 +266,13 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot)
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(saving||saved||uncertain||stale)return;
   const values=Object.fromEntries(new FormData(form));for(const key of ['identity','affiliation','prc','endorsement'])values[key]=form.elements[key].checked;
-  try{reviewFields(application,values);}catch(error){feedback.textContent=error.message;feedback.focus();return;}
+  if(general&&values.decision==='approved')values.affiliation=values.identity;
+  try{values.reason=reviewFields(application,values).reason;}catch(error){feedback.textContent=error.message;feedback.focus();return;}
   feedback.textContent='';
   const submitter=event.submitter;
-  saving=true;lock();let confirmed=false;try{confirmed=await appConfirm(`${decisionNames[values.decision]} for ${application.legalName||profile.email||profile.id}?\n\n${effects[values.decision]}\n\nReason the teacher will see: ${String(values.reason||'').trim()}`,{title:'Confirm teacher review'});}catch(error){if(active())notice.textContent=error.message;}
+  const identity=primaryEmail||reviewedName||profile.id;
+  const nameContext=primaryEmail&&reviewedName?'\nName on application: '+reviewedName:'';
+  saving=true;lock();let confirmed=false;try{confirmed=await appConfirm(`${decisionNames[values.decision]} for ${identity}?${nameContext}\n\n${effects[values.decision]}\n\nReason the teacher will see: ${String(values.reason||'').trim()}`,{title:'Confirm teacher review'});}catch(error){if(active())notice.textContent=error.message;}
   if(!confirmed||!active()){
    saving=false;
    if(active()){

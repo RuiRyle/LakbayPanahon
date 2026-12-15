@@ -1,10 +1,11 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../js/auth-ui.js'),'utf8').replace(/import[\s\S]*?from\s+"[^"]+";/g,'');
+const names=fs.readFileSync(require.resolve('../js/teacher-application-policy.js'),'utf8').replace(/export /g,'');
 function fixture(){
  const elements=new Map(),profiles=new Map(),calls=[],auth={currentUser:null},state={failSave:false,lostAck:false,persistenceFailure:false,readGate:null};
- function field(id,value=''){const handlers=new Map(),el={value,checked:false,disabled:false,hidden:false,textContent:'',innerHTML:'',classList:{add(){},remove(){}},addEventListener:(name,fn)=>handlers.set(name,fn),submit:()=>handlers.get('submit')({preventDefault(){}})};elements.set(id,el);return el;}
+ function field(id,value=''){const handlers=new Map(),el={value,checked:false,disabled:false,hidden:false,textContent:'',innerHTML:'',classList:{add(){},remove(){}},addEventListener:(name,fn)=>handlers.set(name,fn),focus(){state.focused=id;},submit:()=>handlers.get('submit')({preventDefault(){}})};elements.set(id,el);return el;}
  const form=field('teacherRegisterForm'),button=field('submit');form.querySelector=()=>button;form.reset=()=>{};
- for(const [id,value]of Object.entries({teacherFirstName:' Ana ',teacherMiddleName:'',teacherLastName:' Cruz ',teacherEmail:'teacher@example.com',teacherPassword:'secret123',teacherConfirmPassword:'secret123'}))field(id,value);
+ for(const [id,value]of Object.entries({teacherFirstName:' Ana ',teacherMiddleName:'',teacherLastName:' Cruz ',teacherNameSuffix:'',teacherEmail:'teacher@example.com',teacherPassword:'secret123',teacherConfirmPassword:'secret123'}))field(id,value);
  field('teacherTerms').checked=true;field('teacherRegisterMessage');field('teacherRegistrationContinue').hidden=true;
  const context=vm.createContext({auth,db:{},console:{log(){},error(){}},window:{},
   document:{body:{dataset:{}},getElementById:id=>elements.get(id)||null,querySelectorAll:()=>[],addEventListener:(name,fn)=>{if(name==='DOMContentLoaded')fn();}},
@@ -13,14 +14,49 @@ function fixture(){
   doc:(_,name,id)=>name+'/'+id,serverTimestamp:()=>123,
   getDocFromServer:async ref=>{if(state.readGate)await state.readGate;return{exists:()=>profiles.has(ref),data:()=>profiles.get(ref)};},
   setDoc:async(ref,data)=>{calls.push('save');if(state.failSave)throw Object.assign(Error('Offline'),{code:'unavailable'});profiles.set(ref,data);if(state.lostAck)throw Object.assign(Error('Lost acknowledgement'),{code:'unavailable'});}
- });vm.runInContext(source,context);
+ });vm.runInContext(names,context);vm.runInContext(source,context);
  return{auth,state,profiles,calls,elements,button,submit:()=>form.submit(),message:()=>elements.get('teacherRegisterMessage').textContent};
 }
 const tick=async()=>{for(let i=0;i<10;i++)await Promise.resolve();};
+test('teacher registration accepts supported suffixes and leaves the field off when blank',async()=>{
+ const f=fixture();
+ f.elements.get('teacherTerms').checked=true;
+ f.elements.get('teacherNameSuffix').value='Ph.D.';
+ await f.submit();
+ assert.equal(f.calls.length,0);
+ assert.equal(f.state.focused,'teacherNameSuffix');
+ f.elements.get('teacherNameSuffix').value='Jr.';
+ await f.submit();
+ assert.equal(f.profiles.get('users/teacher').nameSuffix,'Jr.');
+ const noSuffix=fixture();
+ noSuffix.elements.get('teacherTerms').checked=true;
+ await noSuffix.submit();
+ assert.equal(Object.hasOwn(noSuffix.profiles.get('users/teacher'),'nameSuffix'),false);
+});
 test('teacher validation checks notice, name bounds and matching password before account creation',async()=>{
  const f=fixture();f.elements.get('teacherTerms').checked=false;await f.submit();assert.equal(f.calls.length,0);
  f.elements.get('teacherTerms').checked=true;f.elements.get('teacherFirstName').value='x'.repeat(101);await f.submit();assert.equal(f.calls.length,0);
  f.elements.get('teacherFirstName').value='Ana';f.elements.get('teacherConfirmPassword').value='wrong';await f.submit();assert.equal(f.calls.length,0);
+});
+test('teacher registration rejects invalid characters and saves separate name fields',async()=>{
+ const f=fixture();
+ for(const [id,bad,valid] of [
+  ['teacherFirstName','María3','María-José'],
+  ['teacherMiddleName','🎓','Niño'],
+  ['teacherLastName','D@Angelo','D’Angelo']
+ ]){
+  f.elements.get(id).value=bad;
+  await f.submit();
+  assert.equal(f.calls.length,0);
+  assert.equal(f.state.focused,id);
+  assert.match(f.message(),/Use letters, spaces, hyphens, and apostrophes/);
+  f.elements.get(id).value=valid;
+ }
+ await f.submit();
+ const profile=f.profiles.get('users/teacher');
+ assert.equal(profile.firstName,'María-José');
+ assert.equal(profile.middleName,'Niño');
+ assert.equal(profile.lastName,'D’Angelo');
 });
 test('teacher profile retry reuses one Auth identity and blocks duplicate submits',async()=>{
  const f=fixture();let release;f.state.readGate=new Promise(r=>release=r);f.state.failSave=true;

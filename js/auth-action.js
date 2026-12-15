@@ -39,8 +39,9 @@ function render(state, heading, guidance, { label = "Go to log in", destination 
     form.hidden = state !== "password";
     password.disabled = repeat.disabled = save.disabled = form.hidden;
     retry.hidden = state !== "retry";
-    confirm.hidden = state !== "recover";
-    next.hidden = !["done", "unavailable", "retry", "recover"].includes(state);
+    confirm.hidden = state !== "recover" && state !== "change-email";
+    confirm.textContent = state === "change-email" ? "Confirm new email" : "Restore previous email";
+    next.hidden = !["done", "unavailable", "retry", "recover", "change-email"].includes(state);
     next.textContent = label;
     next.href = destination;
     showFeedback();
@@ -54,6 +55,8 @@ function unavailable() {
         render("unavailable", "Request a new reset link", "This password reset link is invalid, expired, or has already been used.", {
             label: "Get a new reset link", destination: "login.html?view=reset"
         });
+    } else if(mode === "verifyAndChangeEmail") {
+        render("unavailable", "Request a new email change link", "This link is invalid, expired, or has already been used. Log in to check which email is active in Security.");
     } else {
         render("unavailable", "This link can’t be used", "Open the most recent email for this account. To request a new verification link, sign in and open your teacher application.");
     }
@@ -88,7 +91,7 @@ function returnToTeacherSetup() {
 
 async function checkLink() {
     if (busy) return;
-    if (!code || !["resetPassword", "verifyEmail", "recoverEmail"].includes(mode) || (apiKey && apiKey !== auth.app.options.apiKey)) {
+    if (!code || !["resetPassword", "verifyEmail", "recoverEmail", "verifyAndChangeEmail"].includes(mode) || (apiKey && apiKey !== auth.app.options.apiKey)) {
         unavailable();
         return;
     }
@@ -100,7 +103,7 @@ async function checkLink() {
             render("password", "Choose a new password", email ? "Reset the password for " + email + "." : "Enter a new password for your LakbayPanahon account.");
         } else {
             const result = await checkActionCode(auth, code);
-            const operation = mode === "verifyEmail" ? "VERIFY_EMAIL" : "RECOVER_EMAIL";
+            const operation = mode === "verifyEmail" ? "VERIFY_EMAIL" : mode === "verifyAndChangeEmail" ? "VERIFY_AND_CHANGE_EMAIL" : "RECOVER_EMAIL";
             if (result.operation !== operation) {
                 unavailable();
                 return;
@@ -125,6 +128,11 @@ async function checkLink() {
                 } else {
                     render("done", "Email confirmed", "You can use your confirmed email address to log in to LakbayPanahon.");
                 }
+            } else if(mode === "verifyAndChangeEmail") {
+                const email = maskedAddress(result.data.email);
+                render("change-email", "Confirm your new sign-in email", email
+                    ? `Use ${email} to sign in to this LakbayPanahon account.`
+                    : "Confirm this address to use it the next time you sign in.");
             } else {
                 const email = maskedAddress(result.data.email);
                 render("recover", "Restore your previous email", email
@@ -188,7 +196,11 @@ confirm.addEventListener("click", async () => {
     try {
         await applyActionCode(auth, code);
         code = null;
-        render("done", "Sign-in email restored", "Use your restored email address to log in. You can request a password reset from the login page if you need one.");
+        if(mode === "verifyAndChangeEmail"){
+            render("done", "Sign-in email updated", "Log in with your new email and your current password.");
+        }else{
+            render("done", "Sign-in email restored", "Use your restored email address to log in. You can request a password reset from the login page if you need one.");
+        }
     } catch (error) {
         handleCheckError(error);
     } finally {

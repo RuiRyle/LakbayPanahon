@@ -5,6 +5,8 @@ const serviceRequire=createRequire(require('node:path').resolve(__dirname,'../..
 const names={startStudentAssessment:'start',advanceStudentAssessment:'advance',resumeStudentAssessment:'resume',submitStudentActivity:'submit'};
 const studentAccessName='studentClassroomAccess';
 const approvalMailName='sendTeacherApprovalNotification';
+const teacherPlanName='teacherClassroomPlan';
+const teacherEmailName='syncTeacherSignInEmail';
 function configuration(env){
  const enabled=env.ASSESSMENT_ENABLED==='true';
  if(!enabled)return {enabled:false,origins:[]};
@@ -28,8 +30,16 @@ function createApp({express,config,callables={},studentAccessConfig}){
   const siteKey=await studentAccessConfig();
   return res.json({enabled:!!siteKey,...(siteKey?{siteKey,selfSignup:true,...(config.guardianMail?{guardianMail:true}:{})}:{})});
  });
+ app.get('/teacher-plan-config',async(req,res)=>{
+  const origin=req.headers.origin;
+  if(!config.origins.includes(origin))return res.sendStatus(403);
+  res.vary('Origin').set('Access-Control-Allow-Origin',origin);
+  return res.json({siteKey:config.enabled?await studentAccessConfig():null});
+ });
  const routes=config.studentAccessEnabled?[...Object.keys(names),studentAccessName]:Object.keys(names);
  if(config.approvalMail)routes.push(approvalMailName);
+ if(callables[teacherPlanName])routes.push(teacherPlanName);
+ if(callables[teacherEmailName])routes.push(teacherEmailName);
  app.use((req,res,next)=>{
   if(!routes.includes(req.path.slice(1)))return res.status(404).json({error:{status:'NOT_FOUND'}});
   if(!config.enabled)return res.status(503).json({error:{status:'UNAVAILABLE',message:'Assessment service is not activated.'}});
@@ -48,19 +58,22 @@ function productionCallables(config,env){
  const credential=JSON.parse(fs.readFileSync('/etc/secrets/firebase-service-account.json','utf8'));
  if(credential.type!=='service_account'||credential.project_id!=='lakbaypanahon-1797e')throw Error('Secret file belongs to the wrong Firebase project.');
  const {initializeApp,cert}=serviceRequire('firebase-admin/app');initializeApp({projectId:credential.project_id,credential:cert(credential)});
- const {getFirestore,FieldValue}=serviceRequire('firebase-admin/firestore'),{onCall,HttpsError}=serviceRequire('firebase-functions/v2/https');
+ const {getFirestore,FieldValue,Timestamp}=serviceRequire('firebase-admin/firestore'),{onCall,HttpsError}=serviceRequire('firebase-functions/v2/https');
  const {assessmentHandlers}=require('../../functions/assessment-callables');
  const db=getFirestore(),timestamp=()=>FieldValue.serverTimestamp();
  const handlers=assessmentHandlers(db,timestamp),options={enforceAppCheck:true,cors:config.origins};
  const callables=Object.fromEntries(Object.entries(names).map(([name,method])=>[name,onCall(options,handlers[method])]));
+ const {teacherPlanHandler}=require('../../functions/teacher-plan-callable');
+ const {teacherEmailSyncHandler}=require('../../functions/teacher-email-sync');
+ const {getAuth}=serviceRequire('firebase-admin/auth');
+ callables[teacherEmailName]=onCall(options,teacherEmailSyncHandler({db,auth:getAuth(),HttpsError}));
+ callables[teacherPlanName]=onCall(options,teacherPlanHandler({db,HttpsError,timestamp,timestampFromMillis:Timestamp.fromMillis}));
  if(config.approvalMail){
-  const {getAuth}=serviceRequire('firebase-admin/auth');
   const {teacherApprovalMailjet}=require('../../functions/teacher-approval-mailjet');
   callables[approvalMailName]=onCall(options,teacherApprovalMailjet({db,auth:getAuth(),HttpsError,
    apiKey:env.MAILJET_API_KEY,secretKey:env.MAILJET_SECRET_KEY,sender:env.MAILJET_SENDER_EMAIL}));
  }
  if(config.studentAccessEnabled){
-  const {getAuth}=serviceRequire('firebase-admin/auth');
   const {studentAccessHandler}=require('../../functions/student-access-callable');
   const {mailjetDelivery}=require('../../functions/mailjet-delivery');
   const sendGuardianMail=config.guardianMail?mailjetDelivery({

@@ -10,8 +10,8 @@ test('nonadmin is denied before overview queries',async()=>{const f=fixture('tea
 test('changed session cannot return another account overview',async()=>{const f=fixture();f.change();await assert.rejects(f.load(),/session changed/);});
 
 test('pending teachers without forms and approved teachers appear with verified stages',async()=>{
- const profiles=[{id:'missing',firstName:'No Form'},{id:'approved',firstName:'Approved',teacherVerifiedRevision:2},{id:'submitted',firstName:'Submitted'}];
- const user={uid:'admin'},auth={currentUser:user};const app={approved:{status:'approved',revision:2},submitted:{status:'submitted',revision:1}};
+ const profiles=[{id:'missing',firstName:'No Form'},{id:'approved',firstName:'Approved',status:'pending',teacherVerifiedRevision:2},{id:'submitted',firstName:'Submitted'}];
+ const user={uid:'admin'},auth={currentUser:user};const app={approved:{status:'approved',revision:2,emailVerified:true},submitted:{status:'submitted',revision:1}};
  const scope=vm.createContext({auth,db:{},Map,Set,doc:(_,name,id)=>({name,id}),collection:(_,name)=>({name}),where:()=>null,orderBy:()=>null,documentId:()=>'',limit:()=>null,query:ref=>ref,
  getDocFromServer:async ref=>ref.name==='users'?{exists:()=>true,data:()=>({role:'admin',status:'active'})}:{id:ref.id,exists:()=>!!app[ref.id],data:()=>app[ref.id]},
  getDocsFromServer:async q=>{const rows=q.name==='users'?profiles:q.name==='teacherApplications'?[{id:'submitted',...app.submitted}]:[];return{size:rows.length,docs:rows.map(r=>({id:r.id,data:()=>r}))};}});

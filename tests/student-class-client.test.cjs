@@ -1,8 +1,10 @@
 ﻿const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');
-const source=fs.readFileSync(path.join(__dirname,'../js/student-class-client.js'),'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];/g,'').replace(/export /g,'');
+const source=fs.readFileSync(path.join(__dirname,'../js/student-class-client.js'),'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];/g,'').replace(/export /g,'').replace("import('./student-access-client.js')",'Promise.resolve({studentAccessRequest})');
 function loadClient(context){
  context.doc=(_,name,id)=>name+'/'+id;context.collection=(_,name)=>name;context.where=(field,op,value)=>({field,value});context.query=(...args)=>args;
  context.getDocsFromServer=async()=>({docs:[]});
+ context.setTimeout=setTimeout;context.clearTimeout=clearTimeout;
+ context.studentAccessRequest??=async()=>({teacherName:'Teacher'});
  vm.runInContext(source,context);
 }
 
@@ -41,6 +43,9 @@ test('an account switch during membership lookup cannot enqueue an old-account w
 
 test('confirmation cancellation never writes membership and different codes target only their linked classroom',async()=>{
  let writes=[];const context=vm.createContext({auth:{currentUser:{uid:'student'}},db:{},doc:(_,name,id)=>name+'/'+id,serverTimestamp:()=>1,getDocFromServer:async ref=>({exists:()=>true,data:()=>({status:'active',classId:ref.endsWith('AAAAAAAAAAAA')?'a':'b',className:'Selected classroom',teacherName:'Teacher'})}),runTransaction:async(_,fn)=>fn({get:async()=>({data:()=>undefined}),set:(ref,data)=>writes.push({ref,data})})});loadClient(context);
- const cancelled=await context.joinStudentClass('AAAAAAAAAAAA',invite=>{assert.equal(invite.classId,'a');assert.equal(invite.className,'Selected classroom');return false;});assert.equal(cancelled.cancelled,true);assert.equal(writes.length,0);
+ context.studentAccessRequest=async request=>{assert.equal(request.action,'classroom-teacher-name');assert.equal(request.code,'AAAAAAAAAAAA');return {teacherName:'Approved Name'};};
+ const cancelled=await context.joinStudentClass('AAAAAAAAAAAA',invite=>{assert.equal(invite.classId,'a');assert.equal(invite.className,'Selected classroom');assert.equal(invite.teacherName,'Approved Name');return false;});assert.equal(cancelled.cancelled,true);assert.equal(writes.length,0);
+ context.studentAccessRequest=async()=>{throw Error('Unavailable');};
+ await context.joinStudentClass('AAAAAAAAAAAA',invite=>{assert.equal(invite.teacherName,'');return false;});assert.equal(writes.length,0);
  await context.joinStudentClass('AAAAAAAAAAAA',()=>true);await context.joinStudentClass('BBBBBBBBBBBB',()=>true);assert.deepEqual(writes.map(w=>w.ref),['classJoinRequests/student','classJoinRequests/student']);assert.deepEqual(writes.map(w=>w.data.classId),['a','b']);
 });

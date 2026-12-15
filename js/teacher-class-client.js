@@ -1,20 +1,21 @@
 import {auth, db} from './firebase-config.js';
 import {doc, collection, query, where, orderBy, documentId, startAfter, limit, getDocsFromServer, getDocFromServer, onSnapshot, runTransaction, serverTimestamp, Timestamp, setDoc, updateDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {classDetails, gradeFiveClassName, gradeFiveSectionFromName, invitationCode, publishedDetails, assignmentDueMillis,reviewEvidence,publicationVersion,assignmentProgressState,reviewLearningStages,activeReviewDuplicates,reviewInterventionSummary} from './teacher-class-policy.js';
-import {classroomAssignmentEvidence} from './classroom-submission-policy.js';
+import {classroomAssignmentEvidence,summarizeClassActivities,membershipStamp} from './classroom-submission-policy.js?v=20261214-class-report-activities';
 import {buildJourneyPath,assignmentReadiness} from './journey-path.js';
+import {approvedTeacherName,teacherNameCorrectionDetails} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 
 function session() {
     const user = auth.currentUser;
     if (!user) throw Error('Sign in to manage your classes.');
     return {user, check() { if (auth.currentUser !== user) throw Error('Your session changed. Sign in again.'); }};
 }
-async function approved(s) {
+async function approved(s,{includeApplication=false}={}) {
     const [snapshot,application] = await Promise.all([getDocFromServer(doc(db,'users',s.user.uid)),getDocFromServer(doc(db,'teacherApplications',s.user.uid))]);
     s.check();
     if (!snapshot.exists() || snapshot.data().role !== 'teacher' || snapshot.data().status !== 'active') throw Error('An approved teacher account is required.');
     if(s.user.emailVerified!==true||!application.exists()||application.data().status!=='approved'||application.data().revision!==snapshot.data().teacherVerifiedRevision)throw Error('Complete your verified-email teacher application before opening classroom tools.');
-    return snapshot.data();
+    return includeApplication?{profile:snapshot.data(),application:application.data()}:snapshot.data();
 }
 function refFor(name, id) {
     if (typeof id !== 'string' || !id || id.includes('/')) throw Error('Invalid record.');
@@ -40,9 +41,10 @@ async function list(s, name, filters) {
         cursor = batch.docs.at(-1);
     } while (true);
 }
-export async function loadTeacherClasses() {
-    const s = session(); await approved(s);
-    return list(s, 'classes', [where('teacherId', '==', s.user.uid)]);
+export async function loadTeacherClasses({includeProfile=false}={}) {
+    const s=session(),identity=await approved(s,{includeApplication:includeProfile});
+    const classes=await list(s, 'classes', [where('teacherId', '==', s.user.uid)]);
+    return includeProfile?{...identity,classes}:classes;
 }
 export async function loadTeacherDashboard(classIds){
     if(!Array.isArray(classIds)||classIds.length>6||new Set(classIds).size!==classIds.length)throw Error('Load up to six classes in the dashboard.');
@@ -58,47 +60,110 @@ export async function loadTeacherDashboard(classIds){
     }
     return results;
 }
-export async function removeTeacherClassMember(classId,userId) {
-    const s=session();await owned(s,classId);
+export async function removeTeacherClassMember(classId,userId,expectedJoinedAt) {
+    const s=session();
+    await approved(s);
     const reference=refFor('classMembers',userId+'_'+classId);
     await runTransaction(db,async tx=>{
-        const snapshot=await tx.get(reference);s.check();
-        if(!snapshot.exists()||snapshot.data().classId!==classId||snapshot.data().userId!==userId||snapshot.data().status!=='active')throw Error('This student is no longer an active member. Refresh the class.');
+        const classroom = (await tx.get(refFor('classes', classId))).data();
+        s.check();
+        if (!classroom || classroom.teacherId !== s.user.uid) throw Object.assign(Error('This classroom is unavailable.'), {code:'permission-denied'});
+        if (classroom.status !== 'active') throw Object.assign(Error('This classroom was archived. Check classroom status before managing the roster.'), {code:'class/membership-changed'});
+        const member = (await tx.get(reference)).data();
+        s.check();
+        if (!member || member.classId !== classId || member.userId !== userId || member.status !== 'active' ||
+            (expectedJoinedAt !== undefined && membershipStamp(member.joinedAt) !== membershipStamp(expectedJoinedAt))) {
+            throw Object.assign(Error('This student’s membership changed. Check the current roster before removing anyone.'), {code:'class/membership-changed'});
+        }
         tx.delete(reference);
         tx.delete(doc(db,'classes',classId,'classmates',userId));
     });s.check();
 }
-export async function createTeacherClass(section, description) {
-    const values = classDetails(gradeFiveClassName(section), description), s = session(), profile = await approved(s);
-    const ref = doc(collection(db, 'classes'));
-    const title=profile.teacherAccessType==='student_teacher'?'Student teacher':profile.teacherAccessType==='facilitator'?'Facilitator':'Teacher';
-    await setDoc(ref, {...values, teacherId: s.user.uid, teacherName: (title+' '+[profile.firstName, profile.lastName].filter(Boolean).join(' ')).slice(0, 200), status: 'active', currentJoinCode: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
-    s.check(); return ref.id;
+export function newTeacherClassId() {
+    return doc(collection(db, 'classes')).id;
 }
-export async function editTeacherClass(classId, name, description) {
-    const s = session(), classroom = await owned(s, classId);
-    const values = classDetails(gradeFiveSectionFromName(classroom.name) === null ? name : gradeFiveClassName(name), description);
-    await updateDoc(refFor('classes', classId), {...values, updatedAt: serverTimestamp()}); s.check();
+export async function createTeacherClass(section, description, classId = newTeacherClassId()) {
+    const values = classDetails(gradeFiveClassName(section), description), s = session(), {application} = await approved(s,{includeApplication:true});
+    const ref = refFor('classes', classId);
+    const {loadTeacherPlan, teacherPlanRequest} = await import('./teacher-plan-client.js');
+    try {
+        if ((await loadTeacherPlan()).enabled) {
+            s.check();
+            await teacherPlanRequest({action: 'create', classId, section, description: values.description});
+        } else {
+            s.check();
+            await setDoc(ref, {...values, teacherId: s.user.uid, teacherName:approvedTeacherName(application), status: 'active', currentJoinCode: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
+        }
+    } catch (error) {
+        // Recover a committed create whose response was interrupted, or whose retry hit the same document.
+        const saved = await getDocFromServer(ref).then(snapshot => snapshot.data(), () => null);
+        s.check();
+        if (!saved || saved.teacherId !== s.user.uid || saved.name !== values.name || (saved.description || '') !== values.description) throw error;
+    }
+    s.check();
+    return classId;
+}
+export async function editTeacherClass(classId, name, description, expected) {
+    const s = session();
+    await approved(s);
+    const ref = refFor('classes', classId);
+    await runTransaction(db, async transaction => {
+        const current = (await transaction.get(ref)).data();
+        s.check();
+        if (!current || current.teacherId !== s.user.uid) throw Object.assign(Error('This classroom is unavailable.'), {code:'permission-denied'});
+        if (current.status !== 'active' || (expected && (current.name !== expected.name || (current.description || '') !== (expected.description || '')))) {
+            throw Object.assign(Error('Classroom details changed in another session. Check the current details before saving.'), {code:'class/details-changed'});
+        }
+        const values = classDetails(gradeFiveSectionFromName(current.name) === null ? name : gradeFiveClassName(name), description);
+        if (current.name === values.name && (current.description || '') === values.description) return;
+        transaction.update(ref, {...values, updatedAt: serverTimestamp()});
+    });
+    s.check();
 }
 export async function setTeacherClassStatus(classId, status) {
     if (!['active', 'archived'].includes(status)) throw Error('Invalid class status.');
     const s = session(); await owned(s, classId, false);
-    await updateDoc(refFor('classes', classId), {status, currentJoinCode: '', updatedAt: serverTimestamp()}); s.check();
+    const {loadTeacherPlan, teacherPlanRequest} = await import('./teacher-plan-client.js');
+    if ((await loadTeacherPlan()).enabled) {
+        s.check();
+        await teacherPlanRequest({action: 'setStatus', classId, status});
+        return;
+    }
+    s.check();
+    const ref = refFor('classes', classId);
+    await runTransaction(db, async transaction => {
+        const classroom = (await transaction.get(ref)).data();
+        s.check();
+        if (!classroom || classroom.teacherId !== s.user.uid) throw Object.assign(Error('This classroom is unavailable.'), {code:'permission-denied'});
+        if (classroom.status === status) return;
+        const codeRef = classroom.currentJoinCode ? doc(db, 'classJoinCodes', classroom.currentJoinCode) : null;
+        const invitation = codeRef ? (await transaction.get(codeRef)).data() : null;
+        s.check();
+        if (invitation?.classId === classId && invitation.teacherId === s.user.uid && invitation.status === 'active') transaction.update(codeRef, {status:'revoked'});
+        transaction.update(ref, {status, currentJoinCode:'', updatedAt:serverTimestamp()});
+    });
+    s.check();
 }
-export async function rotateTeacherCode(classId, revokeOnly = false) {
+export async function rotateTeacherCode(classId, revokeOnly = false, expectedCode) {
     const s = session(); await owned(s, classId);
     const code = revokeOnly ? '' : invitationCode();
     const result = await runTransaction(db, async tx => {
         s.check();
         const ref = refFor('classes', classId), snapshot = await tx.get(ref);
-        if (!snapshot.exists() || snapshot.data().teacherId !== s.user.uid || snapshot.data().status !== 'active') throw Error('This class is unavailable.');
+        const classroom = snapshot.data();
+        if (!classroom || classroom.teacherId !== s.user.uid || classroom.status !== 'active') throw Error('This class is unavailable.');
+        if (expectedCode !== undefined && (classroom.currentJoinCode || '') !== expectedCode) {
+            const error = new Error('The invitation changed in another session. Refresh the classroom to see the current code.');
+            error.code = 'failed-precondition';
+            throw error;
+        }
         if (code) {
             const collision = await tx.get(doc(db, 'classJoinCodes', code));
             if (collision.exists()) throw Error('Unable to reserve a code. Please try again.');
         }
         tx.update(ref, {currentJoinCode: code, updatedAt: serverTimestamp()});
-        if (snapshot.data().currentJoinCode) tx.update(doc(db, 'classJoinCodes', snapshot.data().currentJoinCode), {status: 'revoked'});
-        if (code) tx.set(doc(db, 'classJoinCodes', code), {classId, teacherId: s.user.uid, className:snapshot.data().name,teacherName:snapshot.data().teacherName,status: 'active', expiresAt: Timestamp.fromMillis(Date.now() + 7 * 86400000), createdAt: serverTimestamp()});
+        if (classroom.currentJoinCode) tx.update(doc(db, 'classJoinCodes', classroom.currentJoinCode), {status: 'revoked'});
+        if (code) tx.set(doc(db, 'classJoinCodes', code), {classId, teacherId: s.user.uid, className:classroom.name,status: 'active', expiresAt: Timestamp.fromMillis(Date.now() + 7 * 86400000), createdAt: serverTimestamp()});
         return code;
     });
     s.check(); return result;
@@ -123,38 +188,83 @@ export async function loadTeacherClass(classId) {
     }
     return {classroom, members, announcements, assignments:[...goals,...reviews.map(a=>({...a,assignmentType:'targeted-review'}))], invitation};
 }
-export async function loadTeacherClassRoster(classId){
+export async function loadTeacherClassRoster(classId,{includeActivities=false}={}){
     const s=session(),classroom=await owned(s,classId);
-    const members=await list(s,'classMembers',[where('classId','==',classId),where('status','==','active')]);s.check();
-    return {classroom,members};
+    const [members,activities]=await Promise.all([
+        list(s,'classMembers',[where('classId','==',classId),where('status','==','active')]),
+        includeActivities?list(s,'classAssignments',[where('classId','==',classId),where('status','==','published')]):null
+    ]);
+    s.check();
+    return includeActivities?{classroom,members,activities:activities.filter(activity=>activity.assignmentType!=='targeted-review')}:{classroom,members};
 }
-export async function loadTeacherStudent(classId,userId,{includeStory = false} = {}){
-    const s=session();await owned(s,classId);return readTeacherStudent(s,classId,userId,includeStory);
+export async function loadTeacherActivityProgressContext(classId, activity) {
+    const s = session();
+    await owned(s, classId);
+    const name = activity.assignmentType === 'targeted-review' ? 'classReviewAssignments' : 'classAssignments';
+    const [snapshot, members] = await Promise.all([
+        getDocFromServer(refFor(name, activity.id)),
+        list(s, 'classMembers', [where('classId', '==', classId), where('status', '==', 'active')])
+    ]);
+    s.check();
+    const saved = snapshot.data();
+    const current = saved && name === 'classReviewAssignments' ? {...saved, assignmentType:'targeted-review'} : saved;
+    if (!current || current.classId !== classId || publicationVersion(current) !== publicationVersion(activity)) return null;
+    return name === 'classReviewAssignments' ? members.filter(member => member.userId === current.userId) : members;
 }
-export async function loadTeacherStudentBatch(classId,userIds){
+export async function loadTeacherStudent(classId,userId,{includeStory=false,includeClassActivities=false}={}){
+    const s=session();await owned(s,classId);
+    const classActivities=includeClassActivities
+        ? await list(s,'classAssignments',[where('classId','==',classId),where('status','==','published')]).catch(()=>null)
+        : undefined;
+    const report=await readTeacherStudent(s,classId,userId,{includeStory,classActivities});
+    if(classActivities===null)report.classActivities=null;
+    return report;
+}
+export async function loadTeacherStudentBatch(classId,userIds,{classActivities,reportTime}={}){
     if(!Array.isArray(userIds)||userIds.length>20||new Set(userIds).size!==userIds.length)throw Error('Load up to 20 distinct students at a time.');
     const s=session();await owned(s,classId);const results=[];
-    for(let offset=0;offset<userIds.length;offset+=3){results.push(...await Promise.allSettled(userIds.slice(offset,offset+3).map(userId=>readTeacherStudent(s,classId,userId))));s.check();}
+    for(let offset=0;offset<userIds.length;offset+=3){results.push(...await Promise.allSettled(userIds.slice(offset,offset+3).map(userId=>readTeacherStudent(s,classId,userId,{classActivities,reportTime}))));s.check();}
     return results;
 }
-async function readTeacherStudent(s,classId,userId,includeStory = false){
+async function prepareTeacherStudentRead(s,classId,userId){
     const member = await getDocFromServer(refFor('classMembers', userId + '_' + classId)); s.check();
     if (!member.exists() || member.data().userId !== userId || member.data().classId !== classId || member.data().status !== 'active') throw Error('This student is no longer an active member.');
     // Rules recheck ownership and membership on EVERY subsequent report read.
     await setDoc(doc(db, 'teacherStudentLinks', s.user.uid + '_' + userId), {teacherId: s.user.uid, userId, classId}); s.check();
+    return member.data();
+}
+export async function loadTeacherMissionProgressBatch(classId,userIds){
+    if(!Array.isArray(userIds)||userIds.length>20||new Set(userIds).size!==userIds.length)throw Error('Load up to 20 distinct students at a time.');
+    const s=session();
+    await owned(s,classId);
+    const results=[];
+    for(let offset=0;offset<userIds.length;offset+=4){
+        const group=userIds.slice(offset,offset+4);
+        results.push(...await Promise.allSettled(group.map(async userId=>{
+            await prepareTeacherStudentRead(s,classId,userId);
+            return list(s,'studentProgress',[where('userId','==',userId),where('completed','==',true)]);
+        })));
+        s.check();
+    }
+    return results;
+}
+async function readTeacherStudent(s,classId,userId,{includeStory=false,classActivities,reportTime}={}){
+    const member=await prepareTeacherStudentRead(s,classId,userId);
     const [profile, progress, attempts, storyCheckpoints] = await Promise.all([
         getDocFromServer(refFor('users', userId)),
         list(s, 'studentProgress', [where('userId', '==', userId)]),
         list(s, 'studentQuizAttempts', [where('userId', '==', userId)]),
-        includeStory && member.data().joinedAt ? getDocsFromServer(query(
+        includeStory && member.joinedAt ? getDocsFromServer(query(
             collection(db, 'classes', classId, 'storyCheckpoints', userId, 'missions'),
-            where('updatedAt', '>=', member.data().joinedAt)
+            where('updatedAt', '>=', member.joinedAt)
         )).then(result => result.docs.map(record => ({...record.data(), missionId: record.id}))).catch(() => null) : null
     ]);
     s.check();
-    return {userId, profile: profile.exists() ? profile.data() : null, progress, attempts, storyCheckpoints};
+    const report={userId,profile:profile.exists()?profile.data():null,progress,attempts,storyCheckpoints};
+    if(classActivities)report.classActivities=summarizeClassActivities(classActivities,attempts,member,userId,reportTime);
+    return report;
 }
-export async function loadTeacherRosterNames(classId, userIds) {
+export async function loadTeacherRosterNames(classId,userIds,{includeAvatar=false}={}) {
     if (!Array.isArray(userIds) || userIds.length > 20) throw Error('Load up to 20 students at a time.');
     const s = session(); await owned(s, classId);
     const result = [];
@@ -163,7 +273,10 @@ export async function loadTeacherRosterNames(classId, userIds) {
             await setDoc(refFor('teacherStudentLinks', s.user.uid + '_' + userId), {teacherId:s.user.uid, userId, classId}); s.check();
             const profile = await getDocFromServer(refFor('users', userId)); s.check();
             if (!profile.exists()) throw Error('Profile unavailable.');
-            return {userId, name:[profile.data().firstName,profile.data().lastName].filter(Boolean).join(' ')};
+            const record=profile.data();
+            const identity={userId,name:[record.firstName,record.lastName].filter(Boolean).join(' ')};
+            if(includeAvatar)identity.avatarId=typeof record.avatarId==='string'&&record.avatarId?record.avatarId:null;
+            return identity;
         }));
         s.check();
         batch.forEach((item, i) => result.push(item.status === 'fulfilled' ? item.value : {userId:userIds[offset+i],unavailable:true}));
@@ -186,19 +299,23 @@ export async function loadTeacherSharedAppearances(classId, userIds) {
     }
     return appearances;
 }
-export async function loadTeacherMissions({includeReviewTopics=true}={}) {
+export async function loadTeacherMissions({includeReviewTopics=true, includePreview=false}={}) {
     const s = session(); await approved(s);
-    const [missions, chapters, scenes] = await Promise.all([
+    const [missions, chapters, scenes, eras] = await Promise.all([
         list(s, 'missions', [where('status', '==', 'active')]),
         list(s, 'chapters', [where('status', '==', 'active')]),
-        includeReviewTopics?list(s, 'storyScenes', [where('status', '==', 'active')]):[]
+        includeReviewTopics || includePreview ? list(s, 'storyScenes', [where('status', '==', 'active')]) : [],
+        includePreview ? list(s, 'eras', [where('status', '==', 'active')]) : []
     ]);
     s.check();
     return missions.map(mission => {
         const chapter = chapters.find(item => item.id === mission.chapterId);
+        const missionScenes = scenes.filter(scene => scene.missionId === mission.id);
         // Display metadata only; assignment writes still use the existing fields.
-        const topics=new Map();for(const scene of scenes.filter(scene=>scene.missionId===mission.id))for(const topic of (Array.isArray(scene.reviewTopics)?scene.reviewTopics:[]))if(typeof topic==='string'&&topic.trim()&&!topics.has(topic))topics.set(topic,{key:topic,sceneId:scene.id,label:topic.replace(/[-_]+/g,' ')});
-        return {...mission, chapterTitle: chapter?.title || '', chapterOrder: chapter?.order ?? null,reviewTopics:[...topics.values()]};
+        const topics=new Map();for(const scene of missionScenes)for(const topic of (Array.isArray(scene.reviewTopics)?scene.reviewTopics:[]))if(typeof topic==='string'&&topic.trim()&&!topics.has(topic))topics.set(topic,{key:topic,sceneId:scene.id,label:topic.replace(/[-_]+/g,' ')});
+        const era = includePreview ? eras.find(item => item.id === chapter?.eraId) : null;
+        return {...mission, chapterTitle: chapter?.title || '', chapterOrder: chapter?.order ?? null,reviewTopics:[...topics.values()],
+            ...(includePreview ? {eraTitle: era?.title || '', previewScenes: missionScenes.sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0))} : {})};
     });
 }
 export async function loadTeacherAssignmentProgress(classId, missionId, userIds) {
@@ -309,6 +426,9 @@ export async function saveTeacherPublication(classId, kind, values, id = null, c
         }
         const ending=kind==='assignment'&&['closed','withdrawn'].includes(fields.status);
         if(kind==='assignment'&&(previous&&['closed','withdrawn'].includes(previous.status)||ending&&(!previous||previous.status!=='published')))throw Object.assign(Error('Only a published activity can be ended. Ended activities stay read-only; create a new activity to assign it again.'),{code:'failed-precondition'});
+        if (kind === 'assignment' && !review && previous?.status === 'published' && fields.status === 'published' &&
+            ['title','instructions','missionId','chapterId'].every(key => (previous[key] || '') === (fields[key] || '')) &&
+            (previous.dueAt?.toMillis?.() ?? null) === (fields.dueAt?.toMillis?.() ?? null)) return;
         if(ending)fields.endedAt=serverTimestamp();
         if(review){if(previous&&(previous.userId!==values.userId||previous.missionId!==fields.missionId||previous.chapterId!==fields.chapterId))throw Error('Create a new review to change its student or mission.');fields.assignedAt=previous?.assignedAt||(fields.status==='published'?serverTimestamp():null);}
         if(prepared)advanceReviewPublication(tx,prepared,classId);
@@ -398,31 +518,88 @@ export async function saveTeacherSupportNote(classId,userId,missionId,status,not
 }
 
 export async function loadTeacherAccountSettings(){
-    const s=session(),profile=await approved(s);
-    const [application,avatarResult]=await Promise.all([getDocFromServer(refFor('teacherApplications',s.user.uid)),list(s,'avatars',[where('status','==','active')]).then(avatars=>({avatars}),()=>({avatars:[],avatarUnavailable:true}))]);s.check();
-    return {profile,application:application.exists()?application.data():null,avatarUnavailable:!!avatarResult.avatarUnavailable,avatars:avatarResult.avatars.filter(a=>a.kind==='initials'||a.kind==='emoji'&&typeof a.icon==='string'&&a.icon.length<30)};
+    const s=session(),identity=await approved(s,{includeApplication:true});
+    const [nameRequest,avatarResult]=await Promise.all([
+        getDocFromServer(refFor('teacherNameRequests',s.user.uid)).then(snapshot=>snapshot.data()||null,()=>undefined),
+        list(s,'avatars',[where('status','==','active')]).then(avatars=>({avatars}),()=>({avatars:[],avatarUnavailable:true}))
+    ]);s.check();
+    return {...identity,nameRequest,avatarUnavailable:!!avatarResult.avatarUnavailable,avatars:avatarResult.avatars.filter(a=>a.kind==='initials'||a.kind==='emoji'&&typeof a.icon==='string'&&a.icon.length<30)};
 }
 export async function saveTeacherAccountAvatar(avatarId){
     const s=session();await approved(s);const avatar=await getDocFromServer(refFor('avatars',avatarId));s.check();if(!avatar.exists()||avatar.data().status!=='active'||!['initials','emoji'].includes(avatar.data().kind))throw Error('Choose an available avatar.');
-    await updateDoc(refFor('users',s.user.uid),{avatarId,updatedAt:serverTimestamp()});s.check();
+    const ref=refFor('users',s.user.uid);
+    try{await updateDoc(ref,{avatarId,updatedAt:serverTimestamp()});}
+    catch(error){
+        if(!profileWriteUncertain(error))throw error;
+        const current=await getDocFromServer(ref).catch(()=>null);
+        if(current?.data()?.avatarId!==avatarId)throw error;
+    }
+    s.check();
 }
 
-export async function loadTeacherJoinRequests(classId) {
+function profileWriteUncertain(error){
+    return ['unavailable','deadline-exceeded','unknown','internal','cancelled'].includes(String(error?.code||'').split('/').pop());
+}
+
+export async function requestTeacherNameCorrection(name,reason,lastSeen){
+    const s=session();
+    const values=teacherNameCorrectionDetails(name,reason);
+    const {application}=await approved(s,{includeApplication:true});
+    if(values.name===approvedTeacherName(application))throw Error('Enter the corrected name you would like reviewed.');
+    const ref=refFor('teacherNameRequests',s.user.uid);
+    const request={...values,status:'pending'};
+    let result;
+    try{
+        result=await runTransaction(db,async transaction=>{
+            const previous=(await transaction.get(ref)).data();s.check();
+            if(previous?.status==='pending')return previous;
+            if(previous&&(previous.status!==lastSeen?.status||
+                previous.requestedAt?.toMillis?.()!==lastSeen?.requestedAt?.toMillis?.()))return previous;
+            transaction.set(ref,{...request,requestedAt:serverTimestamp()});
+            return request;
+        });
+    }catch(error){
+        if(!profileWriteUncertain(error))throw error;
+        result=(await getDocFromServer(ref).catch(()=>null))?.data();
+        if(result?.status!=='pending')throw error;
+    }
+    s.check();
+    return result;
+}
+
+export async function loadTeacherJoinRequests(classId,{reviewed=false}={}) {
     const s = session();
-    await owned(s, classId);
-    return list(s, 'classJoinRequests', [where('classId', '==', classId), where('status', '==', 'pending')]);
+    await owned(s, classId,!reviewed);
+    const status=reviewed?where('status','in',['approved','declined']):where('status','==','pending');
+    return list(s, 'classJoinRequests', [where('classId', '==', classId), status]);
 }
 
 export async function reviewTeacherJoinRequest(classId, request, decision) {
     const s = session();
-    await owned(s, classId);
     if (request.classId !== classId || request.id !== request.userId ||
         !['approved','declined'].includes(decision)) throw Error('Invalid join request.');
+    await approved(s);
+    if (decision === 'approved') {
+        const {loadTeacherPlan, teacherPlanRequest} = await import('./teacher-plan-client.js');
+        if ((await loadTeacherPlan()).enabled) {
+            s.check();
+            const requestedAt = request.requestedAt;
+            await teacherPlanRequest({action: 'approve', classId, studentId: request.userId,
+                requestedAt:requestedAt ? {seconds:requestedAt.seconds, nanoseconds:requestedAt.nanoseconds} : null});
+            return;
+        }
+        s.check();
+    }
     const requestRef = refFor('classJoinRequests', request.id);
     await runTransaction(db, async tx => {
-        const current = (await tx.get(requestRef)).data();
+        const [classSnapshot, requestSnapshot] = await Promise.all([tx.get(refFor('classes', classId)), tx.get(requestRef)]);
+        const classroom = classSnapshot.data();
+        const current = requestSnapshot.data();
         s.check();
-        if (current?.status !== 'pending' || current.classId !== classId ||
+        if (classroom?.teacherId !== s.user.uid || classroom.status !== 'active') {
+            throw Object.assign(Error('Restore this classroom before reviewing join requests.'), {code:'failed-precondition'});
+        }
+        if (current?.status !== 'pending' || current.classId !== classId || current.userId !== request.userId ||
             !current.requestedAt?.isEqual(request.requestedAt)) throw Error('This request changed. Check requests again.');
         tx.update(requestRef, {status:decision, reviewedAt:serverTimestamp()});
         if(decision === 'approved') {

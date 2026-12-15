@@ -794,6 +794,29 @@ function resetStudentPreferences(){
         host.setEnabled(true).then(playing=>updateMusicStatus(playing?'The adventure theme is playing.':'Press Start music to begin playback.',Boolean(playing)));
     }else startBackgroundMusic();
 }
+document.addEventListener('lakbay:save-teacher-appearance',event=>{
+    if(document.body.dataset.role!=='teacher'||!event.detail?.preferences)return;
+    const {surface,size,contrast,motion}=event.detail.preferences;
+    if(!['paper','dark'].includes(surface)||!['standard','large','larger'].includes(size)||
+        typeof contrast!=='boolean'||typeof motion!=='boolean')return;
+    uiReadingSize=size;
+    uiReducedMotionEnabled=motion;
+    uiHighContrastEnabled=contrast;
+    document.body.classList.toggle('paper-reading',surface==='paper');
+    document.body.classList.toggle('lakbay-reduce-motion',motion);
+    document.body.classList.toggle('lakbay-high-contrast',contrast);
+    applyStudentReadingSize();
+    syncPreferenceSwitches();
+    syncReadingSizeControl();
+    const saved=[
+        ['lakbay.reading-surface',surface],
+        [UI_READING_SIZE_PREFERENCE_KEY,size],
+        [UI_MOTION_PREFERENCE_KEY,motion?'on':'off'],
+        [UI_CONTRAST_PREFERENCE_KEY,contrast?'on':'off']
+    ].map(([key,value])=>saveStudentPreference(key,value));
+    event.detail.applied=true;
+    event.detail.saved=saved.every(Boolean);
+});
 document.addEventListener('click',event=>{
     const target=event.target instanceof Element?event.target:null;
     if(document.body.dataset.role!=='student'&&!(document.body.dataset.role==='teacher'&&target?.closest('[data-preference-switch=motion],[data-preference-switch=contrast]')))return;

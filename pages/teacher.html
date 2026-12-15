@@ -45,61 +45,86 @@
             <div class="landing-container teacher-landing-hero-grid">
                 <div>
                     <p class="landing-kicker">For Grade 5 teachers</p>
-                    <h1 id="teacherLandingTitle">Teach Philippine history <em>through story missions.</em></h1>
-                    <p class="landing-hero-copy">Set up your Grade 5 class, assign story missions, and use quiz results to see what students need help with.</p>
+                    <h1 id="teacherLandingTitle">Bring Philippine history <em>to life.</em></h1>
+                    <p class="landing-hero-copy">Send your class on interactive story missions. See what students learned and where they need your help.</p>
                     <div class="landing-actions">
-                        <a class="landing-button landing-button--gold" href="teacher-application.html">Apply for teacher access</a>
-                        <a class="landing-button landing-button--outline" href="login.html">Log in as a teacher</a>
+                        <a class="landing-button landing-button--gold" href="teacher-application.html">Apply for teacher access <span class="teacher-button-arrow" aria-hidden="true">→</span></a>
+                        <a class="landing-button landing-button--outline" href="login.html">Teacher login</a>
                     </div>
+                    <p class="teacher-application-note">Applying for the first time? <a href="#application-requirements">See what to prepare</a>.</p>
                 </div>
-                <figure class="landing-teacher-example teacher-report-preview">
-                    <figcaption>Classroom preview <strong>Student progress report</strong></figcaption>
-                    <img src="../assets/landing/teacher-preview.webp" width="1016" height="414" fetchpriority="high" alt="An example student learning report with mission completion, saved quiz attempts, and missions flagged for review.">
+                <div class="teacher-hero-showcase">
+                    <picture class="teacher-hero-art">
+                        <source media="(max-width: 700px)" srcset="../assets/landing/hero-coastal-dawn-mobile.webp">
+                        <img src="../assets/landing/hero-coastal-dawn.webp" width="1600" height="900" fetchpriority="high" alt="">
+                    </picture>
+                    <figure class="teacher-report-preview">
+                        <figcaption>Sample progress report <a href="../assets/landing/teacher-preview.webp">Full-size report</a></figcaption>
+                        <img src="../assets/landing/teacher-preview.webp" width="1016" height="414" decoding="async" alt="Example learning report showing completed missions, saved quiz attempts, and missions flagged for review.">
+                    </figure>
+                </div>
+            </div>
+        </section>
+
+        <section class="landing-section teacher-landing-tools" id="features" aria-labelledby="teacherToolsTitle" tabindex="-1">
+            <div class="landing-container teacher-tools-grid">
+                <div>
+                    <div class="landing-section-heading"><h2 id="teacherToolsTitle">Classroom tools</h2></div>
+                    <ul class="teacher-tool-list" role="list">
+                        <li>
+                            <span class="teacher-tool-symbol" aria-hidden="true"><span class="interface-icon interface-icon--landmark"></span></span>
+                            <h3>Manage your classes</h3>
+                            <p>Create your Grade 5 section, share its class code, and approve students as they request to join.</p>
+                        </li>
+                        <li>
+                            <span class="teacher-tool-symbol" aria-hidden="true"><span class="interface-icon interface-icon--book-open"></span></span>
+                            <h3>Assign a history mission</h3>
+                            <p>Choose a story mission and add instructions. Students open the assignment from My Class.</p>
+                        </li>
+                        <li>
+                            <span class="teacher-tool-symbol" aria-hidden="true"><span class="interface-icon interface-icon--search"></span></span>
+                            <h3>Review student progress</h3>
+                            <p>See completed missions and saved quiz attempts. Reply privately when a student asks for help.</p>
+                        </li>
+                    </ul>
+                </div>
+                <figure class="teacher-lesson-preview">
+                    <img src="../assets/landing/walkthrough-lesson.webp" width="1040" height="650" loading="lazy" decoding="async" alt="A story lesson with a map of Southeast Asia and the Listen with Bayani control.">
+                    <figcaption>A story mission from the student’s view <a href="../assets/landing/walkthrough-lesson.webp">Full-size preview</a></figcaption>
                 </figure>
             </div>
         </section>
 
-        <section class="landing-section landing-students" id="features" aria-labelledby="teacherToolsTitle" tabindex="-1">
-            <div class="landing-container">
-                <div class="landing-section-heading">
-                    <h2 id="teacherToolsTitle">What you can do as a teacher</h2>
-                </div>
-                <ul class="landing-tool-list" role="list">
-                    <li>
-                        <span class="landing-tool-icon interface-icon interface-icon--landmark" aria-hidden="true"></span>
-                        <h3>Manage your classes</h3>
-                        <p>Create a class, share the class code, approve join requests, and post announcements.</p>
-                    </li>
-                    <li>
-                        <span class="landing-tool-icon interface-icon interface-icon--book-open" aria-hidden="true"></span>
-                        <h3>Assign a history mission</h3>
-                        <p>Choose a story mission. Students can open it from My Class.</p>
-                    </li>
-                    <li>
-                        <span class="landing-tool-icon interface-icon interface-icon--search" aria-hidden="true"></span>
-                        <h3>Review student progress</h3>
-                        <p>See which missions students finished and which quiz topics they may need to practice.</p>
-                    </li>
-                </ul>
-            </div>
-        </section>
-
-        <section class="landing-section landing-museum teacher-landing-setup" id="how-it-works" aria-labelledby="teacherSetupHeading" tabindex="-1">
+        <section class="landing-section teacher-landing-setup" id="how-it-works" aria-labelledby="teacherSetupHeading" tabindex="-1">
             <div class="landing-container teacher-landing-setup-grid">
-                <div class="landing-section-heading">
-                    <p class="landing-kicker">Teacher setup</p>
-                    <h2 id="teacherSetupHeading">How to get your class started</h2>
-                    <p>Classroom tools become available once an administrator approves your application.</p>
-                    <figure class="landing-teacher-example teacher-setup-preview">
-                        <figcaption>What the teacher application looks like</figcaption>
-                        <img src="../assets/landing/teacher-setup-preview.webp" width="688" height="490" loading="lazy" decoding="async" alt="The teacher application form starts with your name and sign-in email.">
+                <div class="teacher-setup-journey">
+                    <header class="landing-section-heading">
+                        <h2 id="teacherSetupHeading">Set up your Grade 5 class</h2>
+                        <p>An administrator reviews your application before you can create a class.</p>
+                    </header>
+                    <ol class="teacher-landing-steps" role="list">
+                        <li><h3>Create your account</h3><p>Enter your name, email, and password. Open the link in your inbox to confirm your email.</p></li>
+                        <li><h3>Apply for teacher access</h3><p>Upload your proof of teaching and submit it for review. Log in to check your status.</p></li>
+                        <li><h3>Welcome your students</h3><p>Once approved, create your Grade 5 section, share the class code, and approve students’ join requests.</p></li>
+                    </ol>
+                </div>
+                <div class="teacher-setup-materials">
+                    <aside class="teacher-application-requirements" id="application-requirements" aria-labelledby="teacherRequirementsHeading" tabindex="-1">
+                        <h3 id="teacherRequirementsHeading"><span class="interface-icon interface-icon--scroll-text" aria-hidden="true"></span> What to have ready</h3>
+                        <dl>
+                            <dt>Email address</dt>
+                            <dd>Use an inbox you can open to confirm your account.</dd>
+                            <dt>One proof of teaching</dt>
+                            <dd>A teacher ID, teaching certificate, or appointment letter with your name and role.</dd>
+                        </dl>
+                        <p class="teacher-file-limits">PDF or DOCX up to 500 KB<br>JPG or PNG up to 250 KB</p>
+                        <a class="landing-button landing-button--gold" href="teacher-application.html">Start application</a>
+                    </aside>
+                    <figure class="teacher-registration-preview">
+                        <img src="../assets/landing/teacher-setup-preview.webp" width="688" height="490" loading="lazy" decoding="async" alt="An example of the teacher registration form with empty name and email fields.">
+                        <figcaption>Preview of teacher registration <a href="../assets/landing/teacher-setup-preview.webp">Full-size form</a></figcaption>
                     </figure>
                 </div>
-                <ol class="teacher-landing-steps">
-                    <li><h3>Create an account</h3><p>Enter your name, email, and password. Then confirm your email.</p></li>
-                    <li><h3>Apply for classroom access</h3><p>Attach one document that shows your teaching role, then submit your application for review.</p></li>
-                    <li><h3>Invite your students</h3><p>After approval, create a class and share its code. Students enter the code, then you approve their requests to join.</p></li>
-                </ol>
             </div>
         </section>
 
@@ -113,7 +138,7 @@
                     </details>
                     <details>
                         <summary>How do students join my class?</summary>
-                        <p>Students log in with student accounts and enter your class code. Approve each request in your teacher workspace.</p>
+                        <p>Students enter your class code in My Class. Open Join Requests to approve the students you recognize.</p>
                     </details>
                     <details>
                         <summary>How can I tell what students need to practice?</summary>
@@ -126,7 +151,6 @@
         <section class="landing-section landing-start" aria-labelledby="teacherStartHeading">
             <div class="landing-container">
                 <div class="landing-start-panel">
-                    <img src="../assets/landing/journey-finale.webp" width="1200" height="600" alt="" loading="lazy" decoding="async">
                     <div class="landing-start-content">
                         <h2 id="teacherStartHeading">Set up your classroom</h2>
                         <p>Start your teacher application or log in to continue an existing one.</p>
@@ -135,6 +159,7 @@
                             <a class="landing-button landing-button--outline" href="login.html">Log in</a>
                         </div>
                     </div>
+                    <img src="../assets/landing/journey-finale.webp" width="1200" height="600" alt="" loading="lazy" decoding="async">
                 </div>
             </div>
         </section>
