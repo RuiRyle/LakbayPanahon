@@ -86,3 +86,10 @@ test('evidence interpretation separates participation, completion, understanding
  assert.ok(rows[4][1].includes('Completion is not mastery'));
  assert.ok(rows[4][1].includes('not assessed by this export'));
 });
+
+test('class report uses the current corrected name including middle name and suffix',()=>{
+ const profile={firstName:'Ana',middleName:'María',lastName:'Reyes',nameSuffix:'III'};
+ const student={name:'Old name',report:{profile,progress:[],attempts:[]}};
+ const rows=context.classroomReportRows({className:'History',students:[student],missions:[]});
+ assert.equal(rows.at(-1)[0],'Ana María Reyes III');
+});

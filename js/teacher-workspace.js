@@ -245,10 +245,12 @@ function planLimitReached() {
     const limit = hasPremiumTools() ? teacherPlan.classLimit : 1;
     return classes.filter(classroom => classroom.status === 'active').length >= limit;
 }
-async function checkReportAccess() {
+async function checkReportAccess(preview = false) {
     const {loadTeacherPlan} = await import('./teacher-plan-client.js');
     const latest = await loadTeacherPlan();
-    if (!hasPremiumTools(latest)) throw Error('CSV and printable reports are available on Teacher Lakbay Plus. You can still view learning progress here.');
+    if (!hasPremiumTools(latest)) throw Error(preview
+        ? 'Quick previews are included in Teacher Lakbay Plus. Open the class to see the student list.'
+        : 'CSV and printable reports are available on Teacher Lakbay Plus. You can still view learning progress here.');
 }
 const joinRequestsLink = node('a', 'Join Requests', classNavigation);
 joinRequestsLink.dataset.teacherTab = 'join-requests';
@@ -1204,14 +1206,20 @@ function renderDashboardPlanNotice(){
     if(dashboardPlanNotice.hidden)dashboardPlanNotice.replaceChildren();
     else writePlanNotice(dashboardPlanNotice,notice,true);
 }
+function syncPlanControls(){
+    renderDashboardPlanNotice();
+    if(!workspaceReady)return;
+    if(routeName==='classes')applyArchiveState();
+    if(routeName==='students'&&!selected)renderAllClassRoster();
+    if(routeName==='settings'&&location.hash==='#teacher-plan'&&!planRequestInProgress)void renderMyPlan();
+}
 function schedulePlanNotice(){
     clearTimeout(planNoticeTimer);
     const now=Date.now(), remaining=(teacherPlan?.expiresAt??0)-now;
-    if(remaining<=0||!['overview','settings'].includes(routeName))return;
+    if(remaining<=0||!['overview','settings','classes','students'].includes(routeName))return;
     const untilChange=remaining>planNoticeWindow?remaining-planNoticeWindow:remaining;
     planNoticeTimer=setTimeout(()=>{
-        renderDashboardPlanNotice();
-        if(routeName==='settings'&&location.hash==='#teacher-plan'&&!planRequestInProgress)void renderMyPlan();
+        syncPlanControls();
         schedulePlanNotice();
     },Math.min(untilChange+20,2147000000));
 }
@@ -1347,7 +1355,23 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
     planOverviewDetails.replaceChildren();
     planDetails.replaceChildren();
     if (!teacherPlan?.enabled) {
-        node('p',teacherPlan ? 'Teacher plans are not available yet.' : 'Your plan could not load. Reload this page to try again.',planDetails,'teacher-note');
+        const note=node('p',teacherPlan ? 'Teacher plans are not available yet.' : 'Your plan could not load. Check your connection and try again.',planDetails,'teacher-note');
+        note.setAttribute('role','status');
+        if(!teacherPlan){
+            const retry=button('Try again',planDetails,async()=>{
+                if(retry.disabled||generation!==epoch)return;
+                retry.disabled=true;
+                note.textContent='Checking your plan…';
+                await initializeTeacherPlan(auth.currentUser,generation);
+                if(generation!==epoch||!retry.isConnected)return;
+                if(teacherPlan)await renderMyPlan(generation);
+                else {
+                    note.textContent='We still couldn’t load your plan. Check your connection and try again.';
+                    retry.disabled=false;
+                    retry.focus();
+                }
+            });
+        }
         return;
     }
     const premium = hasPremiumTools(), limit = premium ? teacherPlan.classLimit : 1;
@@ -3094,7 +3118,7 @@ const classReportPrepare=button('Load report',classReportToolbar,()=>{
                 results.forEach((result,index)=>{
                     const {userId}=group[index];
                     const report=result.status==='fulfilled'?result.value:null;
-                    const name=[report?.profile?.firstName,report?.profile?.lastName,report?.profile?.nameSuffix].filter(Boolean).join(' ');
+                    const name=[report?.profile?.firstName,report?.profile?.middleName,report?.profile?.lastName,report?.profile?.nameSuffix].filter(Boolean).join(' ');
                     students.push({name:name||names.get(userId)||'Student account '+userId.slice(-8),report});
                 });
                 classReportLoading.value=students.length;
@@ -3241,7 +3265,9 @@ function renderAllClassRoster() {
             const generation=epoch,current=()=>generation===epoch&&request===allRosterRequest&&card.isConnected;
             output.replaceChildren();node('p','Loading joined students...',output,'teacher-note');
             try{
-                const data=await loadTeacherClass(classroom.id);if(!current())return;
+                await checkReportAccess(true);
+                if(!current())return;
+                const data=await loadTeacherClassRoster(classroom.id);if(!current())return;
                 members=data.members;page=Math.min(page,Math.max(0,Math.ceil(members.length/20)-1));
                 const group=members.slice(page*20,(page+1)*20);
                 const identities=group.length?await loadTeacherRosterNames(classroom.id,group.map(m=>m.userId),{includeAvatar:true}):[];if(!current())return;
@@ -3818,9 +3844,16 @@ function renderAllClassesDashboard(root) {
     const hero=node('header',null,root,'overview-hero');
     const greeting=node('div',null,hero,'workspace-hero-copy');
     const today=new Intl.DateTimeFormat('en-PH',{weekday:'long',month:'long',day:'numeric',timeZone:'Asia/Manila'}).format(new Date());
-    node('p',today,greeting,'workspace-hero-date');
+    const heroMeta=node('div',null,greeting,'workspace-hero-meta');
+    const dateLabel=node('span',today,heroMeta,'workspace-hero-date');
+    addAccountIcon(dateLabel,'M7 3v4m10-4v4M4 10h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z');
     const teacherName=accountNameBaseline;
-    node('h1',teacherName?'Welcome, '+teacherName:'Teacher dashboard',greeting).id='teacherWelcomeTitle';
+    const title=node('h1',null,greeting);
+    title.id='teacherWelcomeTitle';
+    if(teacherName){
+        node('span','Welcome, ',title,'workspace-hero-salutation');
+        node('span',teacherName,title,'workspace-hero-name');
+    }else title.textContent='Teacher dashboard';
     if (!active.length) node('p','Create a class, share its code with your students, and approve their requests to join.',greeting);
     const heroActions=node('div',null,greeting,'overview-actions workspace-hero-actions');
     const openLibrary=primary=>{
@@ -3837,9 +3870,19 @@ function renderAllClassesDashboard(root) {
     openLibrary(true);
     const metrics=node('div',null,root,'overview-metrics');metrics.setAttribute('aria-label','Teaching overview summary');
     const iconPaths={classes:'M3 21h18M5 21V9l7-6 7 6v12M9 21v-6h6v6M9 10h6',students:navigationIcons.students,goals:'M5 21V3m0 1h14l-3 4 3 4H5',responses:'M21 11a8 8 0 0 1-8 8H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v4ZM8 8h8M8 12h5'};
-    const metric=(label,note,icon)=>{const card=node('article',null,metrics,'overview-metric');card.dataset.metric=icon;const emblem=node('span','',card,'overview-metric-icon');emblem.setAttribute('aria-hidden','true');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',iconPaths[icon]);svg.append(path);emblem.append(svg);const copy=node('div',null,card);node('span',label,copy,'overview-metric-label');const value=node('strong','—',copy);node('small',note,copy);return value;};
+    const metric=(label,note,icon)=>{
+        const card=node('article',null,metrics,'overview-metric');
+        card.dataset.metric=icon;
+        const header=node('div',null,card,'overview-metric-heading');
+        const emblem=node('span',null,header,'overview-metric-icon');
+        addAccountIcon(emblem,iconPaths[icon]);
+        node('span',label,header,'overview-metric-label');
+        const value=node('strong','—',card);
+        node('small',note,card);
+        return value;
+    };
     metric('Active classes','All your classes','classes').textContent=String(active.length);
-    const students=metric('Students','In the classes shown below','students'),goals=metric('Published activities','Class goals and personal reviews','goals');
+    const students=metric('Students','Across the classes in view','students'),goals=metric('Published activities','Class goals and personal reviews','goals');
     const scope=node('p','Loading class totals…',root,'overview-scope');scope.setAttribute('role','status');
     const recap=node('section',null,root,'teacher-week-recap');
     recap.setAttribute('aria-labelledby','teacherWeekRecapTitle');
@@ -3866,8 +3909,11 @@ function renderAllClassesDashboard(root) {
     reviewLink.href=joinRequestsURL();
     updateJoinBadge();
     const responseHeading=node('div',null,attention,'overview-panel-heading dashboard-response-heading');
-    node('h3','Student follow-ups',responseHeading);
+    const responseTitle=node('h3',null,responseHeading,'dashboard-response-title');
+    addAccountIcon(responseTitle,iconPaths.responses);
+    node('span','Student follow-ups',responseTitle);
     const attentionCount=node('span','Checking',responseHeading,'overview-count-pill');
+    attentionCount.setAttribute('role','status');
     const attentionScope=node('div',null,attention,'attention-class-scope');
     attentionScope.hidden=groupCount<2;
     const scopeText=groupCount>1
@@ -3937,11 +3983,20 @@ function renderAllClassesDashboard(root) {
         attentionFilters.hidden=!attentionItems.length;
         const resultMessage=matching.length>4
             ? 'Showing '+(attentionPage*4+1)+'–'+Math.min((attentionPage+1)*4,matching.length)+' of '+matching.length+' follow-ups.'
-            : !matching.length&&!unavailable?'No '+(attentionFilter==='all'?'student follow-ups':attentionFilter)+' waiting for a reply.':'';
+            : '';
         const coverageMessage=unavailable
             ? 'Some records could not load. Open a class inbox or refresh the dashboard.'
             : limited?'The dashboard reached its 100-record limit for at least one list. Open a class inbox to check for more.':'';
         attentionStatus.textContent=[resultMessage,coverageMessage].filter(Boolean).join(' ');
+        if(!matching.length&&!unavailable){
+            const empty=node('div',null,attentionList,'dashboard-followup-empty');
+            empty.setAttribute('role','status');
+            const icon=node('span',null,empty,'dashboard-followup-empty-icon');
+            addAccountIcon(icon,limited?'M12 8v4m0 4h.01M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z':'m5 12 4 4L19 6');
+            const copy=node('div',null,empty);
+            node('strong',limited?'No follow-ups in the results shown':classId||attentionFilter!=='all'?'No matching follow-ups':'You’re caught up',copy);
+            if(!limited)node('p','No '+(attentionFilter==='all'?'student follow-ups':attentionFilter)+' waiting for a reply.',copy);
+        }
         for(const item of matching.slice(attentionPage*4,(attentionPage+1)*4)){
             const record=attentionResults.get(item.classroom.id)?.collections,roster=record?.classmates.rows||[],name=roster.find(person=>person.id===item.row.userId)?.displayName||'Student account '+item.row.userId.slice(-8),explanation=!!item.row.reviewId;
             const row=node('article',null,attentionList,'overview-followup attention-card');row.dataset.followupType=explanation?'explanation':'question';const header=node('div',null,row,'attention-student');node('span',name.slice(0,1).toLocaleUpperCase(),header,'attention-avatar').setAttribute('aria-hidden','true');const identity=node('div',null,header);node('strong',name,identity);node('span',item.classroom.name,identity,'overview-row-context');
@@ -3954,35 +4009,79 @@ function renderAllClassesDashboard(root) {
         if(matching.length>4){const previous=button('Previous requests',attentionPaging,()=>{attentionPage--;renderAttention();});previous.disabled=attentionPage===0;node('span','Page '+(attentionPage+1)+' of '+Math.ceil(matching.length/4),attentionPaging);const next=button('Next requests',attentionPaging,()=>{attentionPage++;renderAttention();});next.disabled=(attentionPage+1)*4>=matching.length;}
     };
     for(const [value,label] of [['all','All follow-ups'],['questions','Questions'],['explanations','Explanations']]){const control=button(label,attentionFilters,()=>{attentionFilter=value;attentionPage=0;renderAttention();});control.disabled=true;control.setAttribute('aria-pressed',String(value==='all'));attentionButtons.push({value,control});}
-    const activity=node('section',null,root,'overview-panel overview-activity');const pulseHeading=node('div',null,activity,'pulse-heading');node('h2','Recent classroom activity',pulseHeading);const pulseCount=node('span','Loading',pulseHeading,'pulse-count');
-    const pulseToolbar=node('div',null,activity,'pulse-filters');pulseToolbar.setAttribute('role','group');pulseToolbar.setAttribute('aria-label','Filter classroom activity');
-    let pulseEvents=[],pulseFilter='all',pulseLoaded=false;const pulseButtons=[];
+    const activity=node('section',null,root,'overview-panel overview-activity');
+    const activityHeader=node('header',null,activity,'dashboard-activity-header');
+    const pulseHeading=node('div',null,activityHeader,'pulse-heading');
+    node('h2','Recent classroom activity',pulseHeading).id='dashboardActivityHeading';
+    activity.setAttribute('aria-labelledby','dashboardActivityHeading');
+    const pulseCount=node('span','Loading',pulseHeading,'pulse-count');
+    const pulseToolbar=node('div',null,activityHeader,'pulse-filters');pulseToolbar.setAttribute('role','group');pulseToolbar.setAttribute('aria-label','Filter classroom activity');
+    let pulseEvents=[],pulseFilter='all',pulseLoaded=false,pulsePartial=false;const pulseButtons=[];
     const activityList=node('ol',null,activity,'overview-event-list pulse-timeline');
+    const empty=node('div',null,activity,'dashboard-activity-empty');
+    empty.hidden=true;
+    empty.setAttribute('role','status');
+    const emptyIcon=node('span',null,empty,'pulse-icon');
+    addAccountIcon(emptyIcon,navigationIcons.assignments);
+    const emptyCopy=node('div',null,empty,'dashboard-activity-empty-copy');
+    const emptyTitle=node('strong',null,emptyCopy);
+    const emptyMessage=node('p',null,emptyCopy);
     const pulseStatus=node('p','',activity,'pulse-status');pulseStatus.setAttribute('role','status');
     const dayKey=value=>new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Manila'}).format(value);
     const renderPulse=()=>{
         if(!pulseLoaded)return;activityList.replaceChildren();const matching=pulseEvents.filter(event=>pulseFilter==='all'||(pulseFilter==='students'?event.label.startsWith('Student '):!event.label.startsWith('Student '))),shown=matching.slice(0,5);pulseCount.textContent=shown.length+' recent';
         for(const item of pulseButtons){item.button.disabled=false;item.button.setAttribute('aria-pressed',String(item.value===pulseFilter));}
-        pulseStatus.textContent=matching.length?'Showing '+shown.length+' of '+matching.length+' dated updates in this snapshot.':'No dated updates in this category yet.';
-        if(!shown.length){node('li',pulseFilter==='students'?'Student questions and explanations will appear here when they are shared.':'Class goals, reviews, and announcements will appear as you publish them.',activityList,'overview-empty');return;}
+        pulseStatus.textContent=[
+            matching.length>shown.length?'Showing the latest '+shown.length+' of '+matching.length+' updates.':'',
+            pulsePartial?'Some activity could not load. Refresh the dashboard to try again.':''
+        ].filter(Boolean).join(' ');
+        pulseCount.hidden=!shown.length;
+        activityList.hidden=!shown.length;
+        if(!shown.length){
+            emptyTitle.textContent=pulsePartial?'No updates in the results shown':pulseFilter==='all'?'No classroom activity yet':pulseFilter==='students'?'No recent student check-ins':'No recent teaching updates';
+            emptyMessage.textContent=pulsePartial?'':pulseFilter==='students'?'Student questions and explanations will appear here.':pulseFilter==='teaching'?'Published activities and announcements will appear here.':'Class updates and student check-ins will appear here.';
+            emptyMessage.hidden=!emptyMessage.textContent;
+            empty.hidden=false;
+            return;
+        }
+        empty.hidden=true;
         let previousDay='';for(const event of shown){const dateValue=event.at.toDate(),key=dayKey(dateValue);if(key!==previousDay){previousDay=key;const heading=node('li',key===dayKey(new Date())?'Today':new Intl.DateTimeFormat('en-PH',{month:'long',day:'numeric',year:'numeric',timeZone:'Asia/Manila'}).format(dateValue),activityList,'pulse-day');heading.setAttribute('role','presentation');}
             const row=node('li',null,activityList,'pulse-event');const studentEvent=event.label.startsWith('Student ');row.dataset.kind=studentEvent?'student':event.route==='announcements'?'announcement':'teaching';
-            const icon=node('span','',row,'pulse-icon');icon.setAttribute('aria-hidden','true');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',studentEvent?iconPaths.responses:event.route==='announcements'?navigationIcons.announcements:iconPaths.goals);svg.append(path);icon.append(svg);
-            const copy=node('div',null,row,'pulse-event-copy');node('span',event.label,copy,'overview-row-context');node('strong',event.title,copy);node('span',event.classroom.name,copy,'pulse-class-label');
-            action(copy,event.route==='students'?'Open student follow-ups':event.route==='announcements'?'View announcements':'View learning activity',event.route,event.classroom.id,false,event.assignmentId?{assignment:event.assignmentId}:{}).classList.add('pulse-event-link');
-            const time=node('time',new Intl.DateTimeFormat('en-PH',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Manila'}).format(dateValue),row);time.dateTime=dateValue.toISOString();time.title=date(event.at)+' (Philippine time)';
+            const icon=node('span',null,row,'pulse-icon');
+            addAccountIcon(icon,studentEvent?iconPaths.responses:event.route==='announcements'?navigationIcons.announcements:iconPaths.goals);
+            const copy=node('div',null,row,'pulse-event-copy');
+            const meta=node('div',null,copy,'dashboard-activity-meta');
+            node('span',event.label,meta,'dashboard-activity-kind');
+            const time=node('time',new Intl.DateTimeFormat('en-PH',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Manila'}).format(dateValue),meta);
+            time.dateTime=dateValue.toISOString();
+            time.title=date(event.at)+' (Philippine time)';
+            node('strong',event.title,copy);
+            const footer=node('div',null,copy,'dashboard-activity-footer');
+            node('span',event.classroom.name,footer,'pulse-class-label');
+            const linkLabel=event.route==='students'?'Open follow-ups':event.route==='announcements'?'Open announcements':'Open activity';
+            const link=action(footer,linkLabel,event.route,event.classroom.id,false,event.assignmentId?{assignment:event.assignmentId}:{});
+            link.classList.add('pulse-event-link');
+            link.setAttribute('aria-label',linkLabel+' for '+event.classroom.name+' — '+event.title);
         }
     };
     for(const [value,label] of [['all','All activity'],['students','Student check-ins'],['teaching','Teaching updates']]){const control=button(label,pulseToolbar,()=>{pulseFilter=value;renderPulse();});control.setAttribute('aria-pressed',String(value==='all'));control.disabled=true;pulseButtons.push({value,button:control});}
     root.append(recap);
-    const classesPanel=node('section',null,columns,'overview-panel overview-classrooms');const classHeading=node('div',null,classesPanel,'overview-section-heading');node('h2','Your classrooms',classHeading);action(classHeading,'Manage classes','classes');
+    const classesPanel=node('section',null,columns,'overview-panel overview-classrooms');
+    const classHeading=node('div',null,classesPanel,'overview-section-heading');
+    node('h2','Your classrooms',classHeading).id='dashboardClassroomsHeading';
+    classesPanel.setAttribute('aria-labelledby','dashboardClassroomsHeading');
+    const manageClasses=action(classHeading,'Manage classes','classes');
+    manageClasses.classList.add('dashboard-manage-classes');
     const cards=node('div',null,classesPanel,'overview-class-grid');cards.id='teacherAllClassCards';const classOutputs=new Map();
     for(const classroom of visible){
         const card=node('article',null,cards,'overview-class-card');card.dataset.classId=classroom.id;
         const header=node('header',null,card,'room-card-heading');
-        node('span',classroom.name.trim().slice(0,1).toLocaleUpperCase(),header,'overview-class-emblem').setAttribute('aria-hidden','true');
+        const emblem=node('span',null,header,'overview-class-emblem');
+        addAccountIcon(emblem,iconPaths.classes);
         const identity=node('div',null,header,'room-card-identity');
-        node('h3',classroom.name,identity);
+        const section=gradeFiveSectionFromName(classroom.name);
+        if(section)node('span','Grade 5',identity,'dashboard-class-grade');
+        node('h3',section||classroom.name,identity);
         const stats=node('div',null,card,'room-stat-grid'),values={};for(const [key,label] of [['students','Students'],['goals','Class goals'],['reviews','Personal reviews']]){const stat=node('div',null,stats);stat.dataset.roomStat=key;values[key]=node('strong','—',stat);node('span',label,stat);}
         const footer=node('div',null,card,'dashboard-class-footer');
         const result=node('p','Loading classroom summary…',footer,'overview-class-summary');
@@ -4022,26 +4121,37 @@ function renderAllClassesDashboard(root) {
         const anyHelpError=[...attentionResults.values()].some(result=>result.unavailable);
         const anyHelpLimited=[...attentionResults.values()].some(result=>result.limited);
         students.textContent=anyMemberError?'—':String(userIds.size)+(memberLimited?'+':'');goals.textContent=anyGoalError?'—':String(goalCount+reviewCount)+(anyGoalLimited?'+':'');
-        scope.textContent='Snapshot: '+visible.length+' of '+active.length+' active '+(active.length===1?'class':'classes')+'.'+(partial?' A dash means the total could not load.':'')+(limited?' A plus sign means there may be more records.':'');
+        scope.textContent=(visible.length===active.length
+            ?'Showing all '+active.length+' active '+(active.length===1?'class':'classes')+'.'
+            :'Showing '+(groupStart+1)+'–'+(groupStart+visible.length)+' of '+active.length+' active classes.')
+            +(partial?' A dash means the total could not load.':'')+(limited?' A plus sign means there may be more records.':'');
         attentionCount.textContent=anyHelpError||anyHelpLimited?requests.length+' found':requests.length+' pending';
-        recapStatus.textContent=`Last seven days for ${visible.length} ${visible.length===1?'classroom':'classrooms'} in view. Follow-ups include older items still waiting.`+(partial||limited?' Counts cover the records loaded.':'');
+        attentionCount.dataset.tone=requests.length?'pending':anyHelpError||anyHelpLimited?'neutral':'clear';
+        recapStatus.textContent=`For the ${visible.length===1?'classroom':visible.length+' classrooms'} in view.`+(partial||limited?' Some counts may be incomplete.':'');
         weeklyGoals.sort((a,b)=>b.goal.updatedAt.toMillis()-a.goal.updatedAt.toMillis());
         weeklyExplanations.sort((a,b)=>b.reflection.submittedAt.toMillis()-a.reflection.submittedAt.toMillis());
         const latestGoal=weeklyGoals[0],latestExplanation=weeklyExplanations[0];
         const metrics=[
-            ['Class goals updated',weeklyGoals.length,'Open latest goal',latestGoal?route('assignments',latestGoal.classroom.id,{assignment:latestGoal.goal.id}):null],
-            ['Explanations submitted',weeklyExplanations.length,'Open latest class inbox',latestExplanation?route('students',latestExplanation.classroom.id,{followup:'explanation'}):null],
-            ['Follow-ups waiting',requests.length,'Review follow-ups',requests.length?'#overviewAttentionHeading':null]
+            ['goals','Class goals updated','Last 7 days',weeklyGoals.length,'Open latest goal',latestGoal?route('assignments',latestGoal.classroom.id,{assignment:latestGoal.goal.id}):null],
+            ['explanations','Explanations submitted','Last 7 days',weeklyExplanations.length,'Open class inbox',latestExplanation?route('students',latestExplanation.classroom.id,{followup:'explanation'}):null],
+            ['followups','Follow-ups waiting','All open follow-ups',requests.length,'Review follow-ups',requests.length?'#overviewAttentionHeading':null]
         ];
-        for(const [label,count,linkLabel,href] of metrics){
+        const recapIcons={goals:iconPaths.goals,explanations:navigationIcons.assignments,followups:iconPaths.responses};
+        for(const [kind,label,period,count,linkLabel,href] of metrics){
             const card=node('div',null,recapCards,'teacher-recap-card');
+            card.dataset.recap=kind;
+            card.dataset.pending=String(kind==='followups'&&count>0);
+            const icon=node('span',null,card,'teacher-recap-icon');
+            addAccountIcon(icon,recapIcons[kind]);
+            const copy=node('div',null,card,'teacher-recap-copy');
+            node('span',label,copy,'teacher-recap-label');
+            node('small',period,copy);
             node('strong',String(count),card);
-            node('span',label,card);
-            if(href)node('a',linkLabel,card,'overview-button').href=href;
+            if(href)node('a',linkLabel,card,'overview-button teacher-recap-action').href=href;
         }
         requests.sort((a,b)=>(requestTime(a)?.toMillis?.()||Infinity)-(requestTime(b)?.toMillis?.()||Infinity));
         attentionItems=requests;attentionLoaded=true;renderAttention();
-        pulseEvents=events.filter(event=>Number.isFinite(event.at?.toMillis?.())&&event.at.toMillis()<=Date.now()).sort((a,b)=>b.at.toMillis()-a.at.toMillis());pulseLoaded=true;renderPulse();if(partial)pulseStatus.textContent+=' Some sources could not load; refresh to retry.';
+        pulseEvents=events.filter(event=>Number.isFinite(event.at?.toMillis?.())&&event.at.toMillis()<=Date.now()).sort((a,b)=>b.at.toMillis()-a.at.toMillis());pulseLoaded=true;pulsePartial=partial;renderPulse();
       }catch{if(current()){for(const value of [students,goals])value.textContent='—';pulseCount.textContent='Unavailable';attentionCount.textContent='Unavailable';scope.textContent='Class totals could not load.';recapStatus.textContent='The recap could not load. Refresh to try again.';attentionList.replaceChildren();node('p','Refresh the dashboard to try again.',attentionList,'overview-empty');activityList.replaceChildren();node('li','Activity unavailable.',activityList,'overview-empty');for(const output of classOutputs.values())output.result.textContent='Summary unavailable.';button('Retry overview',attentionList,()=>renderAllClassesDashboard(root));}}
     };load();
 }
@@ -4122,7 +4232,7 @@ function renderDashboardActivity(results, batch, total) {
     results.forEach((result, index) => {
         if (result.status !== 'fulfilled') return;
         const report = result.value, member = batch[index];
-        const name = [report.profile?.firstName, report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ') || names.get(member.userId) || 'Student';
+        const name = [report.profile?.firstName,report.profile?.middleName,report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ') || names.get(member.userId) || 'Student';
         const signals = quizReviewSignals(report.attempts);
         const latest = new Map();
         for (const attempt of signals.attempts) {
@@ -4242,7 +4352,7 @@ function renderDashboardCheckins() {
             const report = result.status === 'fulfilled' ? result.value : null;
             const signals = report ? quizReviewSignals(report.attempts) : null;
             const row = node('article', null, signals?.review.length ? output : other, 'teacher-dashboard-entry');
-            const name = [report?.profile?.firstName, report?.profile?.lastName,report?.profile?.nameSuffix].filter(Boolean).join(' ') || names.get(member.userId) || 'Student account ' + member.userId.slice(-8);
+            const name = [report?.profile?.firstName,report?.profile?.middleName,report?.profile?.lastName,report?.profile?.nameSuffix].filter(Boolean).join(' ') || names.get(member.userId) || 'Student account ' + member.userId.slice(-8);
             node('strong', name, row);
             const supportLabel=quizSupportLabel(signals);row.dataset.state=supportLabel.state;
             node('span',supportLabel.label,row,'teacher-result-label');
@@ -4999,7 +5109,9 @@ function updateJoinBadge() {
             : counts.includes(undefined) ? 'Some requests could not load. Open the inbox to check.'
             : total === 1 ? '1 student is waiting to join.'
             : total ? total + ' students are waiting to join.' : 'No students are waiting to join.';
-        dashboardStatus.closest('.dashboard-join-summary').dataset.waiting = String(total > 0);
+        const summary=dashboardStatus.closest('.dashboard-join-summary');
+        summary.dataset.waiting=String(total>0);
+        summary.querySelector('a').textContent=total?'Review requests':'Open join requests';
     }
     if (routeName === 'classes' && !classroomDetailPage) {
         for (const [id, count] of joinCounts) {
@@ -6097,7 +6209,7 @@ function renderRoster() {
                 const generation=epoch,classId=selected;
                 const report=await loadIndividualLearningReport(classId,member.userId);
                 if(generation!==epoch||detail!==currentClass)return;
-                const name=[report.profile?.firstName,report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ')||studentName||'Student';
+                const name=[report.profile?.firstName,report.profile?.middleName,report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ')||studentName||'Student';
                 names.set(member.userId,name);
                 if(showProgress){
                     if(report.profile)rosterAvatarIds.set(member.userId,report.profile.avatarId||null);
@@ -6520,7 +6632,7 @@ async function renderReport(name, report, returnURL=null) {
             const fresh=await loadTeacherStudent(classId,report.userId);
             await checkReportAccess();
             if(generation!==epoch||selected!==classId||!root.isConnected||!root.querySelector('.teacher-report-exports')?.isSameNode(actions))return;
-            const rows=learningReportRows({studentName:[fresh.profile?.firstName,fresh.profile?.lastName,fresh.profile?.nameSuffix].filter(Boolean).join(' ')||name,className,report:fresh,missions});
+            const rows=learningReportRows({studentName:[fresh.profile?.firstName,fresh.profile?.middleName,fresh.profile?.lastName,fresh.profile?.nameSuffix].filter(Boolean).join(' ')||name,className,report:fresh,missions});
             if(kind==='csv')downloadLearningReport(rows);else printLearningReport(rows);
         },'Learning report prepared from freshly loaded records.');
         if(hasPremiumTools()) {
@@ -8428,26 +8540,32 @@ async function clearWorkspace() {
 }
 window.addEventListener('pagehide', clearWorkspace);
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-onAuthStateChanged(auth, async user => {
-    (await clearWorkspace());
-    if (!user) return;
-    task(async () => {
-        const generation = epoch;
+async function initializeTeacherPlan(user,generation) {
         const planClient = await import('./teacher-plan-client.js').catch(()=>null);
         const plan = await planClient?.loadTeacherPlan().catch(()=>null);
         if (generation !== epoch || auth.currentUser !== user) return;
         teacherPlan = plan;
-        planLink.hidden = !plan?.enabled;
+        // Keep the recovery page reachable when the initial read fails.
+        planLink.hidden = plan?.enabled === false;
+        stopTeacherPlanWatch?.();
+        stopTeacherPlanWatch=null;
         renderDashboardPlanNotice();schedulePlanNotice();
-        if(plan?.enabled&&['overview','settings'].includes(routeName)){
+        if(plan?.enabled&&['overview','settings','classes','students'].includes(routeName)){
             stopTeacherPlanWatch=planClient.watchTeacherPlan(next=>{
-                if(generation!==epoch||planRequestInProgress||JSON.stringify(next)===JSON.stringify(teacherPlan))return;
+                if(generation!==epoch||auth.currentUser!==user||planRequestInProgress||JSON.stringify(next)===JSON.stringify(teacherPlan))return;
                 teacherPlan=next;
                 planLink.hidden=!next?.enabled;
-                renderDashboardPlanNotice();schedulePlanNotice();
-                if(routeName==='settings'&&location.hash==='#teacher-plan')void renderMyPlan();
+                syncPlanControls();schedulePlanNotice();
             },{hostedTest:plan.hostedTest});
         }
+}
+onAuthStateChanged(auth, async user => {
+    (await clearWorkspace());
+    if (!user || auth.currentUser!==user) return;
+    task(async () => {
+        const generation = epoch;
+        await initializeTeacherPlan(user,generation);
+        if(generation!==epoch||auth.currentUser!==user)return;
         if (routeName === 'settings') {
             workspaceReady = true;
             renderTeacherAccount();
@@ -8508,7 +8626,7 @@ onAuthStateChanged(auth, async user => {
                     const generation=epoch,classId=selected,currentClass=detail;
                     const report=await loadIndividualLearningReport(classId,reportStudent);
                     if(generation!==epoch||detail!==currentClass)return;
-                    const studentName=[report.profile?.firstName,report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ')||names.get(reportStudent)||'Student';
+                    const studentName=[report.profile?.firstName,report.profile?.middleName,report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ')||names.get(reportStudent)||'Student';
                     await renderReport(studentName,report,reportReturnDestination(classId,reportStudent,reportParams));
                 });
             }else{

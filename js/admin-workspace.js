@@ -973,14 +973,24 @@ async function overview(){
         const work=text('section','',host,'admin-work-queue');
         const workTitle=text('h2',dashboard?'Teacher application queue':'Teacher review queue',work);workTitle.id='adminWorkQueueTitle';work.setAttribute('aria-labelledby',workTitle.id);
         const workCards=text('div','',work,'admin-work-queue-cards');
-        for(const [group,label,hint] of [
-            ['ready','Review applications','Check teaching details and record a decision.'],
-            ['activation','Activate approved teachers','Grant access to the teacher dashboard.'],
-            ['email','Waiting for email confirmation','The teacher needs to confirm their email.']
+        for(const [group,label,hint,iconPath] of [
+            ['ready','Review applications','Check teaching details and record a decision.','M8 4H5v17h14V4h-3M8 2h8v5H8zM8 12h8M8 16h6'],
+            ['activation','Activate approved teachers','Give approved teachers access to their dashboard.','m12 22 7-4V6l-7-4-7 4v12l7 4Zm-4-10 3 3 5-6'],
+            ['email','Awaiting email confirmation','Waiting for teachers to verify their email.','M3 5h18v14H3zM3 6l9 7 9-7']
         ]){
             const {count,more}=result.workQueue[group];
             const card=text('button','',workCards,'admin-work-queue-card');card.type='button';card.dataset.workCategory=group;
             card.dataset.hasItems=String(count>0);
+            if(dashboard){
+                const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+                icon.setAttribute('viewBox','0 0 24 24');
+                icon.setAttribute('aria-hidden','true');
+                icon.classList.add('admin-dashboard-queue-icon');
+                const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+                path.setAttribute('d',iconPath);
+                icon.append(path);
+                card.append(icon);
+            }
             text('strong',dashboard?label:applicationGroupLabels[group],card,'admin-work-queue-label');
             text('span',count+(more&&count?'+':''),card,'admin-work-queue-count');
             text('small',hint,card,'admin-work-queue-hint');
@@ -995,10 +1005,10 @@ async function overview(){
         const applications=text('section','',host);applications.className='admin-pending-panel';
         const queueHeading=text('header','',applications,'admin-pending-heading');const queueTitle=text('h2',dashboard?'Pending teacher accounts':'Teacher accounts awaiting approval',queueHeading);
         const queueIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');queueIcon.setAttribute('viewBox','0 0 24 24');queueIcon.setAttribute('aria-hidden','true');queueIcon.innerHTML='<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5v2"/>';queueTitle.prepend(queueIcon);
-        text('p',dashboard?'Check where a teacher is in the application process.':'Open a teacher’s row to continue from the stage shown.',applications,'admin-queue-scope');
+        if(!dashboard)text('p','Open a teacher’s row to continue from the stage shown.',applications,'admin-queue-scope');
         if(!result.teacherQueue.length){
-            const empty=text('div','',applications,'admin-queue-empty');text('strong','No teachers awaiting approval in this snapshot',empty);
-            text('p','Use Refresh in the top bar to check for new requests.',empty,'teacher-note');
+            const empty=text('div','',applications,'admin-queue-empty');text('strong','No pending teacher accounts',empty);
+            text('p','New applications will appear here when you refresh.',empty,'teacher-note');
         }
         for(const application of result.teacherQueue.slice(0,dashboard?3:5)){
             const name=application.legalName?.trim()||'Teacher application';

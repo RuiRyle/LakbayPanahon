@@ -435,8 +435,7 @@
         if (tip.textContent !== nextTip) {
             tip.textContent = nextTip;
             const portrait = tip.closest('.mission-bayani')?.querySelector('img');
-            if (!card.hidden && document.getElementById('missionMotionToggle')?.getAttribute('aria-pressed') !== 'true' &&
-                !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+            if (!card.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
                 !document.body.classList.contains('lakbay-reduce-motion')) {
                 portrait?.animate([{ translate: '0 0' }, { translate: '0 -3px' }, { translate: '0 0' }],
                     { duration: 260, easing: 'ease-out' });
@@ -544,12 +543,5 @@
             if (!completion.hidden) animateArrival(completion);
         }).observe(completion,{attributes:true,attributeFilter:['hidden']});
     }
-    const toggle=document.getElementById('missionMotionToggle');
-    toggle.addEventListener('click',()=>{
-        const paused=toggle.getAttribute('aria-pressed')!=='true';
-        toggle.setAttribute('aria-pressed',String(paused));
-        toggle.textContent=paused?'Animate mascot':'Pause mascot';
-        if(paused)document.querySelector('.mission-bayani img')?.getAnimations().forEach(animation=>animation.cancel());
-    });
     render();
 })();

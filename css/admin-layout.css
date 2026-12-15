@@ -1076,3 +1076,245 @@ body.admin-workspace.lakbay-theme[data-admin-page="accounts"] #admin-main #admin
     .admin-workspace.lakbay-theme #adminEnvironment .administration-platform dl > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
+
+/* Admin dashboard */
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-welcome {
+    border: 1px solid #7b765e;
+    border-radius: 18px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: clamp(20px, 3.3vw, 38px);
+    background: linear-gradient(90deg, #102939 4%, #112c3bf5 42%, #12354387 100%),
+        linear-gradient(0deg, #0c2537a3, transparent 65%),
+        var(--desk-coast) right center / cover #173c4b;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-welcome::before,
+body[data-admin-page="overview"] .admin-welcome-landscape { display: none; }
+
+body[data-admin-page="overview"] .admin-welcome .admin-hero-copy {
+    max-inline-size: 100%;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-welcome h1 {
+    color: #faf1df;
+    font-size: clamp(1.8rem, 3.1vw, 3rem);
+    line-height: 1.1;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-welcome p {
+    color: #d0e1e8;
+    font-size: .96rem;
+    line-height: 1.55;
+}
+
+body[data-admin-page="overview"] .admin-welcome .workspace-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+    margin-top: .9rem;
+}
+
+body[data-admin-page="overview"] .admin-welcome .workspace-hero-actions a {
+    min-height: 44px;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main :is(.admin-work-queue h2,.admin-pending-heading h2,.admin-activity-heading h2) {
+    color: #f1efe6;
+    font: 700 clamp(1.18rem, 2vw, 1.5rem) / 1.25 var(--desk-title, Georgia);
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card {
+    --queue-accent: #f0d49a;
+    display: grid;
+    grid-template-columns: 2.45rem minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    gap: .45rem .6rem;
+    padding: .9rem;
+    min-height: 0;
+    align-items: center;
+    align-content: start;
+    border: 1px solid #4a6f7e;
+    border-block-start-color: color-mix(in srgb, var(--queue-accent) 48%, #345363);
+    border-radius: 12px;
+    background: radial-gradient(ellipse at 0 0, #285059 0%, transparent 82%), #132e40;
+    color: #edf2ed;
+    box-shadow: inset 0 1px #ffffff0c;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card[data-work-category="activation"] {
+    --queue-accent: #b5dfce;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card[data-work-category="email"] {
+    --queue-accent: #bad9e8;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card[data-has-items="true"] {
+    border-color: color-mix(in srgb, var(--queue-accent) 55%, #345363);
+    box-shadow: inset 0 2px color-mix(in srgb, var(--queue-accent) 50%, transparent);
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card[data-work-category="ready"][data-has-items="true"] {
+    background: radial-gradient(ellipse at 0 0, #5a4b325c, transparent 80%), #173243;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card:is(:hover, :focus-visible) {
+    border-color: var(--queue-accent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--queue-accent) 24%, transparent), 0 5px 14px #07182454;
+    background-color: #1a3949;
+}
+
+.admin-work-queue-card .admin-dashboard-queue-icon {
+    grid-area: 1 / 1;
+    width: 2.35rem;
+    height: 2.35rem;
+    padding: .52rem;
+    fill: none;
+    stroke: var(--queue-accent);
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    border-radius: 9px;
+    border: 1px solid color-mix(in srgb, var(--queue-accent) 35%, #284657);
+    background: #102939;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-count {
+    grid-area: 1 / 2;
+    color: var(--queue-accent);
+    font-size: clamp(1.7rem, 3vw, 2.15rem);
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-arrow {
+    grid-area: 1 / 3;
+    align-self: center;
+    border-color: #68899675;
+    background: #1e4050;
+    color: var(--queue-accent);
+}
+
+body[data-admin-page="overview"] .admin-work-queue-card .admin-work-queue-label {
+    grid-area: 2 / 1 / auto / -1;
+    margin-top: .15rem;
+    font-size: .95rem;
+    line-height: 1.35;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-hint {
+    grid-area: 3 / 1 / auto / -1;
+    color: #c8dce6;
+    font-size: .81rem;
+    line-height: 1.5;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-overview-grid > :is(.admin-pending-panel, .admin-decision-preview) {
+    padding: clamp(15px, 2.1vw, 24px);
+}
+
+body[data-admin-page="overview"] .admin-overview-grid :is(.admin-queue-empty,.admin-activity-empty) {
+    border: 1px solid #4f738185;
+    border-radius: 12px;
+    background: #102b3c;
+    margin: .8rem 0 0;
+    padding: 1rem;
+    text-align: start;
+    justify-items: start;
+}
+
+body[data-admin-page="overview"] .admin-overview-grid :is(.admin-queue-empty,.admin-activity-empty) strong {
+    color: #e7f0ed;
+    font-size: .95rem;
+}
+
+body[data-admin-page="overview"] .admin-overview-grid :is(.admin-queue-view-all,.admin-activity-view-all) {
+    color: #f0d69f;
+    text-underline-offset: .2em;
+}
+
+@media (max-width: 760px) {
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-welcome {
+        background: linear-gradient(90deg, #102939f7, #112c3b9e),
+            var(--desk-coast) 68% center / cover #173c4b;
+    }
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card {
+        grid-template-columns: 2.35rem minmax(0, 1fr) auto 1.75rem;
+        grid-template-rows: auto auto;
+        column-gap: .6rem;
+    }
+    body[data-admin-page="overview"] .admin-work-queue-card .admin-dashboard-queue-icon { grid-area: 1 / 1 / 3 / 2; }
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-count { grid-area: 1 / 3 / 3 / 4; }
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-arrow { grid-area: 1 / 4 / 3 / 5; }
+    body[data-admin-page="overview"] .admin-work-queue-card .admin-work-queue-label { grid-area: 1 / 2; margin: 0; }
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-hint { grid-area: 2 / 2; }
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-welcome {
+    background: linear-gradient(90deg, #102939 9%, #112c3bfa 43%, #123543a8 100%),
+        var(--desk-coast) right center / cover #173c4b;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    justify-items: start;
+    inline-size: fit-content;
+    row-gap: .35rem;
+    column-gap: 1rem;
+    margin-top: 1.05rem;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions .admin-hero-action {
+    grid-column: 1 / -1;
+    text-align: start;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :is(.workspace-hero-secondary, .system-dashboard-action) {
+    min-height: 44px;
+    height: auto;
+    margin: 0;
+    padding: .35rem 0;
+    border: 0;
+    background: transparent;
+    color: #d7e7eb;
+    box-shadow: none;
+    text-decoration: underline;
+    text-decoration-color: #88a6ae;
+    text-underline-offset: .22em;
+    white-space: normal;
+    text-align: start;
+    transform: none;
+    translate: none;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :is(.workspace-hero-secondary, .system-dashboard-action):hover {
+    color: #f7d89e;
+    background: transparent;
+    outline: none;
+}
+
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :focus-visible {
+    outline: 2px solid #f7d89e;
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-welcome {
+        background: linear-gradient(90deg, #102939f7 18%, #112c3bd1),
+            var(--desk-coast) 72% center / cover #173c4b;
+    }
+
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 0;
+    }
+    body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions .admin-hero-action {
+        margin-bottom: .3rem;
+    }
+}

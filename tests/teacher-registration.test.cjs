@@ -7,7 +7,7 @@ function fixture(){
  const form=field('teacherRegisterForm'),button=field('submit');form.querySelector=()=>button;form.reset=()=>{};
  for(const [id,value]of Object.entries({teacherFirstName:' Ana ',teacherMiddleName:'',teacherLastName:' Cruz ',teacherNameSuffix:'',teacherEmail:'teacher@example.com',teacherPassword:'secret123',teacherConfirmPassword:'secret123'}))field(id,value);
  field('teacherTerms').checked=true;field('teacherRegisterMessage');field('teacherRegistrationContinue').hidden=true;
- const context=vm.createContext({auth,db:{},console:{log(){},error(){}},window:{},
+ const context=vm.createContext({watchMaintenance(){},maintenanceActive:async()=>false,auth,db:{},console:{log(){},error(){}},window:{},
   document:{body:{dataset:{}},getElementById:id=>elements.get(id)||null,querySelectorAll:()=>[],addEventListener:(name,fn)=>{if(name==='DOMContentLoaded')fn();}},
   browserLocalPersistence:{},browserSessionPersistence:{kind:'session'},setPersistence:async()=>{calls.push('persistence');if(state.persistenceFailure)throw Error('Storage blocked');},
   createUserWithEmailAndPassword:async(_,email)=>{calls.push('create');const user={uid:'teacher',email};auth.currentUser=user;return{user};},

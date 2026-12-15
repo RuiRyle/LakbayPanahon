@@ -13,6 +13,7 @@ async function initializeUsernameSignup() {
     const username = byId('studentSignupUsername');
     const question = byId('studentRecoveryQuestion');
     const answer = byId('studentRecoveryAnswer');
+    const answerToggle = byId('studentRecoveryAnswerToggle');
     const password = byId('studentPassword');
     const confirmation = byId('studentConfirmPassword');
     const notice = byId('studentRegisterMessage');
@@ -33,20 +34,33 @@ async function initializeUsernameSignup() {
     byId('studentSignupPrivacy').textContent =
         'We save your name, username and learning progress. Your teacher can see your class activity. We use your parent or guardian’s email, if you add it, to help you get back into your account. Keep your password and recovery answer private.';
 
+    function hideAnswer() {
+        answer.type = 'password';
+        answerToggle.setAttribute('aria-label', 'Show recovery answer');
+    }
+
     function syncRecovery() {
         const usesEmail = !email.disabled && Boolean(email.value.trim());
         byId('studentRecoveryQuestionGroup').hidden = usesEmail;
         byId('studentGuardianStatus').hidden = !usesEmail;
         question.required = answer.required = !usesEmail;
         question.disabled = usesEmail;
-        answer.disabled = usesEmail || !question.value;
+        answerToggle.disabled = answer.disabled = usesEmail || !question.value;
         if (usesEmail) question.value = '';
-        if (answer.disabled) answer.value = '';
+        if (answer.disabled) {
+            answer.value = '';
+            hideAnswer();
+        }
     }
     email.addEventListener('input', syncRecovery);
     question.addEventListener('change', () => {
         answer.value = '';
+        hideAnswer();
         syncRecovery();
+    });
+    form.addEventListener('reset', () => {
+        hideAnswer();
+        queueMicrotask(syncRecovery);
     });
     syncRecovery();
 

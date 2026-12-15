@@ -104,7 +104,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
  check(!storyExplore.classList.contains('lesson-shelved')&&storyText.classList.contains('lesson-shelved'),'Continue did not reveal only the clue activity');
  check(flowNext.disabled,'Clue activity can be skipped before exploration');
  check(document.getElementById('missionBayaniTip').textContent.includes('Open each clue'),'Bayani did not use real mission requirements');
- const motion=document.getElementById('missionMotionToggle');motion.click();check(document.querySelector('.mission-bayani img').src.includes('bayani-explorer-still.svg'),'Mascot pause failed');motion.click();
+ check(!document.getElementById('missionMotionToggle')&&document.querySelector('.mission-bayani img')?.src.includes('bayani-explorer-still.svg'),'Bayani remains visible without a pause option');
  [...storyExploreChoices.querySelectorAll('button')].forEach(button=>button.click());
  await tick();check(!flowNext.disabled,'Clue completion did not enable Continue');
  flowBack.click();await tick();check(!storyText.classList.contains('lesson-shelved'),'Back did not restore reading');

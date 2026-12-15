@@ -189,3 +189,779 @@ body[data-teacher-page="overview"] .dashboard-workspace .dashboard-open-class:ho
     .dashboard-workspace .dashboard-join-summary { grid-template-columns: auto minmax(0, 1fr); }
     .dashboard-workspace .dashboard-join-summary a { grid-column: 2; justify-self: start; }
 }
+
+/* Give the welcome, statistics, and working panels distinct visual roles. */
+body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .teacher-overview-home .overview-hero {
+    position: relative;
+    isolation: isolate;
+    min-height: clamp(230px, 21vw, 300px);
+    display: grid;
+    align-items: center;
+    background:
+        linear-gradient(90deg, #0e2937 4%, #102c38f2 30%, #102c38a1 54%, #102c3808 88%),
+        linear-gradient(0deg, #0b1f2e8c, transparent 56%),
+        var(--desk-coast) right 50% / cover #102c38;
+    box-shadow: 0 16px 32px #07162155, inset 0 1px #f2d9a329;
+}
+
+.teacher-overview-home .overview-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(ellipse at 4% 0%, #7ca98f32, transparent 57%);
+    pointer-events: none;
+}
+
+.teacher-overview-home .workspace-hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem .85rem;
+    margin-bottom: 1rem;
+}
+
+.teacher-overview-home .workspace-hero-meta .workspace-hero-date {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    width: fit-content;
+    padding: .36rem .65rem;
+    margin: 0;
+    border: 1px solid #d7bc8252;
+    border-radius: 999px;
+    background: #0e2937b3;
+    color: #f7dfa9;
+    font-size: .84rem;
+}
+
+.teacher-overview-home .workspace-hero-date svg {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.teacher-overview-home .workspace-hero-copy {
+    min-width: 0;
+    max-width: 49rem;
+    overflow-wrap: anywhere;
+}
+
+body.teacher-workspace[data-role="teacher"][data-teacher-page="overview"] .teacher-overview-home .overview-hero .workspace-hero-copy h1 {
+    max-width: 29ch;
+    font-size: clamp(1.9rem, 3.5vw, 3.2rem);
+    text-wrap: pretty;
+}
+
+.teacher-overview-home .workspace-hero-salutation {
+    display: block;
+    margin-block-end: .3rem;
+    color: #f7dda4;
+    font: 650 clamp(.95rem, 1.5vw, 1.14rem) / 1.4 var(--lp-font-ui, system-ui);
+}
+
+.teacher-overview-home .workspace-hero-name {
+    display: block;
+    max-inline-size: 20ch;
+}
+
+.teacher-overview-home .workspace-hero-actions .overview-button.is-primary::after {
+    content: "\2192" / "";
+    margin-inline-start: .45rem;
+    transition: translate 180ms ease;
+}
+
+.teacher-overview-home .workspace-hero-actions .overview-button.is-primary:is(:hover, :focus-visible)::after {
+    translate: .18rem;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-metric {
+    --metric-accent: #f1d499;
+    --metric-tint: #584c34;
+    gap: .35rem;
+    padding: clamp(.9rem, 2vw, 1.45rem);
+    overflow-wrap: anywhere;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-metric[data-metric="students"] {
+    --metric-accent: #bce6d2;
+    --metric-tint: #29534c;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-metric[data-metric="goals"] {
+    --metric-accent: #c6e1f4;
+    --metric-tint: #2b4d66;
+}
+
+body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .dashboard-workspace .overview-metric {
+    display: grid;
+    align-content: start;
+    background: radial-gradient(ellipse at 0 0, var(--metric-tint), transparent 72%), #142e40;
+    border-block-start-color: color-mix(in srgb, var(--metric-accent) 53%, #173749);
+    border-radius: 15px;
+}
+
+.dashboard-workspace .overview-metric-heading {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-metric .overview-metric-icon {
+    flex: 0 0 auto;
+    inline-size: 2.15rem;
+    block-size: 2.15rem;
+    background: #0d2636a3;
+    border-color: color-mix(in srgb, var(--metric-accent) 33%, transparent);
+}
+
+body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .dashboard-workspace .overview-metric strong {
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(1.9rem, 3.4vw, 2.65rem);
+    margin: .35rem 0 0;
+    line-height: 1.1;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-metric small {
+    color: #c4d6df;
+    font-size: .83rem;
+    line-height: 1.4;
+}
+
+@media (max-width: 700px) {
+    body[data-teacher-page="overview"] .dashboard-workspace .overview-metric {
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: .8rem;
+        align-items: center;
+    }
+    body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .dashboard-workspace .overview-metric strong {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        margin: 0;
+    }
+    .dashboard-workspace .overview-metric small { padding-inline-start: 2.8rem; }
+}
+
+body.teacher-workspace.lakbay-theme #teacher-main .dashboard-workspace .overview-attention {
+    border-color: #8a7959;
+    background: radial-gradient(ellipse at 0 0, #e6c68013, transparent 65%), linear-gradient(145deg, #183746, #10293b 75%);
+}
+
+.dashboard-workspace .overview-class-emblem {
+    flex-shrink: 0;
+    border-radius: 13px;
+    background: linear-gradient(145deg, #425650, #243e46);
+    color: #f2d59a;
+}
+
+.dashboard-workspace .overview-class-emblem svg {
+    width: 1.35rem;
+    height: 1.35rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.dashboard-workspace .overview-class-summary[data-pending="true"] {
+    color: #ffe0a3;
+}
+
+.dashboard-workspace .room-stat-grid {
+    border-block-color: #abcac32c;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-workspace .dashboard-open-class::after {
+    transition: transform 180ms ease;
+}
+.dashboard-workspace .dashboard-open-class:is(:hover, :focus-visible)::after {
+    transform: translateX(.16rem);
+}
+
+.teacher-overview-home :is(a, button, select):focus-visible {
+    outline: 2px solid #f3d393;
+    outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+    body.teacher-workspace.lakbay-theme[data-role="teacher"][data-teacher-page="overview"] .teacher-overview-home .overview-hero {
+        min-height: 230px;
+        padding: clamp(1.15rem, 5vw, 1.7rem);
+        background: linear-gradient(90deg, #102c38f5, #102c38b5 58%, #102c385e),
+            var(--desk-coast) 65% 55% / cover #102c38;
+    }
+    .teacher-overview-home .workspace-hero-copy .workspace-hero-actions {
+        margin-top: 1rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-workspace .dashboard-open-class::after,
+    .teacher-overview-home .workspace-hero-actions .overview-button.is-primary::after { transition: none; }
+}
+.lakbay-reduce-motion .dashboard-workspace .dashboard-open-class::after { transition: none; }
+.lakbay-reduce-motion .teacher-overview-home .workspace-hero-actions .overview-button.is-primary::after { transition: none; }
+
+/* Keep the dashboard inbox readable in both quiet and busy classrooms. */
+.dashboard-workspace .overview-attention > .overview-panel-heading:first-child {
+    margin: 0 0 1rem;
+}
+
+.dashboard-workspace .dashboard-join-summary {
+    padding: .9rem;
+    background: #0f2a3b;
+    border-color: #416575;
+}
+
+.dashboard-workspace .dashboard-join-summary[data-waiting="true"] {
+    background: linear-gradient(120deg, #3a4134, #153345);
+    border-color: #a68c58;
+}
+
+.dashboard-workspace .dashboard-join-copy h3,
+.dashboard-workspace .dashboard-response-title {
+    color: #f2eee3;
+    font: 700 1rem / 1.35 var(--lp-font-ui, system-ui);
+    letter-spacing: normal;
+}
+
+.dashboard-workspace .dashboard-join-copy p {
+    margin-top: .2rem;
+    color: #c7dbe4;
+    font-size: .82rem;
+    line-height: 1.5;
+}
+
+.dashboard-workspace .dashboard-join-summary[data-waiting="true"] a {
+    background: #f2d392;
+    color: #132c3b;
+    border-color: #f2d392;
+}
+
+.dashboard-workspace .dashboard-response-heading {
+    margin: 1.15rem 0 .7rem;
+    padding-top: 1rem;
+    border-top: 1px solid #52758560;
+}
+
+.dashboard-workspace .dashboard-response-title {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+}
+
+.dashboard-workspace :is(.dashboard-response-title, .dashboard-followup-empty-icon) svg {
+    width: 1.12rem;
+    height: 1.12rem;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.dashboard-workspace .dashboard-response-title svg { color: #a6d2cd; }
+
+.dashboard-workspace .overview-count-pill[data-tone="clear"] {
+    background: #1b3c41;
+    border-color: #467270;
+    color: #c4e3d5;
+}
+
+.dashboard-workspace .dashboard-followup-empty {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    padding: .8rem .9rem;
+    border: 1px solid #42636d;
+    border-radius: 12px;
+    background: #0d2938;
+    color: #e2eee6;
+}
+
+.dashboard-workspace .dashboard-followup-empty-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    color: #c0e5d4;
+    background: #224a47;
+}
+
+.dashboard-workspace .dashboard-followup-empty strong { font-size: .88rem; }
+.dashboard-workspace .dashboard-followup-empty p {
+    margin: .18rem 0 0;
+    color: #b8d0dc;
+    font-size: .8rem;
+}
+
+.dashboard-workspace .overview-attention .attention-full-inboxes {
+    margin-block: .75rem 0;
+    padding: .55rem .75rem;
+    border: 1px solid #4e7281;
+    border-radius: 10px;
+    background: #102c3e;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .attention-card-footer .attention-action {
+    border-color: #af9564;
+    background: #4d4939;
+    color: #ffe4ad;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .attention-card-footer .attention-action:hover {
+    background: #625639;
+}
+
+.dashboard-workspace .overview-classrooms .overview-section-heading {
+    align-items: center;
+    gap: .7rem 1rem;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-section-heading > .dashboard-manage-classes {
+    width: auto;
+    min-height: 44px;
+    padding: .45rem .7rem;
+    border-color: #527281;
+    border-radius: 8px;
+    background: #122f40;
+    color: #dbe9ee;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-class-card {
+    display: grid;
+    gap: .8rem;
+    border-color: #527676;
+    border-radius: 14px;
+    background: radial-gradient(ellipse at 0 0, #315650, transparent 85%), #143142;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-class-card:hover {
+    border-color: #9b9469;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .room-card-heading {
+    align-items: center;
+    gap: .7rem;
+    margin: 0;
+}
+
+.dashboard-workspace .dashboard-class-grade {
+    display: block;
+    margin-bottom: .15rem;
+    color: #d7d8ad;
+    font-size: .73rem;
+    font-weight: 700;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .room-card-identity h3 {
+    margin: 0;
+    color: #f6f3e8;
+    font: 700 clamp(1.08rem, 2vw, 1.42rem) / 1.26 var(--desk-title, Georgia);
+    overflow-wrap: anywhere;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-class-card .room-stat-grid {
+    gap: 0;
+    margin: 0;
+    padding: .65rem .25rem;
+    border: 1px solid #597a7c80;
+    border-radius: 10px;
+    background: #0c2636a1;
+}
+
+.dashboard-workspace .overview-class-card .room-stat-grid > div {
+    gap: .24rem;
+    padding-inline: .5rem;
+    text-align: center;
+}
+
+.dashboard-workspace .overview-class-card .room-stat-grid strong {
+    color: #f3d69a;
+    font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+}
+
+.dashboard-workspace .overview-class-card .room-stat-grid span {
+    color: #ccdde4;
+    font-size: .74rem;
+    line-height: 1.3;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .dashboard-class-footer .overview-class-summary {
+    flex-basis: 8.5rem;
+    min-height: 0;
+    margin: 0;
+    padding-inline-start: .58rem;
+    font-size: .8rem;
+    line-height: 1.45;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .dashboard-class-footer .dashboard-open-class {
+    min-height: 44px;
+    margin-inline-start: auto;
+    border-color: #b59d65;
+    background: #3b4940;
+    color: #ffe2a6;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .dashboard-class-footer .dashboard-open-class:hover {
+    border-color: #f1d59c;
+    background: #48574a;
+}
+
+.dashboard-workspace .overview-activity .pulse-heading { margin: 0; }
+.dashboard-workspace .overview-activity .pulse-count[hidden],
+.dashboard-workspace .overview-activity .pulse-status:empty { display: none; }
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-filters {
+    margin: .9rem 0 1rem;
+    gap: .4rem;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-filters button {
+    min-height: 44px;
+    padding-inline: .85rem;
+    border-radius: 8px;
+}
+
+.dashboard-workspace .overview-activity .pulse-day {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    margin: .8rem 0 .35rem;
+    color: #d9d6c1;
+    font-size: .8rem;
+    letter-spacing: .035em;
+}
+
+.dashboard-workspace .overview-activity .pulse-day::after {
+    content: '';
+    height: 1px;
+    flex: 1;
+    background: #496b7c;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-timeline > .pulse-event,
+.dashboard-workspace .dashboard-activity-empty {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: .75rem;
+    padding: .8rem;
+    margin-block: .45rem;
+    border: 1px solid #466574;
+    border-radius: 11px;
+    background: #102a3c;
+}
+
+.dashboard-workspace .dashboard-activity-empty strong { color: #ebeee7; }
+.dashboard-workspace .dashboard-activity-empty p {
+    margin: .2rem 0 0;
+    color: #bcd3dd;
+    font-size: .85rem;
+    line-height: 1.5;
+}
+
+.dashboard-workspace .dashboard-activity-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .2rem .6rem;
+}
+
+.dashboard-workspace .dashboard-activity-kind {
+    color: #aed9cf;
+    font-size: .8rem;
+    font-weight: 650;
+}
+
+.dashboard-workspace .pulse-event[data-kind="teaching"] .dashboard-activity-kind { color: #b9d7ee; }
+.dashboard-workspace .pulse-event[data-kind="announcement"] .dashboard-activity-kind { color: #f0d49b; }
+
+.dashboard-workspace .dashboard-activity-meta time {
+    color: #bed1db;
+    white-space: nowrap;
+    font-size: .76rem;
+    font-variant-numeric: tabular-nums;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-event-copy > strong {
+    margin: .24rem 0 .16rem;
+    color: #f3f0e7;
+    font-size: 1rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-event .pulse-event-link {
+    min-height: 44px;
+    margin-top: .15rem;
+    font-size: .8rem;
+    color: #f5d99d;
+    text-decoration: none;
+}
+
+.dashboard-workspace .pulse-event .pulse-event-link::after {
+    content: "\2192" / "";
+    margin-inline-start: .4rem;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .pulse-event .pulse-event-link:is(:hover, :focus-visible) {
+    text-decoration: underline;
+}
+
+/* Use a continuous timeline on wider screens and keep the row content compact. */
+body.teacher-workspace.lakbay-theme #teacher-main .dashboard-workspace .overview-activity {
+    background: radial-gradient(ellipse at 100% 0, #28545a80, transparent 63%), #112d3e;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-filters {
+    padding: .3rem;
+    border: 1px solid #6282905c;
+    border-radius: 12px;
+    background: #0c2432;
+    width: fit-content;
+    max-width: 100%;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-filters button {
+    border-color: transparent;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-filters button[aria-pressed="true"] {
+    border-color: #e7cc91;
+    background: #efd9a1;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-timeline > .pulse-event {
+    --activity-accent: #aee0cd;
+    position: relative;
+    isolation: isolate;
+    gap: .95rem;
+    margin: 0;
+    padding: .45rem 0 .55rem;
+    border: 0;
+    background: transparent;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .pulse-timeline > .pulse-event[data-kind="teaching"] {
+    --activity-accent: #bbd9f4;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .pulse-timeline > .pulse-event[data-kind="announcement"] {
+    --activity-accent: #f3d599;
+}
+
+.dashboard-workspace .pulse-event:has(+ .pulse-event)::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inline-size: 1px;
+    inset-block: 1.8rem -.75rem;
+    inset-inline-start: 1.25rem;
+    background: #527687;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-event .pulse-icon {
+    inline-size: 2.55rem;
+    block-size: 2.55rem;
+    border-color: color-mix(in srgb, var(--activity-accent) 38%, #335660);
+    background: #173745;
+    color: var(--activity-accent);
+}
+
+.dashboard-workspace .overview-activity .pulse-event-copy {
+    min-width: 0;
+    padding: .72rem .9rem;
+    background: linear-gradient(110deg, #214251, #163343 72%);
+    border: 1px solid #486b79;
+    border-radius: 12px;
+}
+
+.dashboard-workspace .dashboard-activity-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .1rem .7rem;
+    flex-wrap: wrap;
+}
+
+.dashboard-workspace .dashboard-activity-footer .pulse-class-label {
+    margin: 0;
+    color: #bfd4dc;
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-event .pulse-event-link {
+    margin: 0;
+    padding-inline: .55rem;
+    border-radius: 7px;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-event .pulse-event-link:hover {
+    background: #524e38;
+}
+
+.dashboard-workspace .dashboard-activity-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: .65rem;
+    margin-bottom: 1rem;
+}
+
+.dashboard-workspace .dashboard-activity-header .pulse-heading {
+    justify-content: flex-start;
+    gap: .5rem .75rem;
+}
+
+body[data-teacher-page="overview"] .dashboard-workspace .dashboard-activity-header .pulse-filters {
+    margin: 0;
+}
+
+.dashboard-workspace .overview-activity :is(.dashboard-activity-empty, .pulse-timeline)[hidden] {
+    display: none;
+}
+
+.dashboard-workspace .dashboard-activity-empty {
+    grid-template-columns: auto minmax(0, max-content);
+    justify-content: center;
+    align-items: center;
+    gap: .85rem;
+    margin: 0;
+    padding: clamp(.95rem, 2vw, 1.45rem);
+    border: 1px solid #5d7e875e;
+    background: radial-gradient(ellipse at 50% 0%, #27505a70, transparent 75%), #102b3c;
+}
+
+.dashboard-workspace .dashboard-activity-empty .pulse-icon {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    background: #23464d;
+    color: #eed497;
+    border: 1px solid #bda26673;
+}
+
+.dashboard-workspace .dashboard-activity-empty-copy strong {
+    display: block;
+    font-size: .98rem;
+    line-height: 1.4;
+}
+
+@media (max-width: 600px) {
+    .dashboard-workspace .dashboard-activity-empty {
+        justify-content: start;
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-timeline > .pulse-event {
+        gap: .5rem;
+    }
+    .dashboard-workspace .overview-activity .pulse-event-copy {
+        padding-inline: .65rem;
+    }
+    body[data-teacher-page="overview"] .dashboard-workspace .overview-activity .pulse-event .pulse-event-link {
+        padding-inline: 0;
+    }
+}
+
+/* Weekly recap separates recent changes from work still waiting. */
+body.teacher-workspace.lakbay-theme #teacher-main .dashboard-workspace .teacher-week-recap {
+    background: radial-gradient(ellipse at 0 0, #2d52586b, transparent 75%), #112d3e;
+}
+
+.dashboard-workspace .teacher-recap-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dashboard-workspace .teacher-recap-card {
+    --recap-accent: #f4d69a;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    align-content: start;
+    gap: .55rem .7rem;
+    padding: clamp(.75rem, 1.45vw, 1rem);
+    border-radius: 12px;
+    border-color: #527380;
+    background: #102b3d;
+}
+
+.dashboard-workspace .teacher-recap-card[data-recap="explanations"] { --recap-accent: #bbdcf3; }
+.dashboard-workspace .teacher-recap-card[data-recap="followups"] { --recap-accent: #bce3d0; }
+.dashboard-workspace .teacher-recap-card[data-pending="true"] {
+    --recap-accent: #ffdf9d;
+    border-color: #ad925b;
+    background: linear-gradient(115deg, #424634, #183344 75%);
+}
+
+.dashboard-workspace .teacher-recap-icon {
+    display: grid;
+    place-items: center;
+    inline-size: 2.35rem;
+    block-size: 2.35rem;
+    border: 1px solid color-mix(in srgb, var(--recap-accent) 42%, #254553);
+    border-radius: 9px;
+    background: #203e4b;
+    color: var(--recap-accent);
+}
+
+.dashboard-workspace .teacher-recap-icon svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.dashboard-workspace .teacher-recap-label {
+    display: block;
+    color: #edf2ef;
+    font-weight: 700;
+    font-size: .9rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-workspace .teacher-recap-copy small {
+    display: block;
+    color: #bcd3dd;
+    margin-top: .18rem;
+    font-size: .75rem;
+}
+
+.dashboard-workspace .teacher-recap-card strong {
+    color: var(--recap-accent);
+    justify-self: end;
+    font-size: clamp(1.6rem, 2.8vw, 2.3rem);
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-workspace .teacher-recap-card .teacher-recap-action {
+    grid-column: 2 / -1;
+    min-height: 44px;
+    margin: 0;
+    color: #f5daa1;
+}
+
+@media (max-width: 1060px) {
+    .dashboard-workspace .teacher-recap-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    }
+}

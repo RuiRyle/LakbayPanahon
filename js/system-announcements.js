@@ -164,7 +164,8 @@ export function mountSystemAnnouncements({system, footer, uid, role, current, si
         create.addEventListener('click', compose);
         const actions = document.querySelector('[data-admin-page="overview"] .admin-hero-copy .workspace-hero-actions');
         if (actions) {
-            dashboardAction = add(actions, 'button', 'system-dashboard-action', 'New announcement');
+            dashboardAction = add(actions, 'button', 'system-dashboard-action', 'New system announcement');
+            dashboardAction.setAttribute('aria-haspopup', 'dialog');
             dashboardAction.addEventListener('click', compose);
         }
     }
