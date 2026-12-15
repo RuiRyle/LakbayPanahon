@@ -5,7 +5,6 @@ const serviceRequire=createRequire(require('node:path').resolve(__dirname,'../..
 const names={startStudentAssessment:'start',advanceStudentAssessment:'advance',resumeStudentAssessment:'resume',submitStudentActivity:'submit'};
 const studentAccessName='studentClassroomAccess';
 const approvalMailName='sendTeacherApprovalNotification';
-const verificationMailName='sendTeacherVerificationEmail';
 const teacherPlanName='teacherClassroomPlan';
 const teacherEmailName='syncTeacherSignInEmail';
 function configuration(env){
@@ -39,14 +38,12 @@ function createApp({express,config,callables={},studentAccessConfig}){
   res.vary('Origin').set('Access-Control-Allow-Origin',origin);
   return res.json({
    siteKey:config.enabled?await studentAccessConfig():null,
-   teacherVerificationEmail:!!callables[verificationMailName],
    testCheckoutEnabled:config.teacherTestCheckout===true,
    publicTestCheckoutSupported:config.teacherTestCheckout===true
   });
  });
  const routes=config.studentAccessEnabled?[...Object.keys(names),studentAccessName]:Object.keys(names);
  if(config.approvalMail)routes.push(approvalMailName);
- if(callables[verificationMailName])routes.push(verificationMailName);
  if(callables[teacherPlanName])routes.push(teacherPlanName);
  if(callables[teacherEmailName])routes.push(teacherEmailName);
  app.use((req,res,next)=>{
@@ -84,9 +81,6 @@ function productionCallables(config,env){
   xenditTestKey:env.TEACHER_XENDIT_DEVELOPMENT_KEY
  }));
  if(config.approvalMail){
-  const {teacherVerificationMail}=require('../../functions/teacher-verification-mail');
-  callables[verificationMailName]=protectedCall(teacherVerificationMail({db,auth:getAuth(),HttpsError,
-   apiKey:env.MAILJET_API_KEY,secretKey:env.MAILJET_SECRET_KEY,sender:env.MAILJET_SENDER_EMAIL}));
   const {teacherApprovalMailjet}=require('../../functions/teacher-approval-mailjet');
   callables[approvalMailName]=onCall(options,teacherApprovalMailjet({db,auth:getAuth(),HttpsError,
    apiKey:env.MAILJET_API_KEY,secretKey:env.MAILJET_SECRET_KEY,sender:env.MAILJET_SENDER_EMAIL}));

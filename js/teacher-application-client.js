@@ -1,6 +1,4 @@
 import {auth,db} from './firebase-config.js';
-import {firebaseEnvironment} from './firebase-environment.js';
-import {requestTeacherVerification} from './teacher-email-client.js?v=20261215-verification';
 import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {reload,getIdToken,sendEmailVerification} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {applicationFields,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED} from './teacher-application-policy.js?v=20261214-teacher-suffix';
@@ -16,12 +14,8 @@ export async function sendTeacherVerification(){
  const s=applicationSession();
  await applicant(s);
  if(s.user.emailVerified)return;
- const local=location.protocol==='file:'||firebaseEnvironment?.mode==='emulator';
- const sent=!local&&await requestTeacherVerification(s.user);
- s.check();
- if(!sent){
-  await sendEmailVerification(s.user,{url:new URL('teacher-application.html',location.href).href});
- }
+ // Firebase shows a Continue button when a return URL is supplied.
+ await sendEmailVerification(s.user);
  s.check();
 }
 export async function loadTeacherApplication(){
