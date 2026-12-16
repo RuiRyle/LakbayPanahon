@@ -20,6 +20,14 @@ const { getAuth } = require('firebase-admin/auth');
 const { queueTeacherApprovalEmail } = require('./teacher-approval-email');
 const { teacherEmailSyncHandler } = require('./teacher-email-sync');
 
+exports.adminStudentOverview = onCall({region:'asia-southeast1',enforceAppCheck:process.env.FUNCTIONS_EMULATOR!=='true'},
+    require('./admin-student-overview').studentOverviewHandler({db:getFirestore(),HttpsError}));
+
+exports.deleteInactiveAccount = onCall({region:'asia-southeast1',enforceAppCheck:process.env.FUNCTIONS_EMULATOR!=='true'},
+    require('./delete-inactive-account').deleteInactiveAccountHandler({
+        db:getFirestore(),auth:getAuth(),HttpsError,timestamp:()=>require('firebase-admin/firestore').FieldValue.serverTimestamp()
+    }));
+
 exports.syncTeacherSignInEmail = onCall({region:'asia-southeast1'}, teacherEmailSyncHandler({
     db:getFirestore(), auth:getAuth(), HttpsError
 }));

@@ -6,6 +6,7 @@ import { assessmentAction, assessmentState, checkAssessmentResult, forgetAssessm
 let securedQuiz = false,
   assessmentBusy = false;
 let quizExpedition = null;
+let missionRewards = null;
 const expeditionPanel = document.getElementById('quizExpedition');
 const lifelineButton = document.getElementById('quizLifeline');
 const quizHeartLossNotice = document.getElementById('quizHeartLossNotice');
@@ -20,24 +21,31 @@ lifelineButton?.addEventListener('click', async () => {
     const question = questions[currentQuestionIndex];
     const generation = quizSessionGeneration;
     assessmentBusy = true;
+    quizOptions.inert = true;
     lifelineButton.disabled = true;
     nextQuestionButton.disabled = true;
     let applied = false;
     try {
         const state = await assessmentAction(securedIdentity(), {action:'lifeline', questionId:question.id});
         if (generation !== quizSessionGeneration) return;
+        missionRewards = state.missionRewards ?? missionRewards;
         quizExpedition = state.expedition;
+        const selected = studentAnswers[question.id];
         studentAnswers = {...state.answers};
+        if (selected && !studentAnswers[question.id] && selected !== quizExpedition.lifeline?.option) {
+            studentAnswers[question.id] = selected;
+        }
         applied = true;
         const feedback = document.getElementById('quizExpeditionFeedback');
         delete feedback.dataset.outcome;
-        feedback.textContent = 'Bayani crossed out one wrong choice.';
+        feedback.textContent = studentAnswers[question.id] ? 'I crossed out one wrong answer. Your choice is still selected.' : 'I crossed out one wrong answer. Choose from the remaining answers.';
         animateAssessmentArrival(feedback);
     } catch (error) {
         if (generation === quizSessionGeneration && !requireQuizRecovery(error)) await appAlert('Bayani’s hint could not load. Try again when connected.');
     } finally {
         if (generation === quizSessionGeneration) {
             assessmentBusy = false;
+            quizOptions.inert = Boolean(quizRecoveryCode);
             if (!quizRecoveryCode) displayQuestion();
             if (applied && questions[currentQuestionIndex]?.id === question.id) {
                 quizOptions.classList.add('bayani-lifeline-reveal');
@@ -65,6 +73,7 @@ async function syncSecuredAnswer(question, answer) {
   studentAnswers = {
     ...state.answers
   };
+  missionRewards = state.missionRewards ?? missionRewards;
   if (quizExpedition) quizExpedition = state.expedition;
   return state;
 }
@@ -411,7 +420,8 @@ quizHeartsDepleted.addEventListener('close', () => {
 
 function updateQuizDefeat(status, action) {
     quizDefeatStatus.textContent = status;
-    quizDefeatAction.textContent = action || 'View quiz result';
+    quizHeartsDepleted.dataset.saving = String(!action);
+    quizDefeatAction.textContent = action || 'Saving...';
     quizDefeatAction.disabled = !action;
     if (action && quizHeartsDepleted.open) quizDefeatAction.focus({preventScroll:true});
 }
@@ -477,6 +487,14 @@ checkQuizSaveButton?.addEventListener('click', async () => {
         await submitQuiz(true, found.result);
     }
 });
+function quizRestartMessage() {
+    const savedAnswers = securedQuiz ? assessmentState(securedIdentity())?.answers : studentAnswers;
+    const started = Object.keys(savedAnswers || {}).length > 0 || quizExpedition?.lifeline;
+    if (missionRewards?.firstTry && started) {
+        return 'Starting over clears your answers and ends your chance at the first try bonus. Choose Cancel to keep playing. You can still earn the perfect score bonus later.';
+    }
+    return 'Your unfinished answers will be cleared. You keep all XP and rewards you already earned.';
+}
 const restartQuizButton = restartControl(quizContent, "Start Quiz Over", async () => {
     if (!currentUser || quizSubmitted || quizLoadPending || assessmentBusy) return;
     const generation = quizSessionGeneration;
@@ -495,7 +513,7 @@ const restartQuizButton = restartControl(quizContent, "Start Quiz Over", async (
         quizDraftReady = true;
         quizDraftStatus.textContent = "Could not restart. Your current answers are still available. Try again.";
     }
-});
+}, quizRestartMessage);
 let quizLoadPending = false;
 const retryQuizLoadButton = document.getElementById("retryQuizLoadButton");
 
@@ -856,6 +874,7 @@ currentAttemptId = null;
         // Resume the server-issued attempt after the completed draft is cleared.
         studentTabStorage.setItem(attemptKey, currentAttemptId);
         securedQuiz=issued.secured===true;
+        missionRewards = securedQuiz ? issued.missionRewards || null : null;
         quizExpedition=securedQuiz ? issued.expedition || null : null;
         const expeditionFeedback = document.getElementById('quizExpeditionFeedback');
         if (expeditionFeedback) {
@@ -873,7 +892,13 @@ currentAttemptId = null;
         currentQuiz.practicePolicy = issued.practicePolicy || currentQuiz.practicePolicy || null;
         currentQuiz.passingScore = issued.passingScore;
         const passingRequirement = document.getElementById("quizPassingRequirement");
-        if (passingRequirement) passingRequirement.textContent = "Answer all " + questions.length + " questions. You need at least " + minimumMissionCorrect(questions.length, requirePassingScore(currentQuiz)) + " correct to meet the " + currentQuiz.passingScore + "% passing goal.";
+        if (passingRequirement) {
+            const minimumCorrect = minimumMissionCorrect(questions.length, requirePassingScore(currentQuiz));
+            const target = document.getElementById('quizPassingTarget');
+            target.textContent = minimumCorrect + ' of ' + questions.length + ' correct';
+            target.hidden = false;
+            passingRequirement.textContent = 'Answer all ' + questions.length + ' questions. Passing score is ' + currentQuiz.passingScore + '%.';
+        }
         const notice = document.getElementById("quizSetNotice");
         if (notice) notice.textContent = questions.some(question=>seenMissionQuestionIds.includes(question.id))
             ? "You may recognize a question from an earlier attempt." : "";
@@ -931,7 +956,7 @@ currentAttemptId = null;
             const resumeNotice = document.getElementById("quizSetNotice");
             if (resumeNotice) resumeNotice.textContent += " The quiz content changed, so your saved answers have been reset. Completed progress and rewards are unchanged.";
         }
-        quizStarted = securedQuiz ? (Object.keys(issued.answers||{}).length>0||issued.followupStarted) : canResumeDraft &&
+        quizStarted = securedQuiz ? (Object.keys(issued.answers||{}).length>0||Boolean(quizExpedition?.lifeline)||issued.followupStarted) : canResumeDraft &&
             savedDraft?.attemptId === currentAttemptId &&
             JSON.stringify(savedDraft.questionIds) === JSON.stringify(questions.map(q=>q.id)) &&
             (savedDraft.started === true || Object.keys(studentAnswers).length > 0);
@@ -987,13 +1012,11 @@ function renderQuizResume() {
     panel.className = 'quiz-resume-panel';
     const heading = document.createElement('h2');
     heading.id = 'quizResumeTitle';
-    heading.textContent = 'Pick up where you left off';
+    heading.textContent = 'Welcome back!';
     panel.setAttribute('aria-labelledby', heading.id);
     const detail = document.createElement('p');
-    const place = questions.every(question => studentAnswers[question.id])
-        ? 'All ' + questions.length + ' questions answered'
-        : 'Question ' + (currentQuestionIndex + 1) + ' of ' + questions.length;
-    detail.textContent = quizTitle.textContent + ' · ' + place;
+
+    detail.textContent = quizTitle.textContent;
     const actions = document.createElement('div');
     actions.className = 'briefing-actions quiz-resume-actions';
     const resume = document.createElement('button');
@@ -1007,7 +1030,26 @@ function renderQuizResume() {
         questionText.scrollIntoView({block:'start',behavior:'instant'});
     });
     actions.append(resume, restartQuizButton);
-    panel.append(heading, detail, actions);
+    const savedCount = questions.filter(q => studentAnswers[q.id]).length;
+    const meter = document.createElement('progress');
+    meter.max = questions.length;
+    meter.value = savedCount;
+    meter.setAttribute('aria-label', 'Questions answered');
+    const count = document.createElement('span');
+    count.className = 'quiz-resume-count';
+    count.textContent = savedCount + ' of ' + questions.length + ' answered';
+    if (savedCount < questions.length) detail.textContent += ' \u00b7 Question ' + (currentQuestionIndex + 1);
+    const progress = document.createElement('div');
+    progress.className = 'quiz-resume-progress';
+    progress.append(meter, count);
+    const marker=document.createElement('span');
+    marker.className='quiz-resume-marker';
+    marker.textContent='Quiz in progress';
+    const compass=document.createElement('span');
+    compass.className='interface-icon interface-icon--compass';
+    compass.setAttribute('aria-hidden','true');
+    marker.prepend(compass);
+    panel.append(marker, heading, detail, progress, actions);
     quizContent.querySelector('.quiz-header').after(panel);
 }
 
@@ -1022,12 +1064,58 @@ function renderMissionBriefing(){
  if(focusProgress)focusProgress.textContent='Quiz briefing';
  const briefing=document.createElement('section');briefing.id='quizMissionBriefing';briefing.className='quiz-mission-briefing';briefing.setAttribute('aria-labelledby','quizBriefingTitle');
  const add=(tag,value,className)=>{const el=document.createElement(tag);el.textContent=value;if(className)el.className=className;briefing.append(el);return el;};
- const title=add('h2','Ready to begin?');title.id='quizBriefingTitle';
+ const practiceOnly=missionRewards && currentMission.xpReward>0 && !missionRewards.base && !missionRewards.firstTry && !missionRewards.perfect;
+ const title=add('h2',practiceOnly ? 'Ready to practice?' : 'Ready for the quiz?');title.id='quizBriefingTitle';
  const icon=document.createElement('span');
  icon.className='interface-icon interface-icon--compass';
  icon.setAttribute('aria-hidden','true');
  title.prepend(icon);
- add('p',quizExpedition ? 'Start with three hearts. Each wrong answer costs one heart. Lose all three and the attempt ends. Use Bayani once to cross out a wrong choice.' : 'Answer one question at a time. Review your answers before you submit.');
+ const facts=add('dl','','quiz-trail-facts');
+ function fact(label,value,symbol) {
+    const tile=document.createElement('div');
+    const term=document.createElement('dt');
+    const count=document.createElement('dd');
+    const badge=document.createElement('span');
+    badge.className='quiz-fact-icon interface-icon interface-icon--'+symbol;
+    badge.setAttribute('aria-hidden','true');
+    term.textContent=label;
+    count.textContent=value;
+    tile.append(badge,term,count);
+    facts.append(tile);
+ }
+ fact('Questions',String(questions.length),'scroll-text');
+ fact('To pass',minimumMissionCorrect(questions.length,requirePassingScore(currentQuiz))+' of '+questions.length+' correct','compass');
+ if(Number.isFinite(currentMission.xpReward)&&currentMission.xpReward>0 && !globalThis.__lakbayExplorationPreview) {
+    if (missionRewards) {
+       const {base,firstTry,perfect}=missionRewards;
+       const available=base+firstTry+perfect;
+       fact(available ? 'XP available' : 'Replay',available ? 'Up to '+available+' XP' : 'All XP earned','star');
+       if (available) {
+           const rewards=add('section','','quiz-bonus-guide');
+           const heading=document.createElement('h3');
+           heading.textContent='How to earn XP';
+           rewards.append(heading);
+           showMissionXpParts(rewards,missionRewards,true);
+       }
+    } else fact('First pass',currentMission.xpReward+' XP','star');
+ }
+ if(quizExpedition) {
+    const hearts=add('p','Each mistake costs one heart. Keep at least one to pass.','quiz-heart-guide');
+    const tokens=document.createElement('span');
+    tokens.setAttribute('aria-label','Three hearts');
+    tokens.textContent='♥ ♥ ♥';
+    hearts.prepend(tokens);
+    const tip=add('p','Take your time! Ask me once to remove a wrong answer.','quiz-bayani-guide');
+    const speaker=document.createElement('strong');
+    speaker.textContent='Bayani';
+    const message=document.createElement('span');
+    message.append(speaker,tip.textContent);
+    tip.replaceChildren(message);
+    const tips=add('div','','quiz-briefing-tips');
+    tips.append(hearts,tip);
+ } else {
+    add('p','Mark tricky questions with Review Later. You can check them before submitting.','quiz-bayani-guide');
+ }
  const guide=document.createElement('details');guide.className='quiz-briefing-guide';
  const summary=document.createElement('summary');summary.textContent='How this quiz works';guide.append(summary);
  const objectives=Array.isArray(currentMission.learningObjectives)?currentMission.learningObjectives:[currentMission.learningObjective];
@@ -1035,18 +1123,20 @@ function renderMissionBriefing(){
  if(list.children.length){const heading=document.createElement('h3');heading.textContent='Topics covered';guide.append(heading,list);}
  const mechanics=document.createElement('p');
  mechanics.textContent=quizExpedition
-    ? 'Locked answers are final. To pass, finish with at least one heart and get ' +
+    ? 'If you lose all three hearts, the quiz ends. To pass, keep at least one heart and get ' +
         minimumMissionCorrect(questions.length, requirePassingScore(currentQuiz)) + ' of ' + questions.length + ' answers correct.'
     : 'Your answers help select later questions. Changing an earlier answer clears the answers after it. Flags help you review before submitting. You’ll see your score after saving.';
+ if(missionRewards?.firstTry) mechanics.textContent+=' Your first try starts when you confirm an answer or use a hint. Resume the same quiz to keep your chance at the bonus.';
+ if(missionRewards?.perfect) mechanics.textContent+=' You can earn the perfect score bonus once, even on a later try.';
  guide.append(mechanics);
- if(Number.isFinite(currentMission.xpReward)&&currentMission.xpReward>0){const reward=document.createElement('p');reward.className='briefing-reward-note';reward.textContent='Earn up to '+currentMission.xpReward+' XP the first time you complete this mission.';guide.append(reward);}
- const actions=document.createElement('div');actions.className='briefing-actions';const lesson=document.createElement('a');lesson.href='story.html?'+new URLSearchParams({chapter:chapterId,mission:missionId});lesson.textContent='Revisit Lesson';
- const begin=document.createElement('button');begin.type='button';begin.className='begin-mission-button';begin.textContent='Start Mission Quiz';begin.dataset.startCountdown='';begin.addEventListener('click',async()=>{
+
+ const actions=document.createElement('div');actions.className='briefing-actions';const lesson=document.createElement('a');lesson.href=lessonReviewUrl();lesson.textContent='Review Mission';
+ const begin=document.createElement('button');begin.type='button';begin.className='begin-mission-button';begin.textContent=practiceOnly?'Replay Quiz':'Start Mission Quiz';begin.dataset.startCountdown='';begin.addEventListener('click',async()=>{
     if (!currentUser || quizSubmitted || begin.disabled) return;
     const generation = quizSessionGeneration;
     begin.disabled = true;
     try {
-        if (quizCountdown?.showModal) {
+        if (quizCountdown?.showModal && !document.body.classList.contains('lakbay-reduce-motion') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             const number = quizCountdown.querySelector('strong');
             number.textContent = '3';
             quizCountdown.dataset.beat = '3';
@@ -1075,7 +1165,12 @@ function renderMissionBriefing(){
         if (begin.isConnected && generation === quizSessionGeneration) begin.focus();
     }
  });
- actions.append(begin,lesson);briefing.append(actions,guide);questionCard.before(briefing);
+ actions.append(begin,lesson);
+ briefing.append(actions);
+ const rewards=briefing.querySelector('.quiz-bonus-guide');
+ if(rewards)briefing.append(rewards);
+ briefing.append(guide);
+ questionCard.before(briefing);
 }
 
 function getMissionDifficultyLevels() {
@@ -1393,10 +1488,19 @@ function displayMissionCheckpoints() {
   const checkpoint=document.createElement('div');checkpoint.className='mission-checkpoint'+(answered?' answered':'')+(current?' current':'');checkpoint.setAttribute('role','listitem');if(current)checkpoint.setAttribute('aria-current','step');
   checkpoint.classList.toggle('flagged',flagged);
   checkpoint.setAttribute('aria-label','Question '+(index+1)+', '+(answered?'answered':'unanswered')+(current?', current':'')+(flagged?', marked for review':''));
-  const dot=document.createElement('button');dot.className='mission-checkpoint-dot';dot.textContent=String(index+1);dot.type='button';dot.setAttribute('aria-label','Go to question '+(index+1));dot.disabled=!quizStarted||quizSubmitted||index>currentQuestionIndex;dot.addEventListener('click',()=>{if(!quizStarted||quizSubmitted||index>currentQuestionIndex)return;currentQuestionIndex=index;displayQuestion();questionText.tabIndex=-1;questionText.focus({preventScroll:true});});
+  const dot=document.createElement('button');dot.className='mission-checkpoint-dot';dot.textContent=String(index+1);dot.type='button';dot.setAttribute('aria-label','Go to question '+(index+1));dot.disabled=!quizStarted||quizSubmitted||index>currentQuestionIndex;dot.addEventListener('click',()=>{if(!quizStarted||quizSubmitted||assessmentBusy||quizRecoveryCode||quizExpedition||index>currentQuestionIndex)return;currentQuestionIndex=index;displayQuestion();questionText.tabIndex=-1;questionText.focus({preventScroll:true});});
   const copy=document.createElement('span');copy.className='mission-checkpoint-label';copy.textContent='Question '+(index+1);
   const state=document.createElement('small');state.className='checkpoint-state';state.textContent=(answered?'Answered':current?'Current':'Unanswered')+(flaggedQuestions.has(question.id)?' - Review Later':'');
   checkpoint.append(dot,copy,state);missionCheckpoints.append(checkpoint);
+  if (current) {
+    requestAnimationFrame(()=>{
+      if (!checkpoint.isConnected || !missionCheckpoints.clientWidth) return;
+      const box=checkpoint.getBoundingClientRect();
+      const strip=missionCheckpoints.getBoundingClientRect();
+      if(box.right>strip.right || box.left<strip.left)
+          missionCheckpoints.scrollLeft += box.left-strip.left+(box.width-strip.width)/2;
+    });
+  }
  });
 }
 
@@ -1410,7 +1514,7 @@ function displayQuestion() {
     if(flagCount)flagCount.hidden=false;
     const clueLabel=document.getElementById('historicalClueLabel');
     if(clueLabel)clueLabel.textContent='HISTORICAL CLUE DISCOVERED';
-    if(flagButton){const flagged=flaggedQuestions.has(questions[currentQuestionIndex]?.id);flagButton.setAttribute('aria-pressed',String(flagged));flagButton.textContent=flagged?'Remove Review Mark':'Review Later';flagButton.disabled=quizSubmitted;}
+    if(flagButton){const flagged=flaggedQuestions.has(questions[currentQuestionIndex]?.id);flagButton.setAttribute('aria-pressed',String(flagged));flagButton.textContent=flagged?'Unmark':'Review Later';flagButton.disabled=quizSubmitted;}
     if(flagCount)flagCount.textContent=flaggedQuestions.size?flaggedQuestions.size+' marked for review':'';
     const flagPanel=document.getElementById('flagReviewPanel');if(flagPanel){flagPanel.hidden=true;flagPanel.replaceChildren();}
 
@@ -1591,8 +1695,8 @@ function displayQuestion() {
                 async () => {
 
                     if (
-                        quizSubmitted ||
-                        answerLocked
+                        quizSubmitted || assessmentBusy || quizRecoveryCode ||
+                        questions[currentQuestionIndex] !== question || answerLocked
                     ) {
 
                         return;
@@ -1600,10 +1704,12 @@ function displayQuestion() {
                     }
 
 
+                    const selectionSession = quizSessionGeneration;
                     const previousAnswer = studentAnswers[question.id];
                     const laterAnsweredCount = previousAnswer && previousAnswer !== option.key
                         ? questions.slice(currentQuestionIndex + 1).filter(item=>studentAnswers[item.id]).length : 0;
                     if(laterAnsweredCount&&!(await appConfirm('Change this answer? You will need to answer '+laterAnsweredCount+' later question'+(laterAnsweredCount===1?'':'s')+' again so the quiz can adapt. Keep your current answer by choosing Cancel.')))return;
+                    if (selectionSession !== quizSessionGeneration || questions[currentQuestionIndex] !== question || assessmentBusy || quizSubmitted || quizRecoveryCode) return;
                     studentAnswers[
                         question.id
                     ] =
@@ -1631,7 +1737,12 @@ function displayQuestion() {
 
 
                     displayQuestion();
-                    quizOptions.querySelector('[data-option="' + option.key + '"]')?.focus({preventScroll:true});
+                    const chosen = quizOptions.querySelector('[data-option="' + option.key + '"]');
+                    chosen?.focus({preventScroll:true});
+                    if (chosen && previousAnswer !== option.key) chosen.classList.add('just-picked');
+                    if (quizExpedition?.lifeline?.questionId === question.id) {
+                        document.getElementById('quizExpeditionFeedback').textContent = 'I crossed out one wrong answer.';
+                    }
 
                 }
             );
@@ -1721,8 +1832,8 @@ function displayQuestion() {
     if (expeditionPanel) {
         expeditionPanel.hidden = !quizExpedition;
         document.getElementById('quizAnswerHelp').textContent = quizExpedition
-            ? (expeditionAnswerLocked ? 'Your answer is locked in.' : 'Choose one answer, then lock it in.')
-            : 'Choose one answer. You can change it before saving.';
+            ? (expeditionAnswerLocked ? 'Answer confirmed.' : 'Choose one answer. Once you confirm, you can’t change it.')
+            : 'Pick one answer. Use Review Later if you’re unsure.';
         if (quizExpedition) {
             const removed = quizExpedition.lifeline;
             document.getElementById('quizHearts').textContent = quizExpedition.hearts + ' of 3 hearts';
@@ -1732,7 +1843,7 @@ function displayQuestion() {
                 token.textContent = spent ? '♡' : '♥';
             });
             lifelineButton.disabled = Boolean(removed) || expeditionAnswerLocked;
-            lifelineButton.querySelector('span').textContent = removed ? 'Bayani lifeline used' : 'Use Bayani lifeline';
+            lifelineButton.querySelector('span').textContent = removed ? 'Bayani’s hint used' : 'Ask Bayani · 1 hint';
             previousQuestionButton.hidden = true;
             if (flagButton) flagButton.hidden = true;
             missionCheckpoints.querySelectorAll('button').forEach(button => button.disabled = true);
@@ -1782,7 +1893,7 @@ function displayQuestion() {
 
     nextQuestionButton.disabled = !hasSelectedAnswer || quizSubmitted;
     nextQuestionButton.textContent = quizExpedition
-        ? (expeditionAnswerLocked ? (isLastQuestion ? 'See Results' : 'Next Question') : 'Lock In Answer')
+        ? (expeditionAnswerLocked ? (isLastQuestion ? 'See Results' : 'Next Question') : 'Confirm Answer')
         : isLastQuestion ? 'Review Answers' : 'Next Question';
 }
 
@@ -1792,7 +1903,8 @@ function displayQuestion() {
 
 previousQuestionButton.addEventListener(
     "click",
-    () => {
+    event => {
+        if (event.detail > 1 || assessmentBusy || quizRecoveryCode || quizExpedition) return;
 
         if (adaptiveFollowupStarted ||
             currentQuestionIndex <= 0 ||
@@ -1831,7 +1943,8 @@ function advanceQuizQuestion() {
 
 nextQuestionButton.addEventListener(
     "click",
-    async () => {
+    async event => {
+        if (event.detail > 1) return;
 
         if (quizSubmitted || assessmentBusy || quizRecoveryCode) {
 
@@ -1917,6 +2030,7 @@ nextQuestionButton.addEventListener(
             let saved = false;
             try {
                 await syncSecuredAnswer(currentQuestion, selectedAnswer);
+                if (!current()) return;
                 saved = true;
             } catch (error) {
                 if (current() && !requireQuizRecovery(error)) {
@@ -2038,7 +2152,7 @@ async function submitQuiz(flagsConfirmed=false, savedResult=null) {
 
     if(!flagsConfirmed){
         const panel=document.getElementById('flagReviewPanel');
-        if(panel){panel.replaceChildren();panel.hidden=false;const title=document.createElement('h3');title.textContent='Review your answers';panel.append(title);
+        if(panel){panel.replaceChildren();panel.hidden=false;const title=document.createElement('h3');title.textContent='Check your answers';panel.append(title);
         const answered=questions.filter(q=>['A','B','C','D'].includes(studentAnswers[q.id])).length;
         const marked=questions.filter(q=>flaggedQuestions.has(q.id)).length;
         const summary=document.createElement('p');summary.className='quiz-journal-summary';summary.textContent=answered+' of '+questions.length+' answered'+(marked?' · '+marked+' marked for review':'');panel.append(summary);
@@ -2049,13 +2163,18 @@ async function submitQuiz(flagsConfirmed=false, savedResult=null) {
             const label=document.createElement('strong');label.textContent='Question '+(index+1)+(flaggedQuestions.has(question.id)?' · Marked for review':'');
             const prompt=document.createElement('span');prompt.textContent=question.question;
             const choice=document.createElement('span');choice.className='quiz-journal-choice';choice.textContent=valid?'Your choice: '+answer+' - '+(question['option'+answer]||''):'Not answered yet';
-            const edit=document.createElement('span');edit.className='quiz-journal-edit';edit.textContent=valid?'Change answer':'Answer question';
+            const edit=document.createElement('span');edit.className='quiz-journal-edit';edit.textContent=valid?'Edit answer':'Answer now';
             button.append(label,prompt,choice,edit);
             button.addEventListener('click',()=>{currentQuestionIndex=index;displayQuestion();questionText.tabIndex=-1;questionText.focus();});panel.append(button);
         });
-        const saveNote=document.createElement('p');saveNote.className='quiz-submit-note';saveNote.textContent='Submit your answers to see your score.';panel.append(saveNote);
+        const saveNote=document.createElement('p');
+        saveNote.className='quiz-submit-note';
+        saveNote.textContent=answered===questions.length
+            ? 'Happy with your answers? Submit to see your score.'
+            : 'Choose an unanswered question above to finish your quiz.';
+        panel.append(saveNote);
         animateAssessmentArrival(panel);
-        const confirm=document.createElement('button');confirm.type='button';confirm.className='quiz-submit-final';confirm.textContent='Submit Quiz';confirm.disabled=answered!==questions.length;confirm.addEventListener('click',async ()=>{panel.hidden=true;await submitQuiz(true);});panel.append(confirm);title.tabIndex=-1;title.focus();return;}
+        const confirm=document.createElement('button');confirm.type='button';confirm.className='quiz-submit-final';confirm.textContent='Submit Quiz';confirm.disabled=answered!==questions.length;confirm.addEventListener('click',async ()=>{if(quizSubmitted||assessmentBusy||panel.hidden)return;panel.hidden=true;await submitQuiz(true);});panel.append(confirm);title.tabIndex=-1;title.focus();return;}
     }
     quizSubmitted =
         true;
@@ -2191,7 +2310,7 @@ lastQuizPassed = passed;
                 percentage,
                 correctAnswers,
                 true,
-                !savedResult,
+                !savedResult && !completionResult.replayed,
                 receipt
             );
 
@@ -2224,8 +2343,8 @@ lastQuizPassed = passed;
             percentage,
             correctAnswers,
             false,
-            !savedResult,
-            receipt
+            !savedResult && !completionResult.replayed,
+                receipt
         );
 
 
@@ -2251,7 +2370,7 @@ lastQuizPassed = passed;
         nextQuestionButton.disabled =
             false;
 
-        if (adaptiveFollowupComplete || quizExpedition) nextQuestionButton.textContent = 'Retry Save';
+        nextQuestionButton.textContent = adaptiveFollowupComplete || quizExpedition ? 'Retry Save' : 'Review and retry';
 
         previousQuestionButton.disabled =
             currentQuestionIndex === 0;
@@ -2261,7 +2380,7 @@ lastQuizPassed = passed;
             saveStatus.dataset.state = 'retry';
             saveStatus.textContent = securedQuiz
                 ? 'We could not confirm that your result was saved. Your answers are still on this page. Use Check Saved Result after reconnecting, or submit again.'
-                : 'We could not confirm that your result was saved. Your answers are still on this page. Keep it open, check your connection, and try again.';
+                : 'We could not confirm that your result was saved. Keep this page open. Reconnect, then review and submit your answers again.';
             nextQuestionButton.setAttribute('aria-describedby', saveStatus.id);
         }
         if (checkQuizSaveButton) checkQuizSaveButton.hidden = !securedQuiz;
@@ -2605,7 +2724,7 @@ function displayAnswerReview({playCorrectCue=false}={}) {
                 comparison.open = missedCount === 0;
                 missedCount += 1;
                 const summary = document.createElement('summary');
-                summary.textContent = 'Compare answers';
+                summary.textContent = 'See the correct answer and why';
                 const content = document.createElement('div');
                 content.className = 'quiz-missed-comparison-content';
                 content.append(answers, explanationBox);
@@ -2623,10 +2742,10 @@ function displayAnswerReview({playCorrectCue=false}={}) {
     );
 
 
-    const reviewSummary = quizAnswerReview.querySelector('summary');
-    if (reviewSummary) reviewSummary.textContent = missedCount
-        ? `Review quiz answers (${missedCount} to revisit)`
-        : 'Review quiz answers';
+    const reviewCaption = quizAnswerReview.querySelector('.answer-review-caption');
+    if (reviewCaption) reviewCaption.textContent = missedCount
+        ? missedCount + (missedCount === 1 ? ' answer to revisit' : ' answers to revisit')
+        : 'See your answers and explanations';
     quizAnswerReview.hidden =
         false;
 
@@ -2883,7 +3002,7 @@ function showResult(
         if (quizResult.hidden || !currentUser) return;
         quizResult.scrollIntoView({block:'start', behavior:'instant'});
         if (quizHeartsDepleted.open) {
-            updateQuizDefeat('Result saved. You can review your answers or retry with three hearts.', 'View quiz result');
+            updateQuizDefeat('Your result is saved. Your next try starts with 3 hearts.', 'See my results');
         } else {
             quizResultTitle.focus({preventScroll:true});
         }
@@ -2892,6 +3011,7 @@ function showResult(
 
     quizScore.textContent =
         `${percentage}%`;
+    quizScore.style.setProperty('--score-fill', Math.min(100,Math.max(0,Number(percentage)||0))+'%');
     const highlights = document.getElementById('quizResultHighlights');
     if (highlights) {
         const status = document.createElement('strong');
@@ -2922,7 +3042,7 @@ function showResult(
     const goalLabel=document.getElementById('quizResultPassingGoal');
     if (goalLabel) {
         goalLabel.textContent = quizExpedition?.exhausted
-            ? correctAnswers + ' of ' + totalQuestions + ' correct · ' + questions.length + ' answered'
+            ? correctAnswers + ' of ' + totalQuestions + ' correct · ' + questions.filter(q=>studentAnswers[q.id]).length + ' answered'
             : correctAnswers + ' of ' + totalQuestions + ' correct · Passing goal: ' + passingGoal + ' correct';
     }
     if (quizExpedition) {
@@ -2937,7 +3057,7 @@ function showResult(
     const debrief = quizResultMessage.closest('.quiz-debrief-header');
     void showPreviousQuizScore(expeditionSummary, percentage);
     const hasPassRewardCue=passed&&globalThis.__lakbayExplorationPreview!==true&&(
-        lastCompletionResult?.firstCompletion===true||lastArtifactResult?.newlyEarned===true
+        lastMissionReward>0||lastCompletionResult?.firstCompletion===true||lastArtifactResult?.newlyEarned===true
     );
     displayAnswerReview({
         playCorrectCue:freshResult&&passed&&!quizExpedition&&globalThis.__lakbayExplorationPreview!==true&&!hasPassRewardCue
@@ -2963,11 +3083,32 @@ function showResult(
         let otherTopics;
         if(!passed&&lastQuizTopics.length>1){otherTopics=document.createElement('details');otherTopics.className='quiz-other-review-topics';const summary=document.createElement('summary');summary.textContent='Other topics to revisit ('+(lastQuizTopics.length-1)+')';otherTopics.append(summary);}
         for (const [topicIndex,topic] of lastQuizTopics.entries()) {
-            const item=document.createElement('article');item.className='result-topic-route';const name=document.createElement('strong');name.textContent=quizReviewTopicLabel(topic);const note=document.createElement('p');note.textContent=!passed&&topicIndex===0?'Start here. Review this lesson topic, practise it, then try the mission quiz again.':'Read this topic again, then try a few practice questions. Return to the mission quiz when you feel ready.';const link=document.createElement('a');link.textContent='1. Review the lesson';link.setAttribute('aria-label','Review the lesson: '+name.textContent);link.href='story.html?'+new URLSearchParams({chapter:chapterId,mission:missionId,reviewTopic:topic});const practice=document.createElement('a');practice.textContent='2. Try practice';practice.setAttribute('aria-label','Try practice: '+name.textContent);practice.href='practice.html?'+new URLSearchParams({chapter:chapterId,mission:missionId,topic,review:'1'});item.append(name,note,link,practice);(!passed&&topicIndex>0&&otherTopics?otherTopics:topicBox).append(item);
+            const item = document.createElement('article');
+            item.className = 'result-topic-route';
+            const name = document.createElement('strong');
+            name.textContent = quizReviewTopicLabel(topic);
+            const note = document.createElement('p');
+            note.textContent = !passed && topicIndex === 0
+                ? 'Start here. Read the story clues again, then try a few questions.'
+                : 'Choose a lesson or a short practice round.';
+            const link = document.createElement('a');
+            link.textContent = '1. Review the lesson';
+            link.setAttribute('aria-label','Review the lesson: '+name.textContent);
+            link.href = learningNavigation.carry('story.html?'+new URLSearchParams({chapter:chapterId,mission:missionId,reviewTopic:topic}));
+            const practice = document.createElement('a');
+            practice.textContent = '2. Try practice';
+            practice.setAttribute('aria-label','Try practice: '+name.textContent);
+            practice.href = learningNavigation.carry('practice.html?'+new URLSearchParams({chapter:chapterId,mission:missionId,topic,review:'1'}));
+            const emblem = document.createElement('span');
+            emblem.className = 'result-emblem interface-icon interface-icon--compass';
+            emblem.setAttribute('aria-hidden','true');
+            name.prepend(emblem);
+            item.append(name,note,link,practice);
+            (!passed && topicIndex>0 && otherTopics ? otherTopics : topicBox).append(item);
         }
         if(otherTopics)topicBox.append(otherTopics);
     }
-    retryQuizButton.textContent=passed?'Replay Quiz':'Retry Quiz';
+    retryQuizButton.textContent=passed?'Replay Quiz':'Try Again';
     retryQuizButton.title=passed?'Replay this mission quiz.':'Optional shortcut. Reviewing the lesson and practising first is recommended.';
     const generalReviewLink=document.getElementById('reviewLessonLink');if(generalReviewLink)generalReviewLink.hidden=!passed;
     const resultActions=continueResultButton.closest('.quiz-result-actions');
@@ -3031,12 +3172,12 @@ quizResultTitle.textContent =
             lastArtifactResult
                 ?.artifact || null;
 
-        if (freshResult && firstCompletion) {
+        if (freshResult && (firstCompletion || lastMissionReward > 0)) {
             document.dispatchEvent(new CustomEvent("lakbay:mission-completed"));
         }
         if (freshResult && artifactNewlyEarned && earnedArtifact) {
             document.dispatchEvent(new CustomEvent("lakbay:artifact-found", {
-                detail: { delayMs: firstCompletion ? 420 : 0 }
+                detail: { delayMs: firstCompletion || lastMissionReward > 0 ? 420 : 0 }
             }));
         }
 
@@ -3048,7 +3189,11 @@ quizResultTitle.textContent =
         if (firstCompletion) {
 
            quizResultMessage.textContent =
-    "You passed the quiz and completed this mission.";
+    lastCompletionResult?.xpBreakdown?.firstTry
+        ? "You passed on your first try!"
+        : "You passed the quiz and completed this mission.";
+        } else if (lastCompletionResult?.xpBreakdown?.perfect) {
+            quizResultMessage.textContent = "You got every answer right and earned your perfect score bonus!";
 
         }
 
@@ -3075,7 +3220,9 @@ quizResultMessage.textContent =
         else {
 
            quizResultMessage.textContent =
-    "You passed again. Your mission rewards were already collected.";
+    missionRewards?.perfect && lastCompletionResult?.bestScore < 100
+        ? "You passed again! Get every answer right to earn your perfect score bonus."
+        : "You passed again. Your mission rewards were already collected.";
 
         }
 
@@ -3144,14 +3291,14 @@ if (quizResultEyebrow) {
 
 
 quizResultTitle.textContent =
-    quizExpedition?.exhausted ? "You failed" : "Quiz not passed yet";
+    quizExpedition?.exhausted ? "Let’s try again!" : "Keep practicing!";
 
 
    quizResultMessage.textContent =
     quizExpedition?.exhausted
-        ? "You lost all three hearts. Review your answers or start a new attempt."
+        ? "Your hearts refill on your next try. Review a question or try again now."
         : lastQuizTopics.length
-        ? "Review the suggested topic, then practise before retrying."
+        ? "Start with the highlighted topic, then try the quiz again."
         : "Revisit the lesson, then try the quiz again.";
 
 
@@ -3178,7 +3325,35 @@ quizResultTitle.textContent =
    DISPLAY MISSION REWARDS
 ========================================== */
 
+function showMissionXpParts(container, parts, briefing = false) {
+    const list = document.createElement('dl');
+    list.className = 'mission-xp-parts';
+    list.setAttribute('aria-label', briefing ? 'Ways to earn XP' : 'XP earned this try');
+    for (const [key,label] of [['base','Pass the mission'], ['firstTry','Pass on your first try'], ['perfect','Get every answer right']]) {
+        if (!parts[key]) continue;
+        const item = document.createElement('div');
+        const name = document.createElement('dt');
+        const amount = document.createElement('dd');
+        item.dataset.reward = key;
+        const medal = document.createElement('span');
+        medal.className = 'xp-medal';
+        medal.setAttribute('aria-hidden','true');
+        const icon = document.createElement('span');
+        icon.className = 'interface-icon interface-icon--' + {base:'star',firstTry:'zap',perfect:'trophy'}[key];
+        medal.append(icon);
+        name.append(medal, briefing ? label : {
+            base:'Mission complete', firstTry:'First try bonus', perfect:'Perfect score bonus'
+        }[key]);
+        amount.textContent = '+' + parts[key] + ' XP';
+        item.append(name,amount);
+        list.append(item);
+    }
+    if (briefing || !missionXpReward) container.append(list);
+    else missionXpReward.after(list);
+}
+
 function displayMissionRewards() {
+    missionRewardCard?.querySelector('.mission-xp-parts')?.remove();
     missionRewardCard?.classList.remove('new-expedition-reward');
 
     if (!missionRewardCard) {
@@ -3258,7 +3433,7 @@ function displayMissionRewards() {
 
 
     missionRewardCard.hidden = false;
-    missionRewardCard.classList.add('new-expedition-reward');
+    if (quizResult.hasAttribute('data-fresh-result')) missionRewardCard.classList.add('new-expedition-reward');
     document.getElementById('quizAnswerReview')?.before(missionRewardCard);
 
 
@@ -3270,8 +3445,8 @@ function displayMissionRewards() {
 
         if (hasXpReward) {
 
-            missionXpReward.textContent =
-                `\u2B50 +${xpReward} XP`;
+            missionXpReward.textContent = '+' + xpReward + ' XP earned';
+            if (lastCompletionResult?.xpBreakdown) showMissionXpParts(missionRewardCard,lastCompletionResult.xpBreakdown);
 
 
             missionXpReward.hidden =
@@ -3695,11 +3870,14 @@ onAuthStateChanged(
 );
 
 const reviewLessonLink = document.getElementById("reviewLessonLink");
-if (reviewLessonLink) reviewLessonLink.href = `story.html?${new URLSearchParams({chapter: chapterId || "", mission: missionId || ""})}`;
+function lessonReviewUrl(){
+    return learningNavigation.carry('story.html?'+new URLSearchParams({chapter:chapterId||'',mission:missionId||''}));
+}
 
 retryQuizLoadButton?.addEventListener("click", async () => (await loadQuiz()));
 
 const learningNavigation=mountLearningNavigation(document.querySelector(".quiz-page"), "Mission Quiz")||{carry:url=>url};
+if (reviewLessonLink) { reviewLessonLink.href = lessonReviewUrl(); reviewLessonLink.textContent='Review Mission'; }
 const quizFocusExit = document.getElementById('quizFocusExit');
 if (quizFocusExit) quizFocusExit.href = learningNavigation.classroomReturn ||
     (chapterId ? 'mission.html?' + new URLSearchParams({chapter:chapterId}) : 'chapters.html');
@@ -3723,4 +3901,4 @@ if (quizFullscreen && quizFullscreenDocument.fullscreenEnabled && quizFullscreen
     });
 }
 
-document.getElementById('flagQuestionButton')?.addEventListener('click',()=>{if(quizSubmitted||!currentUser)return;const id=questions[currentQuestionIndex]?.id;if(!id)return;if(flaggedQuestions.has(id))flaggedQuestions.delete(id);else flaggedQuestions.add(id);displayQuestion();});
+document.getElementById('flagQuestionButton')?.addEventListener('click',()=>{if(quizSubmitted||assessmentBusy||quizRecoveryCode||quizExpedition||!currentUser)return;const id=questions[currentQuestionIndex]?.id;if(!id)return;if(flaggedQuestions.has(id))flaggedQuestions.delete(id);else flaggedQuestions.add(id);displayQuestion();});

@@ -21,7 +21,7 @@ test('core dashboard counters stay independent of optional collection-preview re
  const html=fs.readFileSync(path.join(__dirname,'../pages/student-dashboard.html'),'utf8');
  assert.doesNotMatch(source,/loadArtifactCollection|studentArtifacts/);
  assert.doesNotMatch(html,/id="artifactGrid"|id="artifactCount"/);
- assert.match(html,/href="achievements.html"[^>]*>Open Collections/);
+ assert.match(html,/href="achievements.html"[^>]*>Visit the museum/);
 });
 
 test('failed dashboard counts show unknown values and retry only their own query',async()=>{
@@ -45,7 +45,7 @@ test('Home completed-mission total counts owned mission IDs once',async()=>{
   document:{getElementById:()=>null},collection:(_,name)=>({name}),where:()=>({}),query:ref=>ref,
   getDocs:async()=>({forEach:fn=>rows.forEach(row=>fn({data:()=>row}))}),setText:(...args)=>updates.push(args)});
  const source=fs.readFileSync(path.join(__dirname,'../js/student.js'),'utf8');
- vm.runInContext(source.slice(source.indexOf('async function loadCompletedMissionCount('),source.indexOf('// ==========================================\n// CURRENT JOURNEY')),context);
+ vm.runInContext(source.slice(source.indexOf('async function loadCompletedMissionCount('),source.indexOf('async function loadCurrentJourney(')),context);
  await context.loadCompletedMissionCount('student');assert.deepEqual(updates,[['missionsCompleted',2]]);
 });
 test('Home badge total matches distinct owned badge collection IDs',async()=>{
@@ -54,6 +54,6 @@ test('Home badge total matches distinct owned badge collection IDs',async()=>{
   document:{getElementById:()=>null},collection:(_,name)=>({name}),where:()=>({}),query:ref=>ref,
   getDocs:async()=>({size:rows.length,forEach:fn=>rows.forEach(row=>fn({data:()=>row}))}),setText:(...args)=>updates.push(args)});
  const source=fs.readFileSync(path.join(__dirname,'../js/student.js'),'utf8');
- vm.runInContext(source.slice(source.indexOf('async function loadBadgeCount('),source.indexOf('// ==========================================\n// TEXT HELPERS')),context);
+ vm.runInContext(source.slice(source.indexOf('async function loadBadgeCount('),source.indexOf('function setText(')),context);
  await context.loadBadgeCount('student');assert.deepEqual(updates,[['badgesEarned',2]]);
 });

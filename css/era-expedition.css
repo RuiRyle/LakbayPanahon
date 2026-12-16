@@ -171,89 +171,228 @@ body.era-detail-page.lakbay-theme[data-role="student"] #chapterList .chapter-car
         grid-row: 2;
         padding: 1rem;
     }
-    body.era-detail-page.lakbay-theme[data-role="student"] #chapterList .chapter-card[data-expedition-state="current"]:has(.era-chapter-visual img) {
-        grid-template-columns: 48px minmax(0, 1fr);
-    }
-    body.era-detail-page.lakbay-theme[data-role="student"] #chapterList .chapter-card[data-expedition-state="current"] .era-chapter-visual:has(img) {
-        width: 48px;
-        gap: .4rem;
-    }
-    body.era-detail-page.lakbay-theme[data-role="student"] #chapterList .chapter-card[data-expedition-state="current"] .era-chapter-visual img {
-        display: block;
-        width: 48px;
-        height: 48px;
-        border-radius: 7px;
-    }
+
 }
 
 body.era-detail-page.lakbay-theme[data-role="student"] #chapterList .chapter-card.locked .era-chapter-visual {
     filter: grayscale(1);
 }
 
-.era-chapter-disclosure {
-    margin-block: 0 24px;
-    border: 1px solid #547080;
-    border-radius: 14px;
-    background: #102a3e;
+
+/* The island overview and its chapter trail share the same reading order. */
+#eraJourney {max-width:1400px;margin-inline:auto;padding-block:18px 42px}
+#eraJourney .era-breadcrumb {margin:0 0 14px;padding:0}
+#eraJourney .era-breadcrumb a {display:inline-flex;align-items:center;gap:9px;padding:8px 14px;min-height:44px;background:#153447;border:1px solid #507486;border-radius:12px;color:#ffe2a5;font-weight:700;text-decoration:none}
+#eraJourney #eraOverview:not([hidden]) {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);padding:0;gap:0;margin:0;overflow:hidden;border:1px solid #598981;border-radius:22px;background:linear-gradient(120deg,#204c4c,#102c40 55%)}
+#eraJourney #eraOverview .era-overview-copy {min-width:0;padding:clamp(20px,2.1vw,34px);background:none;grid-row:1;grid-column:1}
+#eraJourney #eraOverviewArt {position:relative;grid-column:2;grid-row:1;height:auto;min-height:0;aspect-ratio:auto;border:0;border-radius:0;align-self:stretch}
+#eraJourney #eraOverviewArt img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#eraJourney #eraOverviewArt::after {content:'';position:absolute;inset:0;background:linear-gradient(90deg,#12304399,transparent 25%),linear-gradient(0deg,#07182989,transparent 40%);pointer-events:none}
+#eraJourney .era-art-caption {position:absolute;inset:auto 14px 14px auto;z-index:1;width:fit-content;background:#0b213bdb;border-radius:20px;color:#fff3d1;font-size:.84rem;padding:5px 12px}
+#eraJourney .era-heading-line {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#eraJourney #eraStage {margin:0;padding:5px 13px;border-radius:22px;border:1px solid #739c8f;background:#102e39;color:#ffdd96;font-weight:800;font-size:.9rem;letter-spacing:.04em}
+#eraJourney #eraOverviewTitle {font:700 clamp(1.7rem,2.55vw,2.55rem)/1.14 var(--craft-game,system-ui);color:#fff3d9;margin:12px 0;text-wrap:balance;overflow-wrap:anywhere}
+#eraJourney #eraOverviewDescription {font-size:1rem;line-height:1.55;color:#deeff2;margin:0}
+#eraJourney #eraOverviewAccess:empty {display:none}
+#eraJourney #eraProgressPanel:not([hidden]) {display:grid;grid-template-columns:1fr auto;gap:8px;margin:18px 0 0;padding:0;border:0;align-items:center}
+#eraJourney #eraProgressText {font-size:1rem;color:#e2f8ed}
+#eraJourney #eraProgress {grid-column:1/-1;height:10px;width:100%;margin:0}
+#eraJourney #eraNextChapterName:not([hidden]) {margin:0;min-width:0;flex:1 1 180px;overflow-wrap:anywhere;padding:0;background:none;border:0;font-weight:650;color:#ffdfa2;font-size:1rem;line-height:1.4}
+#eraJourney .era-overview-actions {display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:24px 0 0}
+#eraJourney .era-overview-actions a:not([hidden]) {display:inline-flex;gap:10px;justify-content:center;align-items:center;min-height:48px;width:auto;margin:0;padding:10px 18px;border-radius:13px;text-decoration:none;font-weight:750;font-size:1rem;text-align:center;box-sizing:border-box}
+
+#eraJourney :is(#eraContinue,.chapter-card:not(.completed) .chapter-button) {background:linear-gradient(#ffe4a6,#eebd68);color:#102539;box-shadow:0 4px #886130;border:1px solid #ffe3a7}
+
+#eraJourney #chapterSection {scroll-margin-top:145px;margin:0;padding:0}
+#eraJourney #chapterSection .section-heading {margin:0 0 16px;padding:0;border:0;background:none}
+#eraJourney #selectedEraTitle {font:700 1.6rem/1.25 var(--craft-game,system-ui);margin:0 0 5px;color:#fff1d2}
+#eraJourney #chapterSection .section-heading p {margin:0;color:#c4dce7;line-height:1.5}
+#eraJourney #chapterList {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#eraJourney #chapterList .chapter-card {display:grid;grid-template-columns:clamp(110px,13vw,178px) minmax(0,1fr) minmax(150px,19%);gap:22px;align-items:center;padding:15px 20px 15px 15px;min-width:0;border:1px solid #416476;border-radius:18px;background:#122e42;opacity:1}
+#eraJourney #chapterList [data-expedition-state=current] {background:linear-gradient(110deg,#25504c,#133648);border-color:#d4b470;box-shadow:inset 4px 0 #f9cc76}
+#eraJourney #chapterList .era-chapter-visual {width:100%;height:100%;min-height:96px;max-height:172px;position:relative;border-radius:12px;overflow:hidden;background:#0c2337;filter:none}
+#eraJourney #chapterList .era-chapter-visual img {position:absolute;inset:0;display:block;object-fit:cover;width:100%;height:100%;border:0;border-radius:0}
+#eraJourney #chapterList .chapter-number {position:absolute;inset:7px auto auto 7px;background:#092337ed;border:1px solid #eac478;color:#ffe1a4;font-size:1rem;margin:0}
+#eraJourney #chapterList .chapter-content {min-width:0;padding:0;overflow-wrap:anywhere}
+#eraJourney .era-chapter-index {font-size:.87rem;font-weight:700;color:#f6d597}
+#eraJourney #chapterList .chapter-content h3 {font:700 clamp(1.13rem,1.5vw,1.38rem)/1.25 var(--craft-game,system-ui);margin:5px 0;color:#eff8ff}
+#eraJourney #chapterList .chapter-content p {font-size:.96rem;line-height:1.5;color:#cce0e7;margin:6px 0 0}
+#eraJourney #chapterList .chapter-content .era-mission-progress {color:#ace4d3;font-weight:650}
+#eraJourney #chapterList .chapter-content progress {display:block;max-width:340px;height:8px;margin:7px 0}
+#eraJourney #chapterList .chapter-card.locked .chapter-content p:not(.era-chapter-requirement),#eraJourney #chapterList [hidden] {display:none}
+#eraJourney .chapter-card.locked img {filter:saturate(.45);opacity:.83}
+#eraJourney #chapterList .era-chapter-actions {align-items:center;gap:10px}
+#eraJourney #chapterList .chapter-label {display:inline-flex;align-items:center;gap:7px;padding:4px 12px;background:#203f53;border-radius:24px;letter-spacing:0;text-transform:none;color:#d6e9f2;font-weight:700}
+#eraJourney #chapterList .locked .chapter-label:before {content:'';width:16px;height:16px;background:currentColor;mask:url('../assets/icons/lucide/lock.svg') center/contain no-repeat}
+#eraJourney #chapterList :is(.completed,[data-expedition-state=current]) .chapter-label {color:#b1efd4;background:#1d4b46}
+#eraJourney #chapterList .completed .chapter-label:before {content:'✓'}
+#eraJourney #chapterList .chapter-button {border-radius:12px;min-height:46px;font-size:1rem}
+#eraJourney #chapterList .era-chapter-requirement {text-align:left;line-height:1.4;margin:0}
+#eraJourney a:focus-visible,#eraJourney button:focus-visible {outline:3px solid #a4e7d3;outline-offset:4px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #eraJourney :is(.chapter-card,.chapter-button,a) {transition:transform .2s ease,filter .2s ease}
+ body:not(.lakbay-reduce-motion) #eraJourney :is(.chapter-button,a):hover {transform:translateY(-2px);filter:brightness(1.12)}
+ body:not(.lakbay-reduce-motion) #eraJourney #chapterList .chapter-card {animation:era-row-in .35s ease-out backwards}
+ body:not(.lakbay-reduce-motion) #eraJourney #chapterList .chapter-card:nth-child(2) {animation-delay:70ms}
+ body:not(.lakbay-reduce-motion) #eraJourney #chapterList .chapter-card:nth-child(n+3) {animation-delay:130ms}
 }
-.era-chapter-disclosure[hidden] { display: none; }
-.era-overview-actions #toggleEraChapters {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    min-height: 44px;
-    padding: 9px 14px;
-    border: 1px solid #8d8062;
-    border-radius: 10px;
-    background: #142f43;
-    color: #f7e4b9;
-    font-weight: 700;
-    cursor: pointer;
+@keyframes era-row-in {from{opacity:0;transform:translateY(9px)}}
+@media(max-width:950px){
+ #eraJourney #eraOverview:not([hidden]) {grid-template-columns:1fr}
+ #eraJourney #eraOverviewArt {grid-row:1;grid-column:1;height:clamp(125px,22vw,185px)}
+ #eraJourney #eraOverview .era-overview-copy {grid-row:2;padding:18px}
+ #eraJourney #chapterList .chapter-card {grid-template-columns:98px minmax(0,1fr) 145px;gap:14px}
 }
-.era-overview-actions #toggleEraChapters:is(:hover,[aria-expanded="true"]) {
-    border-color: #ddbd7b;
-    background: #213e50;
+@media(max-width:650px){
+ #eraJourney {padding-top:10px}
+ #eraJourney .era-breadcrumb {margin-bottom:10px}
+ #eraJourney #chapterList .chapter-card {grid-template-columns:72px minmax(0,1fr);gap:12px;padding:14px}
+ #eraJourney .era-chapter-visual {grid-column:1;grid-row:1}
+ #eraJourney #chapterList .chapter-content {grid-column:2;grid-row:1}
+ #eraJourney #chapterList .era-chapter-actions {grid-column:1/-1;grid-row:2;flex-direction:row;flex-wrap:wrap}
+ #eraJourney #chapterList .chapter-button {flex:1;min-width:min(145px,100%)}
+ #eraJourney #chapterList .era-chapter-requirement {flex:1;min-width:135px}
+ #eraJourney .era-overview-actions a:not([hidden]) {flex:1 1 100%;padding:10px 8px}
+ #eraJourney #eraOverviewTitle {font-size:1.55rem}
+ #eraJourney #eraOverviewDescription {font-size:.95rem}
 }
-.era-chapter-chevron {
-    width: 8px;
-    height: 8px;
-    flex: 0 0 8px;
-    margin: 0 2px 3px;
-    border-block-end: 2px solid currentColor;
-    border-inline-end: 2px solid currentColor;
-    transform: rotate(45deg);
+
+#eraJourney .era-chapter-about summary {cursor:pointer;color:#bceadd;font-weight:650;font-size:.95rem;line-height:1.5;padding:9px 0;width:fit-content}
+#eraJourney .era-chapter-about summary:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:4px}
+#eraJourney #chapterList .era-chapter-about p {font-size:.95rem;line-height:1.55;margin:0 0 12px}
+#eraJourney #chapterList .era-chapter-visual:not(:has(img)) {place-items:center}
+#eraJourney #chapterList .era-chapter-visual:not(:has(img)) .chapter-number {position:static}
+@media(max-width:650px) {
+ #eraJourney #chapterList {margin-left:0;padding-left:0;border-left:0}
+ #eraJourney #chapterList .chapter-card::before {display:none}
+ #eraJourney #chapterList .chapter-content .era-mission-progress {font-size:.88rem}
 }
-#toggleEraChapters[aria-expanded="true"] .era-chapter-chevron {
-    transform: translateY(3px) rotate(225deg);
+
+/* Chapter chooser and learning goals */
+#eraJourney :is(#eraChapterDisclosure,#eraDiscoveries):not([hidden]) {
+ display:block;margin:16px 0 0;padding:0;min-width:0;border-radius:17px;
+ border:1px solid #486f80;background:linear-gradient(108deg,#173b4b,#122c40);
 }
-@media (prefers-reduced-motion: no-preference) {
-    body:not(.lakbay-reduce-motion) #toggleEraChapters {
-        transition: background-color 160ms, border-color 160ms, box-shadow 160ms, translate 160ms;
-    }
-    body:not(.lakbay-reduce-motion) #toggleEraChapters:hover { translate: 0 -2px; box-shadow: 0 4px 10px #05172766; }
-    body:not(.lakbay-reduce-motion) #toggleEraChapters:active { translate: 0 1px; }
-    body:not(.lakbay-reduce-motion) .era-chapter-chevron { transition: transform 280ms cubic-bezier(.25,.8,.25,1.12); }
-    body.era-detail-page.lakbay-theme[data-role="student"]:not(.lakbay-reduce-motion)
-        .era-chapter-disclosure[data-chapters-entering] #chapterList .chapter-card {
-        animation: era-chapter-card-arrive 330ms cubic-bezier(.2,.75,.3,1) backwards;
-        animation-delay: var(--chapter-arrival-delay, 40ms);
-    }
-    .era-chapter-disclosure .chapter-card:nth-child(2) { --chapter-arrival-delay: 90ms; }
-    .era-chapter-disclosure .chapter-card:nth-child(3) { --chapter-arrival-delay: 140ms; }
-    .era-chapter-disclosure .chapter-card:nth-child(4) { --chapter-arrival-delay: 190ms; }
-    .era-chapter-disclosure .chapter-card:nth-child(n+5) { --chapter-arrival-delay: 240ms; }
+#eraJourney #eraChapterDisclosure {margin-top:22px}
+#eraJourney .era-fold[open] {border-color:#709d96}
+#eraJourney :is(#eraChapterDisclosure,#eraDiscoveries)>summary {
+ display:flex;align-items:center;gap:14px;cursor:pointer;list-style:none;
+ margin:0;padding:15px clamp(14px,2vw,24px);border:0;border-radius:16px;
+ font:700 1.15rem/1.35 var(--craft-game,system-ui);color:#f5f8f6;
 }
-@keyframes era-chapter-card-arrive {
-    from { opacity: 0; translate: 0 14px; }
-    to { opacity: 1; translate: 0 0; }
+#eraJourney :is(#eraChapterDisclosure,#eraDiscoveries)>summary::-webkit-details-marker {display:none}
+#eraJourney :is(#eraChapterDisclosure,#eraDiscoveries)>summary:hover {background:#34615f55}
+#eraJourney :is(#eraChapterDisclosure,#eraDiscoveries)>summary:focus-visible {outline:3px solid #ffda89;outline-offset:3px}
+#eraJourney .era-fold-icon {flex:none;width:24px;height:24px;color:#ffda89}
+#eraJourney .era-fold-arrow {
+ margin:0 0 4px;width:10px;height:10px;flex:none;border:solid #ffda89;
+ border-width:0 2px 2px 0;transform:rotate(45deg);
 }
-.era-overview-actions #toggleEraChapters:focus-visible {
-    outline: 2px solid #ffe0a1;
-    outline-offset: 2px;
-    border-radius: 14px;
+#eraJourney .era-fold[open] .era-fold-arrow {transform:translateY(4px) rotate(225deg)}
+#eraJourney #eraChapterCount {color:#ffda89}
+#eraChapterDisclosure:not([open]) .era-fold-hide,
+#eraChapterDisclosure[open] .era-fold-show,
+#eraJourney #eraChapterDisclosure[data-error] :is(summary,.section-heading) {display:none}
+#eraJourney #chapterSection,#eraJourney #eraDiscoveryList {
+ margin:0;padding:16px clamp(12px,2vw,24px) 20px;border-top:1px solid #426171;border-radius:0;
 }
-body.era-detail-page.lakbay-theme[data-role="student"] .era-chapter-disclosure #chapterSection {
-    margin: 0;
-    padding: clamp(12px, 3vw, 22px);
+#eraJourney #selectedEraTitle {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0}
+#eraJourney #eraDiscoveryList li {font-size:1rem;line-height:1.5}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) .era-fold .era-fold-arrow {transition:transform .22s ease}
+ @supports (interpolate-size:allow-keywords) {
+  body:not(.lakbay-reduce-motion) .era-fold::details-content {
+   interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
+   transition:block-size .3s ease,opacity .22s ease,content-visibility .3s allow-discrete;
+  }
+  body:not(.lakbay-reduce-motion) .era-fold[open]::details-content {block-size:auto;opacity:1}
+ }
+}
+@media(max-width:650px){
+ #eraJourney :is(#eraChapterDisclosure,#eraDiscoveries)>summary {gap:10px;font-size:1.05rem}
+ #eraJourney #chapterSection {padding-inline:9px}
+ #eraJourney #chapterSection .section-heading p {padding-inline:5px}
+}
+
+#eraJourney #eraDiscoveryList li {padding-inline-start:34px}
+#eraJourney #eraDiscoveryList li::before {top:12px}
+
+/* Panoramic era scene and chapter milestones */
+#eraJourney #eraOverview:not([hidden]) {
+ position:relative;isolation:isolate;background:radial-gradient(ellipse at top left,#20514e,transparent 60%),#102c40;
+ border-color:#69928b;box-shadow:0 12px 30px #0003;
+}
+#eraJourney #eraOverviewArt {grid-column:1/-1;margin-left:auto;width:62%;z-index:-1;mask-image:linear-gradient(90deg,transparent 4%,#000 52%)}
+#eraJourney #eraOverviewArt::after {background:linear-gradient(0deg,#06152599,transparent 35%),linear-gradient(90deg,#102c40aa,transparent 55%)}
+#eraJourney #eraStage {display:inline-flex;align-items:center;gap:9px;padding:0;border:0;background:none;letter-spacing:.1em;text-transform:uppercase}
+#eraJourney #eraStage::before {content:'';width:24px;height:24px;background:url('../assets/brand/lakbay-sun.svg') center/contain no-repeat}
+#eraJourney #eraStage::after {content:'';width:72px;height:1px;background:linear-gradient(90deg,#eecb82,transparent)}
+#eraJourney #eraOverview #eraOverviewTitle {font-size:clamp(1.85rem,3.1vw,3rem);color:#fff4dd;letter-spacing:-.02em}
+#eraJourney #eraProgressPanel:not([hidden]) {margin-top:22px;gap:6px}
+
+#eraJourney .era-overview-actions:has(a[hidden]) {display:none}
+#eraJourney #eraContinue::after {content:'';width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+#eraJourney #eraChapterDisclosure {--scene:url('../assets/atlas/reward-covers/notebook.jpg');--accent:#ffdb90}
+#eraJourney #eraDiscoveries {--scene:url('../assets/atlas/reward-covers/compass.jpg');--accent:#9de7d6}
+#eraJourney .era-fold>summary {position:relative;isolation:isolate;overflow:hidden}
+#eraJourney .era-fold>summary::before {content:'';position:absolute;z-index:-1;inset:0 0 0 auto;width:min(43%,400px);background:var(--scene) center 59%/cover;mask-image:linear-gradient(90deg,transparent,#000 53%,#0004);opacity:.56}
+#eraJourney .era-medal,#eraJourney .era-fold-control {display:grid;place-items:center;flex:none;border-radius:50%;background:#0b2536;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent)}
+#eraJourney .era-medal {width:46px;height:46px;box-shadow:inset 0 0 0 4px #ffffff0b}
+#eraJourney .era-medal .era-fold-icon {color:inherit}
+#eraJourney .era-fold-control {margin-left:auto;width:36px;height:36px}
+#eraJourney .era-fold-control .era-fold-arrow {border-color:currentColor}
+#eraJourney .era-fold:is([open],:hover)>summary .era-fold-control {background:var(--accent);color:#112e40}
+#eraJourney .era-fold[open]>summary {border-radius:16px 16px 0 0}
+#eraJourney #chapterSection {background:#0c2234;border-radius:0 0 16px 16px}
+#eraJourney #chapterList .chapter-card.locked .era-chapter-requirement {background:none;border:0;padding:0;color:#c3d9e3}
+#eraJourney #chapterList .era-chapter-actions {display:flex;flex-direction:column;align-items:stretch}
+#eraJourney #chapterList .chapter-label {align-self:center;justify-content:center}
+#eraJourney #chapterList .chapter-button {margin:0}
+#eraJourney #chapterList .era-chapter-requirement {text-align:center;text-wrap:balance}
+#eraJourney #eraDiscoveryList li {background:#102d3e;border-color:#3e666e;padding:14px 16px 14px 38px;color:#e2f4ee}
+#eraJourney #eraDiscoveryList li::before {content:'✦';color:#f5cb81;top:14px;left:14px}
+@media(max-width:950px){
+ #eraJourney #eraOverviewArt {width:100%;mask-image:linear-gradient(#000 68%,transparent)}
+ #eraJourney #eraOverviewArt .era-art-caption {bottom:25%}
+ #eraJourney #eraOverview .era-overview-copy {padding-top:4px}
+}
+@media(max-width:650px){
+ #eraJourney #eraOverview #eraOverviewTitle {font-size:1.65rem;margin:8px 0}
+ #eraJourney .era-overview-actions {gap:10px;margin-top:16px}
+ #eraJourney #eraNextChapterName:not([hidden]) {flex-basis:100%;max-width:none;width:100%;text-wrap:pretty}
+ #eraJourney .era-fold>summary::before {display:none}
+ #eraJourney .era-medal {width:35px;height:35px}
+ #eraJourney .era-medal .era-fold-icon {width:20px;height:20px}
+ #eraJourney .era-fold-control {width:30px;height:30px}
+ #eraJourney #chapterList .chapter-card .era-chapter-actions {flex-direction:row;align-items:center;border-top:1px solid #ffffff26;padding-top:13px}
+ #eraJourney #chapterList .era-chapter-requirement {text-align:left}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #eraJourney .era-fold>summary::before {transition:opacity .25s,transform .4s}
+ body:not(.lakbay-reduce-motion) #eraJourney .era-fold>summary:hover::before {opacity:.75;transform:scale(1.045)}
+}
+
+/* One stop per chapter. The native progress element retains the accessible value. */
+#eraJourney #eraTrail:not(:empty) + #eraProgress {position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+#eraJourney #eraTrail {display:flex;grid-column:1/-1;align-items:center;gap:4px;margin-top:4px}
+#eraJourney #eraTrail:empty {display:none}
+#eraTrail span {display:flex;flex:1;align-items:center;gap:4px}
+#eraTrail span::before {content:'';width:15px;height:15px;border:2px solid #89a5b4;border-radius:50%;background:#102a3b}
+#eraTrail span::after {content:'';flex:1;height:5px;border-radius:8px;background:#527082}
+#eraTrail span:last-child {flex:none}
+#eraTrail span:last-child::after {display:none}
+#eraTrail .earned::after {background:#efbf63}
+#eraTrail .earned::before {background:#ffda88 url('../assets/icons/lucide/star.svg') center/75% no-repeat;border-color:#ffeaaf;width:22px;height:22px}
+#eraTrail .here::before,#eraJourney #chapterList [data-expedition-state=current] .chapter-label::before {
+ content:'';display:inline-block;width:12px;height:12px;border-radius:50%;background:#8ff4cf;border:3px solid #174a46;box-shadow:0 0 0 2px #99efd0,0 0 12px #68ecbe99;
+}
+#eraJourney #chapterList [data-expedition-state=current] .chapter-label {gap:10px}
+#eraJourney #chapterList .completed .chapter-label {background:linear-gradient(#ffecb2,#edbd65);color:#182e3c}
+#eraJourney #chapterList .completed .chapter-label::before {content:'';width:17px;height:17px;background:currentColor;mask:url('../assets/icons/lucide/trophy.svg') center/contain no-repeat}
+#eraJourney #eraOverviewArt::before {content:'';position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at 68% 0%,#ffdc854d,transparent 52%);pointer-events:none}
+@keyframes island-sunlight {from{opacity:.18}to{opacity:1}}
+@keyframes chapter-beacon {50%{box-shadow:0 0 0 2px #99efd0,0 0 0 7px #68ecbe30,0 0 16px #68ecbe99}}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #eraJourney #eraOverviewArt::before {animation:island-sunlight 5s ease-in-out infinite alternate}
+ body:not(.lakbay-reduce-motion) #eraJourney :is(#eraTrail .here,[data-expedition-state=current] .chapter-label)::before {animation:chapter-beacon 2.6s ease-in-out infinite}
 }

@@ -18,10 +18,13 @@ const partial=records.missions.filter(row=>row.chapterId==='chapter-2').sort((a,
 records.missionProgress.push({userId:'explorer',chapterId:'chapter-2',missionId:partial.id,completed:true});
 ${source('journey-path.js')}
 ${source('student-journey.js')}
+${source('chapter-artwork.js')}
 ${source('home-learning-trail.js')}
 ${source('explorer-art.js')}
 ${source('explorer-desk.js')}
 ${source('dashboard-expedition.js')}
+${source('artifact-lesson-art.js')}
+${source('museum-exhibits.js')}
 ${source('dashboard-collections.js')}
 ${source('return-to-learn.js')}
 ${source('student-profile.js')}
@@ -34,7 +37,12 @@ ${source('student-profile.js')}
  const state=resolveStudentJourney(records),host=document.getElementById('newJourneyState');renderStudentJourney(host,state);
  const original=host.querySelector('a.journey-action-button').href;renderDashboardExpedition(state,records.eras);
  check(host.querySelector('a.journey-action-button').href===original,'Presentation preserves the recommended lesson route');
- check(host.querySelector('a.journey-action-button').textContent==='Continue Learning','Normal ongoing lesson has a clear primary action');
+ check(host.querySelector('a.journey-action-button').textContent==='Start Mission','Normal ongoing lesson has a clear primary action');
+ const preview=host.querySelector('.home-lesson-preview');
+ check(preview&&!preview.open&&preview.querySelector('p').textContent===state.mission.introduction,'Lesson introduction is available on demand');
+ preview.querySelector('summary').click();check(preview.open,'Lesson preview opens');preview.open=false;
+ check(document.querySelector('.home-class-link').getAttribute('href')==='#class-work'&&document.querySelector('#class-work .all-classwork').getAttribute('href')==='my-class.html','Class shortcut reaches activities and My Class');
+ check(document.querySelector('.home-today #daily-question #dailyChallengeStart'),'Daily challenge sits alongside class activities');
  renderExplorerDesk(document.getElementById('explorerDesk'),state);renderHomeLearningTrail(document.getElementById('homeLearningTrail'),records,state);
  const rows=[...document.querySelectorAll('.home-lesson-row')];
  check(rows.length===4,'Journey preview stays bounded');check(rows[0].dataset.state==='complete'&&rows[1].dataset.state==='current'&&rows[2].dataset.state==='locked','Completed, current and locked states remain distinct');
@@ -60,6 +68,7 @@ ${source('student-profile.js')}
  check(document.querySelectorAll('#explorerDesk a').length===3&&document.querySelectorAll('.home-destinations a').length===2,'Learning tools and class navigation remain available');
  document.getElementById('studentReviewTopics').textContent='Your saved quizzes and practice currently show no topics needing extra review.';
  check(document.documentElement.scrollWidth<=innerWidth+1,'Headquarters fits the viewport');
+ check(!document.querySelector('a[href="history-timeline.html"]'),'Retired timeline is absent from student home');
  const originalTitle=rows[1].querySelector('h3').textContent;rows[1].querySelector('h3').textContent='Pakikipag-ugnayan at Pakikipagkalakalan ng mga Sinaunang Pamayanang Pilipino';
  check(document.documentElement.scrollWidth<=innerWidth+1,'Long chapter titles remain readable without page overflow');rows[1].querySelector('h3').textContent=originalTitle;
  check(getComputedStyle(document.querySelector('.journey-quest-card')).display==='block'&&getComputedStyle(document.querySelector('.home-discover')).display==='grid','Legacy layout rules cannot split the primary card or activity sidebar');
@@ -71,11 +80,11 @@ ${source('student-profile.js')}
   const firstLesson=trail.querySelector('.home-lesson-row').getBoundingClientRect(),firstActivity=activities.querySelector('.dashboard-card').getBoundingClientRect();
   check(Math.abs(firstLesson.top-firstActivity.top)<=1,'Journey and activity cards begin on the same baseline');
   check(Math.abs(trail.getBoundingClientRect().bottom-activities.getBoundingClientRect().bottom)<=1,'Journey and supporting activity sections share a bottom edge');
-  const collections=document.getElementById('achievements').getBoundingClientRect(),recall=document.querySelector('.return-to-learn-panel').getBoundingClientRect();
-  check(Math.abs(collections.top-recall.top)<=1&&Math.abs(collections.bottom-recall.bottom)<=1,'Collection and recall panel edges align');
+  const collections=document.getElementById('achievements').getBoundingClientRect(),practice=document.querySelector('.home-practice-stack').getBoundingClientRect();
+  check(Math.abs(collections.top-practice.top)<=1&&Math.abs(collections.bottom-practice.bottom)<=1,'Collection and practice group edges align');
  }
  const lessonBox=host.getBoundingClientRect(),artBox=document.getElementById('homeExpeditionArt').getBoundingClientRect();
- check(innerWidth<=650?artBox.bottom<=lessonBox.top+1:lessonBox.right<=artBox.left+1,'Current lesson and illustration occupy their intended responsive columns');
+ check(innerWidth<=760?lessonBox.bottom<=artBox.top+1:lessonBox.right<=artBox.left+1,'Current lesson and illustration occupy their intended responsive columns');
  document.documentElement.dataset.studentTextSize='larger';check(document.documentElement.scrollWidth<=innerWidth+1,'Larger student text fits the viewport');delete document.documentElement.dataset.studentTextSize;
  document.body.classList.add('lakbay-reduce-motion');check(getComputedStyle(rows[1],'::before').animationName==='none','Reduced-motion preference stops trail animation');document.body.classList.remove('lakbay-reduce-motion');
  const recovery={...state,kind:'mission',draft:{kind:'quiz'}};renderStudentJourney(host,recovery);const quiz=host.querySelector('a.journey-action-button').href;renderDashboardExpedition(recovery,records.eras);check(host.querySelector('a.journey-action-button').textContent==='Resume Quiz'&&host.querySelector('a.journey-action-button').href===quiz,'Quiz-resume label and route are never disguised as a lesson');

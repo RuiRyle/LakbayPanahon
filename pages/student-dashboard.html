@@ -140,7 +140,7 @@
                 </a>
                 <a href="settings.html" class="nav-link settings-nav-link"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2M3 12h2m14 0h2M6 6l1.5 1.5m9 9L18 18M6 18l1.5-1.5m9-9L18 6"/></svg></span><span>Settings</span></a>
 
-            <a href="history-timeline.html" class="nav-link"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 3v18M5 6h14M5 12h10M5 18h14" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><span>Historical Timeline</span></a>
+
 </nav>
 
 
@@ -257,7 +257,7 @@
                  PAGE CONTENT
             ====================================== -->
 
-            <div class="dashboard-content">
+            <div class="dashboard-content" id="explorerHome">
 
 
                 <!-- =================================
@@ -268,7 +268,9 @@
                     <div class="hq-welcome-art" aria-hidden="true"></div>
 
 
-                    <div class="welcome-text"><span class="home-welcome-kicker">YOUR PHILIPPINE HISTORY JOURNEY</span>
+                    <div class="welcome-text">
+                        <a class="home-portrait" href="my-profile.html" aria-label="Open my profile"><span data-student-avatar aria-hidden="true"></span></a>
+                        <div class="home-greeting"><span class="home-welcome-kicker">PHILIPPINE HISTORY</span>
 
                         <h1>
                             Magandang araw,
@@ -279,9 +281,11 @@
 
                         </h1>
 
-                        <p>
-                            Pick up your next lesson, check your class assignments, or revisit a topic when you’re ready.
-                        </p>
+                        </div><a class="home-class-link" href="#class-work">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 21h20M5 21V9l7-5 7 5v12M9 21v-7h6v7M10 10h4"/></svg>
+                            <span><strong>My Class</strong><span id="homeClassHint">View activities</span></span>
+                            <span aria-hidden="true">→</span>
+                        </a>
 
                     </div>
 
@@ -296,7 +300,7 @@
                                     <span class="interface-icon interface-icon--compass"></span>
                                 </span>
                                 <div>
-                                    <span>YOUR EXPLORER LEVEL</span>
+                                    <span>EXPLORER</span>
                                     <strong id="studentLevel">Level 1</strong>
                                     <p id="dashboardExplorerTitle" class="hq-explorer-title"></p>
                                 </div>
@@ -336,38 +340,7 @@
                         id="journey" data-desk-theme="sea"
                     >
 
-                        <div class="journey-quest-header">
-
-                            <div>
-
-                                <span class="card-label">
-                                    <svg class="interface-icon" aria-hidden="true" focusable="false"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <circle cx="12" cy="12" r="10" />
-  <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
-</svg>
- YOUR LEARNING PATH
-                                </span>
-
-                                <h2>
-                                    Continue your journey
-                                </h2>
-
-                            </div>
-
-
-                        </div>
-
-
+                        <h2 class="home-step-heading">Your next step</h2>
                         <div class="hq-current-layout">
                         <div
                             class="journey-content journey-quest-content"
@@ -400,11 +373,11 @@
                                 </span>
 
                                 <h3>
-                                    Preparing Your Adventure
+                                    Finding your next lesson
                                 </h3>
 
                                 <p>
-                                    Checking your historical progress...
+                                    Checking where you left off…
                                 </p>
 
                             </div>
@@ -416,45 +389,47 @@
                         <section id="studentProfileSetup" class="student-setup-card home-optional-setup" aria-labelledby="studentSetupTitle" hidden>
                             <span class="home-setup-icon interface-icon interface-icon--compass" aria-hidden="true"></span>
                             <div>
-                                <h3 id="studentSetupTitle">Choose your explorer avatar</h3>
-                                <p id="studentSetupStatus" role="status">Preview a portrait now, or do it later in My Profile.</p>
+                                <h3 id="studentSetupTitle">Choose your avatar</h3>
+                                <p id="studentSetupStatus" role="status">You can change it later in My Profile.</p>
                             </div>
                             <div class="student-setup-actions">
                                 <button type="button" id="openStudentSetup" class="lp-button lp-button-secondary">Preview avatars</button>
                                 <button type="button" id="dismissStudentSetup" class="lp-button lp-button-secondary">Maybe later</button>
                             </div>
                         </section>
-                        <div class="explorer-desk-heading"><span class="eyebrow">LESSON TOOLS</span></div>
-                        <nav id="explorerDesk" class="explorer-desk" aria-label="Your explorer tools"><a class="desk-object" href="chapters.html"><strong>Browse chapters</strong><span>Choose a destination</span></a><a class="desk-object" href="my-journey.html#evidenceJournal"><strong>Evidence Journal</strong><span>Read clues you saved</span></a><a class="desk-object" href="achievements.html"><strong>Discovery Museum</strong><span>See your badges and artifacts</span></a></nav>
+
+
                     </article>
 
 
                     </section>
 
+                <div class="home-today">
+                    <section id="class-work" tabindex="-1" aria-labelledby="workTitle">
+                        <h2 id="workTitle">Class activities</h2>
+                        <div id="homeTasks"><p>Checking your class activities…</p></div>
+                        <a class="all-classwork" href="my-class.html">Open My Class <span aria-hidden="true">→</span></a>
+                    </section>
+                    <article id="daily-question" tabindex="-1" class="dashboard-card home-daily-card" aria-labelledby="homeDailyTitle"><h2 id="homeDailyTitle">Daily Challenge</h2><p class="daily-challenge-card-text">One history question each day.</p><div class="challenge-reward" hidden><span>Today's reward</span><strong id="dailyChallengeCardReward" aria-live="polite"></strong></div><button type="button" class="primary-button daily-challenge-start lp-button lp-button-primary" id="dailyChallengeStart" disabled>Loading Daily Challenge...</button><div id="dailyChallengeCardCompleted" class="daily-challenge-card-completed" role="status" hidden><span class="daily-complete-check" aria-hidden="true">&#10003;</span><div><strong>Today's challenge complete</strong><p>Come back tomorrow for another discovery.</p></div></div></article>
+                </div>
                 <section class="hq-quick-access" aria-labelledby="homeQuickAccessTitle">
-                    <h2 id="homeQuickAccessTitle">Quick access</h2>
+                    <h2 id="homeQuickAccessTitle">Explore more</h2>
+                    <nav id="explorerDesk" class="explorer-desk" aria-label="Your explorer tools"><a class="desk-object" href="chapters.html"><strong>Browse chapters</strong><span>Choose a destination</span></a><a class="desk-object" href="my-journey.html#evidenceJournal"><strong>Evidence Journal</strong><span>Read clues you saved</span></a><a class="desk-object" href="achievements.html"><strong>Discovery Museum</strong><span>See your badges and artifacts</span></a></nav>
                     <nav class="home-destinations" aria-labelledby="homeQuickAccessTitle">
-                        <a class="hq-destination hq-destination--class" href="my-class.html">
-                            <span class="hq-destination-emblem" aria-hidden="true"><span class="interface-icon interface-icon--landmark"></span></span>
-                            <span><strong>My Class</strong><span>Class announcements and assigned missions</span></span>
-                        </a>
+
                         <a class="hq-destination hq-destination--review" href="#practice-review">
                             <span class="hq-destination-emblem" aria-hidden="true"><span class="interface-icon interface-icon--book-open"></span></span>
-                            <span><strong>Practice Review</strong><span>Topics to revisit from your saved work</span></span>
+                            <span><strong>Let’s Practice</strong><span>Try a tricky topic again</span></span>
                         </a>
-                        <a class="hq-destination hq-destination--timeline" href="history-timeline.html">
-                            <span class="hq-destination-emblem" aria-hidden="true"><span class="interface-icon interface-icon--scroll-text"></span></span>
-                            <span><strong>History Timeline</strong><span>See when events happened and how they connect</span></span>
-                        </a>
-                        <a class="hq-destination hq-destination--museum" href="achievements.html">
-                            <span class="hq-destination-emblem" aria-hidden="true"><span class="interface-icon interface-icon--amphora"></span></span>
-                            <span><strong>Discovery Museum</strong><span>See your badges and artifacts</span></span>
+                        <a class="hq-destination hq-destination--bayani" href="bayani-ai.html">
+                            <span class="hq-destination-emblem" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h6"/></svg></span>
+                            <span><strong>Ask Bayani</strong><span>Get help with a lesson</span></span>
                         </a>
                     </nav>
                 </section>
 
                 <section class="stats-grid" aria-labelledby="homeProgressTitle">
-                    <h2 id="homeProgressTitle">Progress at a glance</h2>
+                    <h2 id="homeProgressTitle">My progress</h2>
 
 
                     <article class="stat-card" data-record="xp">
@@ -580,34 +555,34 @@
                     <div class="home-learning-heading">
                         <div class="home-learning-heading-copy">
                             <span class="hq-field-guide-label"><span class="interface-icon interface-icon--compass" aria-hidden="true"></span> CHAPTER TRAIL</span>
-                            <h2 id="homeLearningTitle">Your chapter trail</h2>
-                            <p>See which chapters you’ve finished and which one is next.</p>
+                            <h2 id="homeLearningTitle">My chapters</h2>
+                            <p>Finish a chapter to unlock the next one.</p>
                         </div>
-                        <a href="my-journey.html">View full journey <span aria-hidden="true">&rarr;</span></a>
+                        <a href="my-journey.html">My Journey <span aria-hidden="true">&rarr;</span></a>
                     </div>
                     <div id="homeLearningTrail" class="home-lesson-list" aria-live="polite">Loading your lessons...</div>
                 </section>
 
 
-<section class="home-discover" aria-labelledby="homeDiscoverTitle"><div class="home-section-title"><span class="hq-field-guide-label"><span class="interface-icon interface-icon--compass" aria-hidden="true"></span> SIDE ACTIVITIES</span><h2 id="homeDiscoverTitle">Discover &amp; Explore</h2><p>Take a daily challenge or ask Bayani a history question.</p></div><div class="hq-activity-content"><div class="home-side-quests"><article class="dashboard-card home-daily-card" aria-labelledby="homeDailyTitle"><div class="home-quest-heading"><span class="home-quest-icon" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span><span class="card-label">DAILY EXPEDITION</span></div><h2 id="homeDailyTitle">Daily History Challenge</h2><p class="daily-challenge-card-text">Answer today's history question.</p><div class="challenge-reward" hidden><span>Today's reward</span><strong id="dailyChallengeCardReward" aria-live="polite"></strong></div><button type="button" class="primary-button daily-challenge-start lp-button lp-button-primary" id="dailyChallengeStart" disabled>Loading Daily Challenge...</button><div id="dailyChallengeCardCompleted" class="daily-challenge-card-completed" role="status" hidden><span class="daily-complete-check" aria-hidden="true">&#10003;</span><div><strong>Today's challenge complete</strong><p>Come back tomorrow for another discovery.</p></div></div></article>
+<section class="home-discover" aria-labelledby="homeDiscoverTitle"><div class="home-section-title"><span class="hq-field-guide-label"><span class="interface-icon interface-icon--compass" aria-hidden="true"></span> YOUR GUIDE</span><h2 id="homeDiscoverTitle">Ask Bayani</h2><p>Your Philippine history helper</p></div><div class="hq-activity-content"><div class="home-side-quests">
 <article class="dashboard-card home-bayani-card" id="bayaniAI" aria-labelledby="homeBayaniTitle">
     <div class="hq-bayani-intro">
         <div>
-            <span class="card-label">YOUR HISTORY COMPANION</span>
-            <h2 id="homeBayaniTitle">Ask Bayani</h2>
-            <p>Chat with Bayani AI about a lesson or a question from Philippine history.</p>
+
+            <h2 id="homeBayaniTitle">What would you like to know?</h2>
+            <p>Choose a question or start your own chat.</p>
         </div>
         <div class="hq-bayani-portrait" aria-hidden="true">
             <img src="../assets/brand/bayani-explorer-still.svg" alt="" width="96" height="100" loading="lazy">
         </div>
     </div>
     <div class="hq-bayani-prompts" role="group" aria-labelledby="homeBayaniPromptsTitle">
-        <span id="homeBayaniPromptsTitle" class="hq-bayani-prompt-label">Try a question</span>
+        <span id="homeBayaniPromptsTitle" class="hq-bayani-prompt-label">Try asking</span>
         <a href="bayani-ai.html?prompt=communities"><span class="interface-icon interface-icon--landmark" aria-hidden="true"></span><span>How did early communities work together?</span><span aria-hidden="true">&#8594;</span></a>
         <a href="bayani-ai.html?prompt=trade"><span class="interface-icon interface-icon--compass" aria-hidden="true"></span><span>How did seafaring connect communities?</span><span aria-hidden="true">&#8594;</span></a>
     </div>
     <a href="bayani-ai.html" class="secondary-action-button lp-button lp-button-secondary">Chat with Bayani AI <span aria-hidden="true">&#8594;</span></a>
-    <small>Keep your questions about learning. Leave personal details out of chat.</small>
+    <small>Keep your name, address, and other personal details private.</small>
 </article></div></div>
                 </section>
 
@@ -618,8 +593,8 @@
     <div class="home-collection-heading">
         <span class="home-collection-emblem" aria-hidden="true"><span class="interface-icon interface-icon--trophy"></span></span>
         <div>
-            <h2 id="dashboardCollectionsTitle">Your Collections</h2>
-            <p>See the badges and artifacts you earn as you learn.</p>
+            <h2 id="dashboardCollectionsTitle">My collection</h2>
+            <p>Collect badges and artifacts as you explore.</p>
         </div>
     </div>
     <div class="home-collection-shelves">
@@ -641,25 +616,27 @@
         </a>
     </div>
     <div class="hq-collection-actions">
-        <a href="achievements.html" class="text-button lp-button lp-button-secondary">Open Collections <span aria-hidden="true">&#8594;</span></a>
-        <button type="button" id="refreshHomeCollections" class="text-button hq-refresh-collections lp-button lp-button-secondary">Refresh previews</button>
+        <a href="achievements.html" class="text-button lp-button lp-button-secondary">Visit the museum <span aria-hidden="true">&#8594;</span></a>
+        <button type="button" id="refreshHomeCollections" class="text-button hq-refresh-collections lp-button lp-button-secondary">Refresh</button>
     </div>
 </section>
 
-    <section class="return-to-learn-panel" aria-labelledby="studentReturnTitle"><div class="home-review-heading"><div><span class="eyebrow">REMEMBER THIS</span><h2 id="studentReturnTitle">History Recall</h2><p>Come back to something you learned a few days ago.</p></div></div><div id="studentReturnTopic" aria-live="polite">Finding a topic from your journey...</div></section>
+    <div class="home-practice-stack">
+    <section class="return-to-learn-panel" aria-labelledby="studentReturnTitle"><div class="home-review-heading"><div><span class="eyebrow">MEMORY CHALLENGE</span><h2 id="studentReturnTitle">Do you remember?</h2><p>Try a question from an earlier lesson.</p></div></div><div id="studentReturnTopic" aria-live="polite">Finding a topic from your journey...</div></section>
     <section class="practice-review-panel" id="practice-review" aria-labelledby="studentReviewTitle" tabindex="-1">
         <div class="home-review-heading">
             <div class="hq-review-intro">
                 <span class="hq-review-emblem" aria-hidden="true"><span class="interface-icon interface-icon--book-open"></span></span>
                 <div>
-                    <h2 id="studentReviewTitle">Practice Review</h2>
-                    <p>Find topics to revisit based on your saved quizzes and practice, including completed missions.</p>
+                    <h2 id="studentReviewTitle">Let’s Practice</h2>
+                    <p>Give tricky topics another try.</p>
                 </div>
             </div>
-            <button type="button" class="text-button lp-button lp-button-secondary" id="reloadStudentReview">Refresh Review <span aria-hidden="true">&#8635;</span></button>
+            <button type="button" class="text-button lp-button lp-button-secondary" id="reloadStudentReview">Check again <span aria-hidden="true">&#8635;</span></button>
         </div>
         <div id="studentReviewTopics" class="practice-review-grid" aria-live="polite"></div>
     </section>
+    </div>
             </div>
 
 

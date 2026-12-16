@@ -1,5 +1,5 @@
 import {auth,db} from './firebase-config.js';
-import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
+import {collection,doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {appConfirm} from './app-dialog.js';
 
 const setting=doc(db,'learningSettings','maintenance');
@@ -162,7 +162,19 @@ export function mountMaintenanceControl(user,current){
             <p id="maintenance-state" role="status">Checking site access…</p>
         </div>
         <button type="button" aria-describedby="maintenance-state" disabled>Manage maintenance</button>`;
-    tools.after(panel);
+    const notices=tools.querySelector('.ops-notices');
+    if(notices)tools.querySelector('.ops-registration').after(panel);else tools.append(panel);
+    function label(value,seconds=0){
+        panel.dataset.phase=phase||'unknown';
+        panel.dataset.countdown=seconds?'Starts in '+formatTime(seconds):'';
+        const countdown=tools.querySelector('.ops-countdown');
+        if(countdown)countdown.textContent=panel.dataset.countdown;
+        panel.dataset.label=value;
+        const badge=tools.querySelector('.ops-state');
+        if(badge&&badge.textContent!==value)badge.textContent=value;
+    }
+    const detail=document.createElement('p');
+    panel.querySelector('.maintenance-copy').append(detail);
     const status=panel.querySelector('p');
     const button=panel.querySelector('button');
     const dialog=document.createElement('dialog');
@@ -228,8 +240,9 @@ export function mountMaintenanceControl(user,current){
         version=data?.updatedAt?.toMillis();
         phase=closed?'active':seconds?'scheduled':'open';
         if(phase!=='open')dialog.close();
+        label(closed?'Under maintenance':seconds?'Maintenance scheduled':'Site online',seconds);
+        detail.textContent=phase==='open'?'':[seconds?'Starts '+new Date(version+data.delaySeconds*1000).toLocaleString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})+' PH time':'',data.message].filter(Boolean).join(' \u00b7 ');
         panel.dataset.enabled=String(phase!=='open');
-        panel.dataset.phase=phase;
         button.textContent=closed?'Reopen site':seconds?'Cancel countdown':'Schedule maintenance';
         button.disabled=busy;
         if(seconds){
@@ -241,7 +254,7 @@ export function mountMaintenanceControl(user,current){
         phase=undefined;
         button.disabled=true;
         dialog.close();
-        status.textContent='Could not check site access. Reload Admin Tools to retry.';
+        label('Status unavailable');detail.textContent='';status.textContent='Could not check site access. Reload Admin Tools to retry.';
     });
     async function save(config,expected){
         if(!current()||busy||!phase)return;
@@ -254,12 +267,13 @@ export function mountMaintenanceControl(user,current){
                 if(!current()||auth.currentUser!==user||snapshot.data()?.updatedAt?.toMillis()!==expected)
                     throw Error('Session or schedule changed');
                 transaction.set(setting,{...config,updatedAt:serverTimestamp()});
+                transaction.set(doc(collection(db,'maintenanceEvents')),{actor:user.uid,at:serverTimestamp(),enabled:config.enabled,delaySeconds:config.delaySeconds||0});
             });
             dialog.close();
         }catch{
             dialog.close();
             phase=undefined;
-            status.textContent='Could not confirm site access. Reload Admin Tools to check before trying again.';
+            label('Status unavailable');status.textContent='Could not confirm site access. Reload Admin Tools to check before trying again.';
         }finally{
             busy=false;
             button.disabled=!phase;
@@ -274,6 +288,7 @@ export function mountMaintenanceControl(user,current){
         review.querySelector('.maintenance-impact').textContent=delaySeconds
             ?'All teachers and students will be signed out after a countdown of '+formatTime(delaySeconds)+' (hours, minutes, seconds).'
             :'All teachers and students will be signed out immediately, without a countdown.';
+        review.querySelector('.maintenance-impact').textContent+=' Message: '+(pending.config.message||maintenanceMessage);
         confirm.textContent=delaySeconds?'Start countdown':'Sign users out now';
         form.hidden=true;
         review.hidden=false;

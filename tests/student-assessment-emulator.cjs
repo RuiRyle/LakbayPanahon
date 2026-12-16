@@ -340,8 +340,8 @@ test('legitimate first completion uses five issued questions and authoritative X
   assert.equal(state.questions.length, 5);
   const r = await submit(state);
   assert.equal(r.score, 100);
-  assert.equal(r.xpReward, 25);
-  assert.equal(r.totalXp, 25);
+  assert.equal(r.xpReward, 31);
+  assert.equal(r.totalXp, 31);
   assert.equal(r.level, 1);
   assert.equal((await db.collection('studentArtifacts').get()).size, 1);
   assert.equal(r.adaptiveFollowup.score, 0);
@@ -353,7 +353,7 @@ test('failed attempts followed by successful retry retain both attempts and awar
   assert.equal(await xp(), 0);
   assert.equal((await db.collection('studentProgress').get()).size, 0);
   await submit(await answered(await start()));
-  assert.equal(await xp(), 25);
+  assert.equal(await xp(), 28);
   assert.equal((await db.collection('studentQuizAttempts').get()).size, 2);
 });
 test('completed replay and new retries cannot award duplicate XP and refresh returns current totals', async () => {
@@ -381,11 +381,11 @@ test('duplicate/concurrent submissions and issuance are idempotent', async () =>
   assert.equal(issued[0].attemptId, issued[1].attemptId);
   const state = await answered(issued[0]);
   await Promise.all([submit(state), submit(state), submit(state)]);
-  assert.equal(await xp(), 25);
+  assert.equal(await xp(), 31);
   assert.equal((await db.collection('studentQuizAttempts').get()).size, 1);
   const second = await answered(await start());
   await Promise.all([submit(state), submit(second)]);
-  assert.equal(await xp(), 25);
+  assert.equal(await xp(), 31);
 });
 test('interrupted response can resume committed result; no partial completion is written', async () => {
   const state = await answered(await start());
@@ -393,10 +393,10 @@ test('interrupted response can resume committed result; no partial completion is
   const resumed = await callable('resumeStudentAssessment', {
     attemptId: state.attemptId
   });
-  assert.equal(resumed.result.totalXp, 25);
+  assert.equal(resumed.result.totalXp, 31);
   await submit(state);
   assert.equal((await db.collection('studentArtifacts').get()).size, 1);
-  assert.equal(await xp(), 25);
+  assert.equal(await xp(), 31);
 });
 test('forged scores, IDs, unissued questions and raw legacy callable submissions are rejected', async () => {
   const state = await start();
@@ -465,7 +465,7 @@ test('chapter badge requires all missions and trusted grading, repeated requests
     }
   });
   await Promise.all([submit(c), submit(c)]);
-  assert.equal(await xp(), 55);
+  assert.equal(await xp(), 67);
   assert.equal((await db.collection('studentBadges').get()).size, 1);
   const next = await start({
     chapterId: 'c2',
@@ -687,7 +687,7 @@ test('actual student interface uses secured callables with followups and saves t
 test('independent concurrent eligible missions accumulate XP without overwriting each other',async()=>{
   const batch=db.batch();batch.set(db.doc('eras/e3'),{status:'active',requiredChapterIds:[]});batch.set(db.doc('chapters/c3'),{status:'active',contentReady:true,eraId:'e3',order:1});batch.set(db.doc('missions/m4'),{status:'active',chapterId:'c3',order:1,xpReward:40});batch.set(db.doc('quizzes/quiz4'),{...seed['quizzes/quiz1'],missionId:'m4'});batch.set(db.doc('artifacts/a4'),{status:'active',missionId:'m4'});
   for(const [p,row]of Object.entries(seed))if(p.startsWith('questions/m1_'))batch.set(db.doc(p.replace('m1_','m4_')),{...row,quizId:'quiz4'});await batch.commit();
-  const a=await answered(await start()),b=await answered(await start({chapterId:'c3',missionId:'m4',quizId:'quiz4'}));await Promise.all([submit(a),submit(b)]);assert.equal(await xp(),65);assert.equal((await db.collection('studentArtifacts').get()).size,2);
+  const a=await answered(await start()),b=await answered(await start({chapterId:'c3',missionId:'m4',quizId:'quiz4'}));await Promise.all([submit(a),submit(b)]);assert.equal(await xp(),79);assert.equal((await db.collection('studentArtifacts').get()).size,2);
 });
 
 test('all chapter game types are graded from issued content, not client conclusions or keys',async()=>{
@@ -726,7 +726,7 @@ test('a real commit failure leaves no partial rewards and the same attempt can r
  const failingStore={run:callback=>baseStore.run(async tx=>{const create=tx.create;tx.create=(p,data)=>{create(p,data);if(p.startsWith('studentProgress/'))create('users/alice',{invalidCollision:true});};return callback(tx);})};
  await assert.rejects(createAssessmentService(failingStore).submit('alice',{attemptId:state.attemptId,revision:state.revision}));
  assert.equal(await xp(),0);assert.equal((await db.collection('studentProgress').get()).size,0);assert.equal((await db.collection('studentArtifacts').get()).size,0);assert.equal((await db.collection('studentQuizAttempts').get()).size,0);assert.equal((await db.doc('serverAssessmentAttempts/alice_'+state.attemptId).get()).data().result,undefined);
- assert.equal((await submit(state)).xpReward,25);
+ assert.equal((await submit(state)).xpReward,31);
 });
 
 test('followups honor the existing configured difficulty list even when other bank levels exist',async()=>{
@@ -784,5 +784,5 @@ test('Option A chapter submit rechecks prerequisite completion after issuance',a
  await submit(await answered(await start()));await submit(await answered(await start({missionId:'m2',quizId:'quiz2'})));
  let s=await callable('startStudentAssessment',{kind:'chapter',chapterId:'c1',challengeId:'final',requestId:randomUUID()});
  s=await action(s,{action:'answers',answers:{fq:'C'}});await db.doc('studentProgress/alice_m2').delete();
- await assert.rejects(submit(s),/locked/);assert.equal((await db.doc('studentChapterProgress/alice_c1').get()).exists,false);assert.equal((await db.doc('studentBadges/alice_b1').get()).exists,false);assert.equal(await xp(),55);
+ await assert.rejects(submit(s),/locked/);assert.equal((await db.doc('studentChapterProgress/alice_c1').get()).exists,false);assert.equal((await db.doc('studentBadges/alice_b1').get()).exists,false);assert.equal(await xp(), 67);
 });

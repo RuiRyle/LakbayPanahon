@@ -29,8 +29,8 @@
 <link rel="stylesheet" href="../css/app-dialog.css">
 <link rel="stylesheet" href="../css/admin-decision-records.css">
     <link rel="stylesheet" href="../css/contrast-refinements.css">
-    <link rel="stylesheet" href="../css/admin-layout.css?v=admin-navigation-2">
-    <link rel="stylesheet" href="../css/admin-applications-layout.css">
+    <link rel="stylesheet" href="../css/admin-layout.css?v=motion1">
+    <link rel="stylesheet" href="../css/admin-applications-layout.css?v=review-11">
     <link rel="stylesheet" href="../css/workspace-ui.css">
 </head>
 
@@ -76,17 +76,31 @@
                     <div class="admin-review-entry"><span class="eyebrow">TEACHER APPLICATIONS</span><h2>Application review</h2><p class="teacher-note">Check submitted applications and record your decision.</p><button id="reviewSubmittedApplications" type="button" class="secondary" aria-pressed="false">Review Submitted Applications</button></div>
                     <div class="admin-filter-heading"><h3>Manage account access</h3><p class="teacher-note">Find an existing student or teacher account.</p></div>
                     <form id="accountFilters"><label>Account type<select id="accountRole"><option value="teacher">Teachers</option><option value="student">Students</option></select></label><label>Status<select id="accountStatusFilter"><option value="pending">Awaiting approval</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><button type="submit">Refresh Accounts</button></form>
-                    <div class="admin-application-toolbar" aria-label="Application filters" role="group">
-                        <label>Application stage <select id="adminApplicationStage" aria-describedby="accountListContext"></select></label>
-                        <label class="admin-search">Search this page <input id="adminAccountSearch" type="search" placeholder="Name or email" aria-describedby="adminSearchScope"></label>
-                    </div>
                     <div class="admin-list-heading">
-                        <h2 id="accountListTitle">Application queue</h2>
-                        <p id="accountListContext" class="teacher-note">Browse teachers in the selected stage.</p>
+                        <h2 id="accountListTitle" tabindex="-1">Applications</h2>
                         <p id="adminApplicationCount" class="admin-application-count"></p>
                     </div>
+                    <div class="admin-application-toolbar" aria-label="Find an application" role="group">
+                        <label>Application status
+                            <span class="application-stage-field">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+                                <select id="adminApplicationStage" aria-describedby="accountListContext" aria-controls="adminAccounts"></select>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                            </span>
+                        </label>
+                        <div class="application-search">
+                            <label for="adminAccountSearch">Search this page</label>
+                            <div class="application-search-field">
+                                <input id="adminAccountSearch" type="search" placeholder="Teacher name or email" aria-describedby="adminSearchScope" aria-controls="adminAccounts" autocomplete="off">
+                                <button id="adminResetFilters" type="button" aria-label="Clear search" hidden>Clear</button>
+                            </div>
+                        </div>
+                    </div>
+                    <p id="accountListContext" class="teacher-note"></p>
                     <p id="adminSearchScope" class="teacher-note">Search applies to this page of results.</p>
-                    <div class="admin-application-search-status"><p id="adminSearchStatus" class="teacher-note" role="status"></p><button id="adminResetFilters" type="button" class="secondary" hidden>Clear search</button></div>
+                    <p id="adminSearchStatus" role="status"></p>
+                    <p id="applicationNoMatches" hidden></p>
+                    <div class="application-columns" aria-hidden="true"><span>Teacher</span><span>Status</span><span>Last updated</span><span>Action</span></div>
                     <div id="adminAccounts" class="admin-account-list"></div>
                     <p id="accountPage" class="teacher-note"></p><div class="teacher-actions"><button id="previousAccounts" type="button" class="secondary" disabled>Previous</button><button id="nextAccounts" type="button" class="secondary" disabled>Next</button></div>
                 </section>
@@ -126,6 +140,6 @@
     <script type="module" src="../js/page-transition.js"></script>
     <script type="module" src="../js/expedition-ui.js"></script>
     <script type="module" src="../js/logout.js"></script>
-    <script type="module" src="../js/admin-workspace.js?v=20261214-teacher-suffix"></script>
+    <script type="module" src="../js/admin-workspace.js?v=review-11"></script>
 </body>
 </html>

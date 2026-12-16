@@ -6,7 +6,7 @@ import {renderEvidenceDecision,evidenceDecisionCorrect} from "./evidence-decisio
 let restoredEvidenceChoice=null;
 import { stableDraftVersion } from "./quiz-draft-policy.js";
 import { learningDraft, draftStatus, restartControl } from "./learning-draft.js";
-import { nextChapterAfterCompletion, nextChapterCandidate } from "./chapter-continuation.js";
+import { nextChapterAfterCompletion, nextChapterCandidate, nextEraAfterCompletion } from "./chapter-continuation.js";
 import { renderChapterKeepsake,chapterArtifactIds } from './chapter-keepsake.js';
 import { requirePassingScore } from "./activity-policy.js";
 import { submitStudentActivity } from "./student-rewards-client.js";
@@ -33,6 +33,44 @@ import {
 /* ==========================================
    ELEMENTS
 ========================================== */
+
+// Symbolic guardians represent chapter themes, never historical opponents.
+const chapterGuardians = new Map([
+    ['era1-prologue', ['Keeper of the Compass', 'Find your way across the Philippines using the clues on your map.', 'M12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9Z']],
+    ['chapter-1', ['Guardian of the Islands', 'Show how rivers, mountains and seas shaped the first communities.', 'M2 15 9 5 14 12 18 7 22 15ZM2 19Q5 16 9 19T16 19T22 19']],
+    ['chapter-2', ['Keeper of the Hearth', 'Read the clues in everyday objects. What do they tell you about family life?', 'M8 3H16L15 7Q23 14 16 21H8Q1 14 9 7ZM8 9H16M6 14 9 12 12 15 15 12 18 14']],
+    ['chapter-3', ['Guardian of the Sea Routes', 'Trace the journeys that linked early traders across the seas.', 'M12 2V16M11 4 4 13H11M15 6 20 13H15ZM2 16H22L18 20H6Z']],
+    ['chapter-4', ['Keeper of the Scroll', 'Discover how stories and symbols carried knowledge across generations.', 'M6 3H19Q23 3 21 7H17M17 18V5Q17 3 19 3M6 3V18M3 17H17Q18 21 15 21H6Q3 21 3 17ZM9 8H14M9 12H13']],
+    ['chapter-5', ['Guardian of the Horizon', 'Compare two sides of an early encounter. What did each group see?', 'M2 14H22M6 14A6 6 0 0 1 18 14M12 2V5M3 6 5 8M21 6 19 8M4 18H20M8 21H16']],
+    ['chapter-6', ['Keeper of the Gates', 'Use evidence to show how Spanish rule spread across different communities.', 'M3 21V4H7V8H10V4H14V8H17V4H21V21ZM9 21V16A3 3 0 0 1 15 16V21']],
+    ['chapter-7', ['Guardian of the Scales', 'Who made decisions for a town? Weigh the clues and explain their effects.', 'M12 3V21M7 21H17M3 6H21M5 6 2 14H8ZM19 6 16 14H22ZM2 14Q5 19 8 14M16 14Q19 19 22 14']],
+    ['chapter-8', ['Keeper of the Bells', 'Look for signs of how religion shaped daily life in a community.', 'M4 17Q7 14 7 9A5 5 0 0 1 17 9Q17 14 20 17ZM10 20Q12 23 14 20M12 2V4']],
+    ['chapter-9', ['Guardian of the Market', 'Follow the goods from farms to markets. How did colonial rules change trade?', 'M3 10H21L18 20H6ZM7 10 11 4M17 10 13 4M9 13 10 17M15 13 14 17']],
+    ['chapter-10', ['Keeper of Traditions', 'Look closely at everyday life. Which customs changed and which lived on?', 'M12 2 22 12 12 22 2 12ZM12 7 17 12 12 17 7 12ZM3 3 7 7M17 17 21 21M3 21 7 17M17 7 21 3']],
+    ['chapter-11', ['Guardian of the Highlands', 'Explain how different communities protected their independence.', 'M2 20 10 4 15 13 18 8 22 20ZM7 10 10 12 13 10M12 20 15 13']],
+    ['chapter-12', ['Keeper of the Flame', 'Find the reasons communities resisted colonial rule.', 'M12 2Q20 9 19 15A7 7 0 0 1 5 15L7 9 10 13Q14 9 12 2ZM12 14Q6 20 12 22Q18 20 12 14Z']],
+    ['chapter-13', ['Guardian of the Quill', 'Trace how reformers used their words to call for change.', 'M3 21 16 8M8 16Q5 10 13 5L21 3 19 11 14 12 17 14Q13 18 8 16ZM12 21H21']],
+    ['chapter-14', ['Keeper of Shared Stories', 'Connect the stories of different communities. What brought people together?', 'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20M5 9 9 10M15 10 19 9']],
+    ['chapter-15', ['Guardian of the Crossroads', 'Follow the paths that carried new ideas between people and places.', 'M12 2V22M4 5H18L22 8 18 11H4ZM20 14H6L2 17 6 20H20Z']]
+]);
+
+function showGuardian(id, chapter, challenge) {
+    const guardian = chapterGuardians.get(id);
+    const banner = document.querySelector('.chapter-finale-heading');
+    const chapterLabel = id === 'era1-prologue' ? 'Prologue' : 'Chapter ' + id.slice(8);
+    const number = Number(id.slice(8)) || 0;
+    banner.dataset.realm = number < 5 ? 'sea' : number < 11 ? 'amber' : 'ember';
+    document.getElementById('guardianChapter').textContent = guardian
+        ? chapterLabel + ' · Final challenge' : 'Chapter Challenge';
+    challengeChapterTitle.textContent = guardian?.[0] || challenge.title || chapter.title || 'Chapter Challenge';
+    document.getElementById('guardianPrompt').textContent = guardian?.[1] || 'Use the clues from your lessons to complete this challenge.';
+    document.getElementById('guardianMark').setAttribute('d', (guardian || chapterGuardians.get('era1-prologue'))[2]);
+    const rules = challengeDescription.closest('details');
+    rules.open = false;
+    document.getElementById('guardianTopic').textContent = chapter.title || challenge.title || '';
+    challengeDescription.textContent = challenge.description || '';
+    rules.hidden = !challengeDescription.textContent.trim();
+}
 
 const challengeChapterTitle =
     document.getElementById(
@@ -141,7 +179,7 @@ let currentChapter = null;
 let chapterDraft = null, chapterDraftReady = false, chapterDraftVersion = "";
 const chapterDraftStatus = draftStatus(document.querySelector(".chapter-challenge-intro"));
 const restartChapterButton = restartControl(document.querySelector(".chapter-challenge-intro"),"Start Challenge Over",async()=>{
-    if(!auth.currentUser || chapterLoadPending || chapterResultPending)return;
+    if(!auth.currentUser || chapterLoadPending || chapterResultPending || chapterAnswerPending)return;
     const generation=chapterSessionGeneration;
     chapterDraftReady=false;
     try {
@@ -192,6 +230,7 @@ async function loadChapterChallenge() {
     }
 
 
+    cancelChapterIntro?.();
     chapterLoadPending = true;
     document.getElementById('chapterChallengeQuiz')?.remove();
     document.getElementById('chapterChallengeResult')?.remove();
@@ -199,12 +238,16 @@ async function loadChapterChallenge() {
     challengeStarted = false;
     beginChallengeButton.hidden = backToMissionsButton.hidden = false;
     document.querySelector('.chapter-finale-heading')?.removeAttribute('data-finale-ready');
+    document.querySelector('.guardian-rules').hidden = true;
     beginChallengeButton.disabled = true;
     beginChallengeButton.onclick = null;
     challengeStatus.textContent = "Loading chapter challenge...";
+    const instructions = document.querySelector('.chapter-finale-instructions');
+    if (instructions) instructions.hidden = true;
     // Keep requirements neutral until this load supplies authoritative configuration.
     document.querySelectorAll('.chapter-challenge-info strong').forEach((value,index)=>{
         if(index<2)value.textContent='Loading';
+        if(index===1)value.nextElementSibling.textContent='Passing goal';
     });
     if (retryChapterLoadButton) retryChapterLoadButton.hidden = true;
     try {
@@ -342,6 +385,7 @@ async function loadChapterChallenge() {
                 if (
                     progress.userId ===
                         user.uid &&
+                    (progress.chapterId == null || progress.chapterId === chapterId) &&
 
                     progress.completed ===
                         true
@@ -489,31 +533,12 @@ async function loadChapterChallenge() {
            DISPLAY INFORMATION
         ================================== */
 
-        if (
-            activeChallenge.title
-        ) {
-
-            challengeChapterTitle.textContent =
-                activeChallenge.title;
-
-        }
-
-
-        if (
-            challengeDescription &&
-            activeChallenge.description
-        ) {
-
-            challengeDescription.textContent =
-                activeChallenge.description;
-
-        }
+        showGuardian(chapterId, currentChapter, activeChallenge);
 
 
         chapterDraft?.close();chapterDraftReady=false;
         chapterDraft=learningDraft("chapter",chapterId,null,chapterDraftStatus);
         const savedDraft=await chapterDraft.read();
-        restartChapterButton.hidden = !savedDraft;
         if(!isCurrent())return;
         chapterDraftVersion=stableDraftVersion({id:activeChallenge.id,passingScore:activeChallenge.passingScore,questions:challengeQuestions});
         const artwork=chapterArtworkFor(chapterId);
@@ -521,12 +546,22 @@ async function loadChapterChallenge() {
         if(artwork)banner?.style.setProperty('--chapter-finale-art','url("'+new URL(artwork.src,document.baseURI).href+'")');
         else banner?.style.removeProperty('--chapter-finale-art');
         if (banner) banner.dataset.finaleReady = '';
+        chapterHearts = issued.chapterHearts || null;
+        const lockedCount = Object.keys(issued.answers || {}).length;
+        const canResumeDraft = savedDraft?.version === chapterDraftVersion &&
+            Number.isInteger(savedDraft.index) && savedDraft.index >= 0 &&
+            savedDraft.index <= challengeQuestions.length &&
+            savedDraft.answers && typeof savedDraft.answers === 'object' &&
+            (!chapterHearts || (lockedCount === 0 && savedDraft.index === 0));
+        restartChapterButton.hidden = !canResumeDraft;
         updateChallengeInfo();
 
-        chapterHearts = issued.chapterHearts || null;
-        const instructions = document.querySelector('.chapter-finale-instructions');
-        if (instructions && chapterHearts) {
-            instructions.textContent = 'Start with five hearts. A wrong answer costs one heart. Lose all five and the challenge ends.';
+        if (instructions) {
+            instructions.hidden = Boolean(confirmedChapterReceipt);
+            instructions.classList.toggle('has-hearts', Boolean(chapterHearts));
+            instructions.textContent = chapterHearts
+                ? 'Each correct answer weakens the shield. Each mistake costs 1 heart. Finish every question with at least 1 heart left.'
+                : 'Use clues from your lessons. You can review your answers at the end.';
         }
         if (confirmedChapterReceipt) {
             if (!isCurrent()) return;
@@ -542,11 +577,10 @@ async function loadChapterChallenge() {
 
 
         challengeStatus.textContent =
-            " Chapter Challenge unlocked!";
+            "Ready to play!";
 
 
         beginChallengeButton.onclick = beginChapterCountdown;
-        const lockedCount = Object.keys(issued.answers || {}).length;
         if (chapterHearts && lockedCount) {
             startChallenge(false);
             studentAnswers = {...issued.answers};
@@ -556,11 +590,10 @@ async function loadChapterChallenge() {
             else displayCurrentQuestion();
             return;
         }
-        if(savedDraft?.version===chapterDraftVersion && Number.isInteger(savedDraft.index) && savedDraft.index>=0 && savedDraft.index<=challengeQuestions.length && savedDraft.answers && typeof savedDraft.answers==='object') {
-            if (savedDraft.index > 0) chapterHearts = null;
+        if (canResumeDraft) {
             challengeStarted=false;startChallenge(false);
             currentQuestionIndex=savedDraft.index;
-            studentAnswers=savedDraft.answers;
+            studentAnswers=chapterHearts ? {} : savedDraft.answers;
             correctAnswers=challengeQuestions.slice(0,currentQuestionIndex).filter(question=>{
                 const answer=studentAnswers[question.id],kind=getChallengeGameType(question);
                 if(question.evidenceTask)return evidenceDecisionCorrect(question,answer);
@@ -608,6 +641,13 @@ async function loadChapterChallenge() {
    UPDATE INTRO INFORMATION
 ========================================== */
 
+function challengeGoal(total, percent, hearts) {
+    // Match the server's rounded percentage and fifth-mistake cutoff.
+    let needed = 0;
+    while (needed < total && Math.round(needed / total * 100) < percent) needed++;
+    return hearts ? Math.max(needed, total - 4) : needed;
+}
+
 function updateChallengeInfo() {
 
     const infoItems =
@@ -646,10 +686,11 @@ function updateChallengeInfo() {
 
     if (passingScore) {
 
-        passingScore.textContent =
-            `${
-                requirePassingScore(activeChallenge)
-            }%`;
+        const goal = requirePassingScore(activeChallenge);
+        const total = challengeQuestions.length;
+        const needed = challengeGoal(total, goal, chapterHearts);
+        passingScore.textContent = needed + ' of ' + total;
+        infoItems[1].querySelector('span').textContent = 'Correct to pass';
 
     }
 
@@ -660,34 +701,71 @@ function updateChallengeInfo() {
    START CHALLENGE
 ========================================== */
 
-async function beginChapterCountdown() {
-    if (beginChallengeButton.disabled || challengeStarted || !auth.currentUser) return;
-    const countdown = document.getElementById('chapterCountdown');
-    const generation = chapterSessionGeneration;
-    beginChallengeButton.disabled = true;
-    try {
-        if (countdown?.showModal) {
-            const number = countdown.querySelector('strong');
-            number.textContent = '3';
-            delete countdown.dataset.finalBeat;
-            countdown.showModal();
-            for (let count = 3; count > 0; count--) {
-                number.textContent = String(count);
-                if (count === 1) countdown.dataset.finalBeat = '';
-                else document.dispatchEvent(new CustomEvent('lakbay:countdown-tick'));
-                await new Promise(resolve => setTimeout(resolve, 1000));
-                if (!countdown.open || generation !== chapterSessionGeneration || !auth.currentUser) return;
-            }
-            countdown.close();
-        }
+function applyGuardianTheme(target) {
+    const banner = document.querySelector('.chapter-finale-heading');
+    const styles = getComputedStyle(banner);
+    for (const property of ['--chapter-finale-art', '--guardian-light', '--guardian-dark', '--guardian-aura']) {
+        target.style.setProperty(property, styles.getPropertyValue(property));
+    }
+}
+
+let cancelChapterIntro = null;
+
+function beginChapterCountdown() {
+    if (beginChallengeButton.disabled || challengeStarted || cancelChapterIntro || !auth.currentUser) return;
+    const dialog = document.getElementById('chapterCountdown');
+    if (!dialog?.showModal || document.body.classList.contains('lakbay-reduce-motion') ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         startChallenge();
-    } finally {
-        if (countdown?.open) countdown.close();
-        if (generation === chapterSessionGeneration && !challengeStarted) {
+        return;
+    }
+
+    const generation = chapterSessionGeneration;
+    const uid = auth.currentUser.uid;
+    applyGuardianTheme(dialog);
+    document.getElementById('encounterName').textContent = challengeChapterTitle.textContent;
+    document.getElementById('encounterChapter').textContent = document.getElementById('guardianChapter').textContent;
+    const number = dialog.querySelector('.encounter-clock strong');
+    const events = new AbortController();
+    const options = {signal: events.signal};
+    let timer;
+    const isCurrent = () => generation === chapterSessionGeneration && auth.currentUser?.uid === uid;
+    function finish(enter) {
+        if (events.signal.aborted) return;
+        events.abort();
+        clearTimeout(timer);
+        cancelChapterIntro = null;
+        if (dialog.open) dialog.close();
+        if (!isCurrent() || challengeStarted) return;
+        if (enter) startChallenge();
+        else {
             beginChallengeButton.disabled = false;
             beginChallengeButton.focus();
         }
     }
+    const cancel = () => finish(false);
+    function tick(seconds) {
+        if (!dialog.open || !isCurrent()) return cancel();
+        if (!seconds) return finish(true);
+        number.textContent = String(seconds);
+        if (seconds > 1) document.dispatchEvent(new CustomEvent('lakbay:countdown-tick'));
+        timer = setTimeout(() => tick(seconds - 1), 1000);
+    }
+    beginChallengeButton.disabled = true;
+    cancelChapterIntro = cancel;
+    dialog.querySelector('#skipChapterIntro').addEventListener('click', () => finish(true), options);
+    dialog.querySelector('#cancelChapterIntro').addEventListener('click', cancel, options);
+    dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); }, options);
+    dialog.addEventListener('close', () => { if (!dialog.open) cancel(); }, options);
+    window.addEventListener('pagehide', cancel, options);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); }, options);
+    try {
+        dialog.showModal();
+    } catch {
+        finish(true);
+        return;
+    }
+    tick(3);
 }
 
 function startChallenge(saveInitialDraft = true) {
@@ -796,20 +874,30 @@ function createQuestionInterface() {
 
     quizContainer.innerHTML = `
 
-        <div class="challenge-question-header" role="status" aria-atomic="true">
-
-            <span id="challengeQuestionProgress">
-                Question 1 of ${challengeQuestions.length}
-            </span>
-            <div class="challenge-progress-track" aria-hidden="true"><div class="challenge-progress-fill" id="challengeProgressFill"></div></div>
-
-        </div>
-        <div class="chapter-heart-strip" ${chapterHearts ? '' : 'hidden'}>
-            <span aria-hidden="true" class="chapter-heart-tokens">${Array.from({length:5},(_,i)=>`<span class="${i >= chapterHearts?.remaining ? 'spent' : ''}">♥</span>`).join('')}</span>
-            <strong id="chapterHeartCount">${chapterHearts?.remaining ?? 5} of 5 hearts</strong>
-            <p id="chapterHeartFeedback" role="status"></p>
-        </div>
-
+        <header class="guardian-arena">
+            <svg class="arena-crest" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+                <use class="arena-emblem" href="#guardianArtwork"/>
+                <g class="guardian-ring" transform="rotate(-90 120 120)"></g>
+            </svg>
+            <div class="arena-summary">
+                <div class="arena-identity">
+                    <span class="arena-chapter"></span>
+                    <strong class="arena-name"></strong>
+                    <span class="arena-goal" hidden></span>
+                </div>
+                <div class="challenge-question-header" role="status" aria-atomic="true">
+                    <span id="challengeQuestionProgress"></span>
+                    <div class="challenge-progress-track" aria-hidden="true">
+                        <div class="challenge-progress-fill" id="challengeProgressFill"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="chapter-heart-strip" ${chapterHearts ? '' : 'hidden'}>
+                <strong id="chapterHeartCount">${chapterHearts?.remaining ?? 5} of 5 hearts</strong>
+                <span aria-hidden="true" class="chapter-heart-tokens">${Array.from({length:5},(_,i)=>`<span class="${i >= chapterHearts?.remaining ? 'spent' : ''}">&hearts;</span>`).join('')}</span>
+            </div>
+        </header>
+        <p id="chapterHeartFeedback" role="status"></p>
 
         <div class="challenge-question-card">
 
@@ -846,6 +934,27 @@ function createQuestionInterface() {
     intro.appendChild(
         quizContainer
     );
+    const arena = quizContainer.querySelector('.guardian-arena');
+    applyGuardianTheme(arena);
+    arena.querySelector('.arena-name').textContent = challengeChapterTitle.textContent;
+    arena.querySelector('.arena-chapter').textContent = document.getElementById('guardianChapter').textContent;
+    arena.style.setProperty('--question-count', challengeQuestions.length);
+    if (chapterHearts) {
+        const goal = challengeGoal(challengeQuestions.length, requirePassingScore(activeChallenge), true);
+        const ring = arena.querySelector('.guardian-ring');
+        for (let i = 0; i < goal; i++) {
+            const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            arc.setAttribute('cx', '120');
+            arc.setAttribute('cy', '120');
+            arc.setAttribute('r', '112');
+            arc.setAttribute('pathLength', String(goal));
+            arc.setAttribute('stroke-dasharray', '0.90 ' + (goal - 0.90));
+            arc.setAttribute('transform', 'rotate(' + (360 * i / goal) + ' 120 120)');
+            ring.append(arc);
+        }
+        arena.querySelector('.arena-goal').hidden = false;
+        updateGuardianShield(arena);
+    }
     for(const event of ["click","change"])quizContainer.addEventListener(event,()=>queueMicrotask(saveChapterDraft),true);
 
 
@@ -868,6 +977,25 @@ function createQuestionInterface() {
    MATCHING GAME — FIRESTORE-DRIVEN
 ========================================== */
 
+// Native select menus handle touch and keyboard input. The visible label can
+// wrap onto several lines, so students can check the complete selected answer.
+function challengeChoice(select) {
+    const field = document.createElement('span');
+    field.className = 'challenge-choice';
+    const label = document.createElement('span');
+    label.className = 'challenge-choice-text';
+    label.setAttribute('aria-hidden', 'true');
+    const sync = () => {
+        label.textContent = select.selectedOptions[0]?.textContent || '';
+        field.classList.toggle('has-choice', Boolean(select.value));
+    };
+    select.addEventListener('input', sync);
+    select.addEventListener('change', sync);
+    field.append(select, label);
+    sync();
+    return field;
+}
+
 function renderMatchingGame(question, optionsContainer, submitButton) {
 
     const pairs = Array.isArray(question.matchingPairs) ? question.matchingPairs : (question.matchingLeft||[]).map((left,index)=>({left,right:question.matchingRight?.[index]}));
@@ -885,7 +1013,7 @@ function renderMatchingGame(question, optionsContainer, submitButton) {
     instructions.className = "matching-instructions";
     instructions.id = "challengeMatchingInstructions";
     instructions.textContent =
-        "Choose one description for each item. Use each description once, then confirm your matches.";
+        "Match each item with a different description.";
 
     optionsContainer.appendChild(instructions);
 
@@ -950,6 +1078,7 @@ function renderMatchingGame(question, optionsContainer, submitButton) {
             select.value !== "") {
 
             otherSelect.value = "";
+            otherSelect.dispatchEvent(new Event('input'));
 
             const otherRow =
                 otherSelect.closest(".matching-row");
@@ -985,7 +1114,7 @@ function renderMatchingGame(question, optionsContainer, submitButton) {
 });
 
         row.appendChild(label);
-        row.appendChild(select);
+        row.appendChild(challengeChoice(select));
         optionsContainer.appendChild(row);
 
     });
@@ -1139,6 +1268,7 @@ function renderTradeSimulation(
 
     const remainingText = document.createElement("p");
     remainingText.className = "trade-remaining";
+    remainingText.setAttribute("role", "status");
 
     function updateTradeDisplay() {
 
@@ -1149,8 +1279,7 @@ function renderTradeSimulation(
             `Goods remaining: ${
                 startingQuantity - selectedTradeQuantity
             } ${tradeGood}`;
-        document.getElementById('challengeInteractionStatus').textContent=
-            `${selectedTradeQuantity} ${tradeGood} selected. ${remainingText.textContent}.`;
+
 
         minusButton.disabled =
             selectedTradeQuantity <= 0;
@@ -1195,6 +1324,17 @@ function renderTradeSimulation(
 /* ==========================================
    DISPLAY CURRENT QUESTION
 ========================================== */
+
+// Locked answers include mistakes. The server deducts exactly one heart for each.
+function updateGuardianShield(arena) {
+    if (!chapterHearts) return;
+    const hits = Math.max(0, Object.keys(studentAnswers).length - (5 - chapterHearts.remaining));
+    const arcs = arena.querySelectorAll('.guardian-ring circle');
+    arcs.forEach((arc, index) => arc.classList.toggle('broken', index < hits));
+    arena.querySelector('.arena-goal').textContent = hits >= arcs.length
+        ? 'Shield broken · ' + hits + ' correct'
+        : 'Break the shield · ' + hits + ' of ' + arcs.length + ' correct';
+}
 
 function displayCurrentQuestion() {
 
@@ -1250,26 +1390,14 @@ function displayCurrentQuestion() {
         );
 
 
-    questionProgress.textContent =
-        `Question ${
-            currentQuestionIndex + 1
-        } of ${
-            challengeQuestions.length
-        }`;
-
-
-    const progressPercentage =
-        (
-            (
-                currentQuestionIndex + 1
-            ) /
-            challengeQuestions.length
-        ) * 100;
-
-
-    progressFill.style.width =
-        `${progressPercentage}%`;
-
+    const position = currentQuestionIndex + 1;
+    const total = challengeQuestions.length;
+    const isFinal = position === total;
+    questionProgress.textContent = isFinal ? 'Final question (' + total + '/' + total + ')' : 'Question ' + position + ' of ' + total;
+    const arena = questionProgress.closest('.guardian-arena');
+    updateGuardianShield(arena);
+    arena.classList.toggle('final-question', isFinal);
+    progressFill.style.width = (position / total * 100) + '%';
 
     /* ==========================================
    DISPLAY QUESTION BY GAME TYPE
@@ -1279,72 +1407,23 @@ const gameType =
     getChallengeGameType(question);
 
 optionsContainer.dataset.activity = question.evidenceTask ? 'evidence' : gameType;
-document.getElementById('challengeActivityLabel').textContent = question.evidenceTask ? 'Connect a clue to a conclusion'
+document.getElementById('challengeActivityLabel').textContent = question.evidenceTask ? 'Evidence challenge'
     : gameType === 'matching' ? 'Match the pairs'
     : gameType === 'tradeSimulation' ? 'Plan an exchange'
-    : gameType === 'historicalDecision' ? 'Make a historical decision' : 'Choose one answer';
+    : gameType === 'historicalDecision' ? 'Choose the best response for that time' : 'Choose one answer';
 
 questionText.textContent =
     question.question ||
     "Question";
 document.getElementById('challengeInteractionStatus').textContent='';
-questionText.focus();
+questionText.focus({preventScroll:true});
+if (arena.getBoundingClientRect().top < 0 || questionText.getBoundingClientRect().bottom > window.innerHeight) {
+    arena.scrollIntoView({block:'start', behavior:'instant'});
+}
 
 optionsContainer.evidenceRequest=null;
 optionsContainer.innerHTML =
     "";
-
-/* ==========================================
-   HISTORICAL DECISION INTRODUCTION
-========================================== */
-
-if (gameType === "historicalDecision") {
-
-    const decisionHeader =
-        document.createElement("div");
-
-    decisionHeader.className =
-        "historical-decision-header";
-
-    const decisionIcon =
-        document.createElement("span");
-
-    decisionIcon.className =
-        "historical-decision-icon";
-
-    decisionIcon.textContent =
-        "";
-
-    const decisionLabel =
-        document.createElement("strong");
-
-    decisionLabel.textContent =
-        "HISTORICAL DECISION";
-
-    const decisionInstruction =
-        document.createElement("p");
-
-    decisionInstruction.textContent =
-        "Study the situation carefully. Choose the most historically appropriate response.";
-
-    decisionHeader.appendChild(
-        decisionIcon
-    );
-
-    decisionHeader.appendChild(
-        decisionLabel
-    );
-
-    decisionHeader.appendChild(
-        decisionInstruction
-    );
-
-    optionsContainer.appendChild(
-        decisionHeader
-    );
-
-}
-
 
     submitButton.disabled =
         true;
@@ -1376,7 +1455,18 @@ if (gameType === "historicalDecision") {
    MATCHING GAME DISPLAY
 ========================================== */
 
-if(question.evidenceTask){selectedAnswer=restoredEvidenceChoice;renderEvidenceDecision({question,host:optionsContainer,submitButton,initialAnswer:restoredEvidenceChoice,onChange:answer=>{selectedAnswer=answer;saveChapterDraft();}});restoredEvidenceChoice=null;submitButton.textContent=currentQuestionIndex===challengeQuestions.length-1?'Finish Investigation':'Confirm Evidence and Answer';return;}
+if (question.evidenceTask) {
+    selectedAnswer = restoredEvidenceChoice;
+    renderEvidenceDecision({
+        question, host:optionsContainer, submitButton, initialAnswer:restoredEvidenceChoice,
+        wrapSelect:challengeChoice,
+        onChange:answer => { selectedAnswer=answer; saveChapterDraft(); }
+    });
+    restoredEvidenceChoice = null;
+    submitButton.textContent = currentQuestionIndex === challengeQuestions.length-1
+        ? 'Finish Investigation' : 'Confirm Evidence and Answer';
+    return;
+}
 if (gameType === "matching") {
 
     renderMatchingGame(
@@ -1580,28 +1670,48 @@ async function submitCurrentAnswer() {
             const submit = document.getElementById('submitChallengeAnswer');
             const answer = studentAnswers[question.id];
             delete studentAnswers[question.id];
+            const choices = document.getElementById("challengeOptions");
+            choices.inert = true;
             chapterAnswerPending = true;
             submit.disabled = true;
             try {
                 const state = await assessmentAction({kind:'chapter',chapterId,challengeId:activeChallenge.id},
                     {action:'chapterLock',questionId:question.id,answer});
-                if (generation !== chapterSessionGeneration) return;
+                if (generation !== chapterSessionGeneration || !choices.isConnected) return;
                 studentAnswers = {...state.answers};
                 chapterHearts = state.chapterHearts;
+                restartChapterButton.hidden = true;
+                const arena = document.querySelector('#chapterChallengeQuiz .guardian-arena');
+                updateGuardianShield(arena);
                 document.dispatchEvent(new CustomEvent('lakbay:answer-lock'));
                 document.getElementById('chapterHeartCount').textContent = chapterHearts.remaining + ' of 5 hearts';
-                document.querySelectorAll('.chapter-heart-tokens span').forEach((token,index) => {
+                arena.querySelectorAll('.chapter-heart-tokens span').forEach((token,index) => {
                     token.classList.toggle('spent',index >= chapterHearts.remaining);
                     token.classList.toggle('lost',previousHearts > chapterHearts.remaining && index === chapterHearts.remaining);
                 });
                 const feedback = document.getElementById('chapterHeartFeedback');
                 feedback.dataset.outcome = chapterHearts.lastCorrect ? 'correct' : 'missed';
-                feedback.textContent = chapterHearts.lastCorrect
-                    ? 'Correct. Keep going.'
-                    : chapterHearts.remaining ? 'You lost one heart.' : 'Out of hearts. The challenge has ended.';
+                const position = Object.keys(studentAnswers).length;
+                const finished = chapterHearts.exhausted || position === challengeQuestions.length;
+                feedback.textContent = 'Question ' + position + (chapterHearts.lastCorrect
+                    ? ' was correct!'
+                    : chapterHearts.remaining ? ' cost 1 heart. Keep going!' : ' used your last heart.');
                 animateAssessmentArrival(feedback);
+                const reduced = document.body.classList.contains('lakbay-reduce-motion') ||
+                    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                if (!reduced) {
+                    const target = arena.querySelector(chapterHearts.lastCorrect ? '.arena-crest' : '.chapter-heart-strip');
+                    target.animate?.(chapterHearts.lastCorrect
+                        ? [{transform:'scale(1)'},{transform:'scale(.91)',filter:'brightness(1.7)'},{transform:'scale(1)'}]
+                        : [{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],
+                        {duration:360,easing:'ease-out'});
+                }
                 if (chapterHearts.lastCorrect || previousHearts > chapterHearts.remaining) {
                     document.dispatchEvent(new CustomEvent(chapterHearts.lastCorrect ? 'lakbay:answer-correct' : 'lakbay:heart-lost'));
+                }
+                if (finished && !reduced) {
+                    await new Promise(resolve => setTimeout(resolve, 550));
+                    if (generation !== chapterSessionGeneration || !choices.isConnected) return;
                 }
             } catch (error) {
                 if (generation === chapterSessionGeneration) {
@@ -1625,10 +1735,17 @@ async function submitCurrentAnswer() {
                 }
                 return;
             } finally {
-                if (generation === chapterSessionGeneration) chapterAnswerPending = false;
+                if (generation === chapterSessionGeneration) {
+                    chapterAnswerPending = false;
+                    if (!document.getElementById('reopenChapterAttempt')) choices.inert = false;
+                }
             }
         }
-        currentQuestionIndex++;saveChapterDraft();if(chapterHearts?.exhausted||currentQuestionIndex>=challengeQuestions.length)showChallengeResult();else displayCurrentQuestion();return;
+        currentQuestionIndex = chapterHearts ? Object.keys(studentAnswers).length : currentQuestionIndex + 1;
+        saveChapterDraft();
+        if (chapterHearts?.exhausted || currentQuestionIndex >= challengeQuestions.length) showChallengeResult();
+        else displayCurrentQuestion();
+        return;
     }
 
     /* ======================================
@@ -1866,6 +1983,7 @@ function createChallengeLearningReview() {
 
     challengeQuestions.forEach(
         (question, index) => {
+          if (chapterHearts?.exhausted && !Object.hasOwn(reviewAnswers, question.id)) return;
 
           /* ======================================
    REVIEW ANSWERS BY GAME TYPE
@@ -2359,8 +2477,10 @@ function insertChallengeLearningReview(
     const disclosure = document.createElement('details');
     disclosure.className = 'challenge-review-disclosure';
     const label = document.createElement('summary');
-    label.textContent = 'Review answers and explanations';
-    disclosure.append(label, createChallengeLearningReview());
+    const review = createChallengeLearningReview();
+    const missed = review.querySelectorAll('.challenge-review-item.incorrect').length;
+    label.textContent = missed ? 'Review answers (' + missed + ' to revisit)' : 'Review answers and explanations';
+    disclosure.append(label, review);
     resultContainer.append(disclosure);
 
 }
@@ -2396,6 +2516,7 @@ async function showChallengeResult({checkOnly = false} = {}) {
     if (!auth.currentUser || chapterResultPending) return;
     const generation = chapterSessionGeneration;
     chapterResultPending = true;
+    restartChapterButton.hidden = true;
     challengeStatus.textContent=checkOnly?'Checking your saved result…':'Confirming your Chapter Challenge result…';
     document.getElementById('chapterChallengeQuiz')?.setAttribute('aria-busy','true');
     const retryButton = document.getElementById("challengeResultPrimaryButton");
@@ -2424,7 +2545,7 @@ async function showChallengeResult({checkOnly = false} = {}) {
             correctAnswers = found.result.correctAnswers;
             if (Array.isArray(found.result.reviewQuestions)) challengeQuestions = found.result.reviewQuestions;
         }
-        await renderChallengeResult();
+        await renderChallengeResult(checkOnly);
     } finally {
         if (generation === chapterSessionGeneration) {
             chapterResultPending = false;
@@ -2437,9 +2558,9 @@ async function showChallengeResult({checkOnly = false} = {}) {
         }
     }
 }
-async function renderChallengeResult() {
+async function renderChallengeResult(recoveredSave = false) {
     const generation = chapterSessionGeneration;
-    const freshResult = !confirmedChapterReceipt;
+    const freshResult = recoveredSave || !confirmedChapterReceipt;
     if(securedChapter&&!confirmedChapterReceipt){
         try{const result=await submitStudentActivity({kind:'chapter',chapterId,challengeId:activeChallenge.id,answers:studentAnswers});if(generation!==chapterSessionGeneration)return;confirmedChapterReceipt=result;completedChapterAnswers={...studentAnswers};correctAnswers=result.correctAnswers;
             if(Array.isArray(result.reviewQuestions))challengeQuestions=result.reviewQuestions;
@@ -2658,20 +2779,30 @@ async function renderChallengeResult() {
 
 
         const badgeNewlyEarned =
+            freshResult &&
             badgeResult
                 ?.newlyEarned === true &&
             Boolean(
                 badgeResult?.badge
             );
 
+        const celebrate = firstCompletion && freshResult;
 
         resultContainer.innerHTML = `
 
-            <header class="challenge-debrief">
-            <div class="challenge-debrief-title">
-            <div class="challenge-result-icon">
-                <span class="interface-icon interface-icon--trophy" aria-hidden="true"></span>
+            <header class="challenge-debrief victory-scene">
+            <div class="victory-emblem" aria-hidden="true">
+                <div class="victory-rays"></div>
+                <div class="victory-prize">
+                    <span class="interface-icon interface-icon--trophy"></span>
+                </div>
+                ${celebrate ? `
+                    <svg class="victory-fragment" viewBox="0 0 240 240" focusable="false"><use href="#guardianArtwork"/></svg>
+                    <svg class="victory-fragment" viewBox="0 0 240 240" focusable="false"><use href="#guardianArtwork"/></svg>
+                ` : ''}
             </div>
+            <div class="challenge-debrief-title">
+            <span class="victory-label"></span>
 
 
             <h2>
@@ -2818,6 +2949,12 @@ async function renderChallengeResult() {
     intro.appendChild(
     resultContainer
 );
+    const victory = resultContainer.querySelector('.victory-scene');
+    applyGuardianTheme(victory);
+    victory.querySelector('.victory-label').textContent = !firstCompletion ? 'Chapter replay'
+        : chapterGuardians.has(chapterId) ? challengeChapterTitle.textContent + ' defeated'
+        : 'Final challenge cleared';
+    if (celebrate) resultContainer.dataset.victory = 'earned';
     focusChallengeResult(resultContainer);
 
 
@@ -2829,7 +2966,7 @@ insertChallengeLearningReview(
     resultContainer
 );
 
-        if (firstCompletion) {
+        if (celebrate) {
             document.dispatchEvent(new CustomEvent("lakbay:chapter-completed"));
         }
 
@@ -2875,17 +3012,11 @@ insertChallengeLearningReview(
 
                 badgeArea.innerHTML = `
 
-                    <div class="chapter-badge-earned" ${freshResult ? 'data-badge-reveal' : ''}>
+                    <div class="chapter-badge-earned" data-badge-reveal>
 
                         <span class="card-label">
                             BADGE UNLOCKED
                         </span>
-
-
-                        <div
-                            class="chapter-badge-icon"
-                            id="earnedBadgeIcon"
-                        ></div>
 
 
                         <h3
@@ -2898,19 +3029,10 @@ insertChallengeLearningReview(
                         ></p>
 
 
-                        <span class="chapter-badge-status">
-                            ✓ ADDED TO ACHIEVEMENTS
-                        </span>
 
                     </div>
 
                 `;
-
-
-                const badgeIcon =
-                    document.getElementById(
-                        "earnedBadgeIcon"
-                    );
 
 
                 const badgeName =
@@ -2925,11 +3047,7 @@ insertChallengeLearningReview(
                     );
 
 
-                if (badgeIcon) {
-
-                    badgeIcon.replaceChildren(createChapterBadgeArtwork(badge.chapterId || chapterId));
-
-                }
+                victory.querySelector('.victory-prize').replaceChildren(createChapterBadgeArtwork(badge.chapterId || chapterId));
 
 
                 if (badgeName) {
@@ -3095,12 +3213,12 @@ insertChallengeLearningReview(
         let keepsakeArtifacts=[],keepsakeArtifactsAvailable=false;
         const updateKeepsake=()=>{
             if(!continuationIsCurrent())return;
-            try{renderChapterKeepsake(keepsake,{chapter:currentChapter,firstCompletion,nextChapter:continuationChapter,badgeArtwork:keepsake.firstElementChild?null:createChapterBadgeArtwork(chapterId),artifacts:keepsakeArtifacts,artifactsAvailable:keepsakeArtifactsAvailable});}
+            try{renderChapterKeepsake(keepsake,{chapter:currentChapter,firstCompletion:celebrate,nextChapter:continuationChapter,badgeArtwork:keepsake.firstElementChild?null:createChapterBadgeArtwork(chapterId),artifacts:keepsakeArtifacts,artifactsAvailable:keepsakeArtifactsAvailable});}
             catch{keepsake.replaceChildren();keepsake.hidden=true;}
         };
         updateKeepsake();
         const seal = keepsake.querySelector('.chapter-badge-medallion');
-        if (firstCompletion && seal) {
+        if (celebrate && seal) {
             const stamp = () => {
                 if (continuationIsCurrent()) document.dispatchEvent(new CustomEvent('lakbay:seal-stamp'));
             };
@@ -3171,6 +3289,15 @@ insertChallengeLearningReview(
                         if(!continuationIsCurrent())return;
                         if(finale.exists()&&finale.data().enabled===true&&finale.data().finalChapterId===chapterId){
                             finaleDestination='journey-finale.html';primaryButton.textContent='Open Journey Finale';continuationStatus.textContent='Your final chapter is saved. Open the finale to check and celebrate your completed journey.';
+                        } else if (!candidate && resultEraId && globalThis.__lakbayExplorationPreview !== true) {
+                            const eras = await getDocs(collection(db,'eras'));
+                            if (!continuationIsCurrent()) return;
+                            const era = nextEraAfterCompletion(chapterId,chapters,progress,rows(eras),continuationUserId);
+                            if (era) {
+                                finaleDestination = 'era.html?' + new URLSearchParams({era:era.id});
+                                primaryButton.textContent = 'Explore Next Era';
+                                continuationStatus.textContent = 'Era complete! Up next: ' + (era.title || 'the next era');
+                            }
                         }
                     }catch{/* Optional finale configuration never blocks the saved result or map route. */}
                 }
@@ -3179,7 +3306,7 @@ insertChallengeLearningReview(
                 if (!continuationIsCurrent()) return;
                 primaryButton.textContent = fallbackLabel;
                 continuationStatus.dataset.state = 'refresh-needed';
-                continuationStatus.textContent = 'Your chapter is saved. We could not check the next chapter. Try again, or return to the map.';
+                continuationStatus.textContent = 'Your chapter is saved. We could not check the next chapter. Try again or choose ' + fallbackLabel + '.';
                 retryContinuationButton.hidden = false;
             } finally {
                 if (continuationIsCurrent()) {
@@ -3208,61 +3335,34 @@ insertChallengeLearningReview(
 
     resultContainer.classList.add('challenge-game-over');
     const outOfHearts = chapterHearts?.exhausted === true;
+    const needed = challengeGoal(totalQuestions, passingScore, chapterHearts);
+    const unplayed = outOfHearts ? Math.max(0, totalQuestions - Object.keys(completedChapterAnswers || studentAnswers).length) : 0;
+    const shortfall = Math.max(0, needed - correctAnswers);
     resultContainer.classList.toggle('expedition-paused', outOfHearts);
     resultContainer.innerHTML = `
-
-        <header class="challenge-debrief">
-        <div class="challenge-debrief-title">
-        <div class="challenge-result-icon">
-            <span class="interface-icon interface-icon--book-open" aria-hidden="true"></span>
-        </div>
-
-
-        <span class="card-label">
-            ${outOfHearts ? 'CHAPTER CHALLENGE FAILED' : 'CHAPTER FINALE'}
-        </span>
-
-
-        <h2>
-            ${outOfHearts ? 'Expedition paused' : 'Challenge Failed'}
-        </h2>
-        ${outOfHearts ? '<div class="chapter-heart-tokens" aria-hidden="true">' +
-            '<span class="spent">♥</span>'.repeat(5) + '</div>' : ''}
-        </div>
-        <div class="challenge-debrief-score">
-
-
-        <div class="challenge-score">
-            ${score}%
-        </div>
-
-
-        <span class="challenge-score-label">
-            Score
-        </span>
-        ${confirmedChapterReceipt ? '<span class="challenge-receipt-label">Result saved</span>' : ''}
-
-
-        <p class="challenge-result-summary">
-            <strong>${correctAnswers} of ${totalQuestions}</strong> correct
-        </p>
-        </div>
+        <header class="challenge-debrief guardian-stand">
+            <svg class="stand-crest" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+                <use href="#guardianArtwork"/>
+            </svg>
+            <div class="stand-title">
+                <span class="stand-guardian"></span>
+                <h2>${outOfHearts ? 'Out of hearts' : 'Challenge not cleared'}</h2>
+                <p>${unplayed ? unplayed + (unplayed === 1 ? ' question left when your hearts ran out.' : ' questions left when your hearts ran out.') : 'Your completed missions are safe.'}</p>
+            </div>
+            <div class="challenge-debrief-score">
+                <strong class="challenge-score">${score}%</strong>
+                <span class="challenge-result-summary">${correctAnswers} of ${totalQuestions} correct</span>
+            </div>
         </header>
-
-
-        <div class="challenge-fail-message">
-
-            <strong>
-                ${outOfHearts ? 'All five hearts are gone.' : `You need ${passingScore}% to clear this challenge.`}
-            </strong>
-
-            <span>
-                ${chapterHearts ? 'Try again with five fresh hearts.' : 'Review your answers or try the challenge again.'}
-            </span>
-
-        </div>
-
-
+        <section class="retry-plan" aria-label="Your next attempt">
+            <div class="retry-goal">
+                <strong>${shortfall ? 'You needed ' + shortfall + (shortfall === 1 ? ' more correct answer.' : ' more correct answers.') : 'Score goal reached'}</strong>
+                <span>Goal: ${needed} of ${totalQuestions}</span>
+            </div>
+            <div class="retry-meter" aria-hidden="true"></div>
+            <p>${chapterHearts ? 'Try again with 5 hearts. Finish all questions with at least 1 heart left.' : 'Review the answers you missed, then try the challenge again.'}</p>
+        </section>
+        <p class="retry-problem" role="alert"></p>
         <div class="challenge-result-actions">
 
             <button
@@ -3288,24 +3388,21 @@ insertChallengeLearningReview(
     intro.appendChild(
         resultContainer
     );
+    const stand = resultContainer.querySelector('.guardian-stand');
+    applyGuardianTheme(stand);
+    stand.querySelector('.stand-guardian').textContent = challengeChapterTitle.textContent;
+    const meter = resultContainer.querySelector('.retry-meter');
+    for (let i = 0; i < needed; i++) {
+        const segment = document.createElement('span');
+        if (i < correctAnswers) segment.className = 'reached';
+        meter.append(segment);
+    }
+    if (freshResult) resultContainer.dataset.defeat = 'new';
     focusChallengeResult(resultContainer);
-
     insertChallengeLearningReview(resultContainer);
     const review = resultContainer.querySelector('.challenge-review-disclosure');
-    const answerToReview = review?.querySelector('.challenge-review-item.incorrect');
-    if (answerToReview) {
-        const reviewButton = document.createElement('button');
-        reviewButton.type = 'button';
-        reviewButton.className = 'lp-button lp-button-secondary';
-        reviewButton.textContent = 'Review an answer';
-        reviewButton.addEventListener('click', () => {
-            review.open = true;
-            answerToReview.tabIndex = -1;
-            answerToReview.focus();
-        });
-        resultContainer.querySelector('#challengeResultPrimaryButton')?.after(reviewButton);
-    }
-
+    const list = review.querySelector('.challenge-learning-review-list');
+    if (list) list.prepend(...list.querySelectorAll('.challenge-review-item.incorrect'));
     document.dispatchEvent(new CustomEvent("lakbay:needs-practice", {
         detail: { delayMs: 320 }
     }));
@@ -3341,8 +3438,8 @@ function focusChallengeResult(result){
     const heading=result.querySelector('h2');
     if(!heading)return;
     const actions=result.querySelector('.challenge-result-actions');
-    if(actions&&result.matches('.passed,.failed'))result.querySelector('.challenge-debrief')?.after(actions);
-    if (chapterHearts && confirmedChapterReceipt) {
+    if (actions && result.matches('.passed')) result.querySelector('.challenge-debrief')?.after(actions);
+    if (chapterHearts && confirmedChapterReceipt && !result.matches('.challenge-game-over')) {
         const hearts = document.createElement('p');
         hearts.className = 'chapter-result-hearts';
         hearts.textContent = chapterHearts.remaining + ' of 5 expedition hearts left';
@@ -3552,48 +3649,54 @@ function showSaveErrorResult(
 ========================================== */
 
 async function restartChallenge() {
-    if(securedChapter){
-        const generation=chapterSessionGeneration;
-        try{forgetAssessment({kind:'chapter',chapterId,challengeId:activeChallenge.id});const issued=await beginAssessment({kind:'chapter',chapterId,challengeId:activeChallenge.id},{retry:true});if(generation!==chapterSessionGeneration)return;challengeQuestions=issued.questions;chapterHearts=issued.chapterHearts||null;confirmedChapterReceipt=null;completedChapterAnswers=null;}
-        catch{showError('A new challenge could not start. Try loading again. Your saved progress is safe.');return;}
+    const result = document.querySelector('#chapterChallengeResult.challenge-game-over');
+    const retry = result?.querySelector('#challengeResultPrimaryButton');
+    if (!retry || retry.disabled || !auth.currentUser || chapterResultPending) return;
+    const generation = chapterSessionGeneration;
+    const message = result.querySelector('.retry-problem');
+    message.textContent = '';
+    retry.disabled = true;
+    retry.textContent = 'Starting challenge...';
+    if (securedChapter) {
+        const identity = {kind:'chapter', chapterId, challengeId:activeChallenge.id};
+        try {
+            // Keep the same issuance key if the server started a round but its reply was lost.
+            if (!retry.dataset.requestId) {
+                retry.dataset.requestId = crypto.randomUUID();
+                forgetAssessment(identity);
+            }
+            const issued = await beginAssessment(identity, {retry:true, requestId:retry.dataset.requestId});
+            if (generation !== chapterSessionGeneration || !result.isConnected) return;
+            if (issued.result || Object.keys(issued.answers || {}).length) {
+                await loadChapterChallenge();
+                return;
+            }
+            if (!Array.isArray(issued.questions) || !issued.questions.length) throw Error('Missing questions');
+            const nextChallenge = {...activeChallenge, passingScore:issued.passingScore ?? activeChallenge.passingScore};
+            requirePassingScore(nextChallenge);
+            activeChallenge = nextChallenge;
+            challengeQuestions = issued.questions;
+            chapterHearts = issued.chapterHearts || null;
+            chapterDraftVersion = stableDraftVersion({id:activeChallenge.id,passingScore:activeChallenge.passingScore,questions:challengeQuestions});
+        } catch (error) {
+            if (generation !== chapterSessionGeneration || !result.isConnected) return;
+            if (chapterNeedsReopen(error)) delete retry.dataset.requestId;
+            retry.disabled = false;
+            retry.textContent = 'Try Again';
+            message.textContent = 'We could not start your next try. Check your connection and try again. Your review is still here.';
+            return;
+        }
     }
-
-    const resultContainer =
-        document.getElementById(
-            "chapterChallengeResult"
-        );
-
-
-    if (resultContainer) {
-
-        resultContainer.remove();
-
-    }
-
-
-    currentQuestionIndex =
-        0;
-
-
-    selectedAnswer =
-        null;
-
-
-   correctAnswers =
-    0;
-
-
-studentAnswers =
-    {};
-
-
-createQuestionInterface();
-
-    displayCurrentQuestion();
-    chapterDraftReady=true;saveChapterDraft();
-
+    result.remove();
+    confirmedChapterReceipt = null;
+    completedChapterAnswers = null;
+    restoredEvidenceChoice = null;
+    selectedMatches = {};
+    selectedTradeQuantity = 0;
+    chapterDraftReady = false;
+    challengeStarted = false;
+    startChallenge();
 }
-
 
 /* ==========================================
    BACK TO MISSIONS
@@ -3657,6 +3760,7 @@ onAuthStateChanged(
             if (chapterUserId === user.uid) return;
             chapterUserId = user.uid;
             chapterSessionGeneration++;
+            cancelChapterIntro?.();
             chapterAnswerPending = false;
             chapterResultPending = false;
             chapterLoadPending = false;
@@ -3665,6 +3769,7 @@ onAuthStateChanged(
         }
 
         chapterSessionGeneration++;
+        cancelChapterIntro?.();
         chapterAnswerPending = false;
         chapterUserId = null;
         chapterDraft?.close();chapterDraftReady=false;

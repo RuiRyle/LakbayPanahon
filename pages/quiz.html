@@ -127,7 +127,7 @@
             </a>
             <a href="settings.html" class="nav-link settings-nav-link"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2M3 12h2m14 0h2M6 6l1.5 1.5m9 9L18 18M6 18l1.5-1.5m9-9L18 6"/></svg></span><span>Settings</span></a>
 
-        <a href="history-timeline.html" class="nav-link"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 3v18M5 6h14M5 12h10M5 18h14" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><span>Historical Timeline</span></a>
+
 </nav>
 
 
@@ -246,14 +246,14 @@
 
         <div class="quiz-page">
             <dialog id="quizCountdown" class="quiz-countdown" aria-labelledby="quizCountdownTitle" aria-describedby="quizCountdownDescription">
-                <h2 id="quizCountdownTitle" class="quiz-countdown-title" tabindex="-1" autofocus>Mission Quiz starts in</h2>
+                <h2 id="quizCountdownTitle" class="quiz-countdown-title" tabindex="-1" autofocus>Get ready!</h2>
                 <div class="quiz-countdown-dial" role="timer" aria-label="Seconds until the first question">
                     <div class="quiz-countdown-face">
                         <span class="interface-icon interface-icon--compass" aria-hidden="true"></span>
                         <strong>3</strong>
                     </div>
                 </div>
-                <p id="quizCountdownDescription" class="quiz-countdown-description">The first question opens automatically.</p>
+                <p id="quizCountdownDescription" class="quiz-countdown-description">Your first question opens when the countdown ends.</p>
                 <div class="quiz-countdown-beats" aria-hidden="true"><span></span><span></span><span></span></div>
             </dialog>
             <dialog id="quizHeartsDepleted" class="quiz-defeat-dialog" aria-labelledby="quizDefeatTitle" aria-describedby="quizDefeatDescription">
@@ -261,11 +261,11 @@
                     <div class="quiz-defeat-hearts"><span>♡</span><span>♡</span><span>♡</span></div>
                 </div>
                 <div class="quiz-defeat-content">
-                    <h2 id="quizDefeatTitle" tabindex="-1" autofocus>You failed</h2>
-                    <p id="quizDefeatDescription">You ran out of hearts. You can try the quiz again.</p>
+                    <h2 id="quizDefeatTitle" tabindex="-1" autofocus>Let’s try again!</h2>
+                    <p id="quizDefeatDescription">You used all three hearts. Review the clues to get ready for your next try.</p>
                     <p id="quizDefeatStatus" class="quiz-defeat-status" role="status"></p>
                     <form method="dialog">
-                        <button type="submit">View quiz result</button>
+                        <button type="submit">See my results</button>
                     </form>
                 </div>
             </dialog>
@@ -368,6 +368,7 @@
 
         <div>
             <strong>Passing goal</strong>
+            <span class="quiz-passing-target" id="quizPassingTarget" hidden></span>
             <p id="quizPassingRequirement">
                 Loading quiz requirements...
             </p>
@@ -460,7 +461,7 @@
      HISTORICAL CLUE DISCOVERY
 ====================================== -->
 
-<div class="quiz-review-tools"><button id="flagQuestionButton" type="button" aria-pressed="false">Flag for Review</button><span id="flaggedQuestionCount" role="status" aria-live="polite"></span></div><section id="flagReviewPanel" class="flag-review-panel" hidden aria-label="Mission Quiz answer review"></section><div
+<div class="quiz-review-tools"><button id="flagQuestionButton" type="button" aria-pressed="false">Review Later</button><span id="flaggedQuestionCount" role="status" aria-live="polite"></span></div><section id="flagReviewPanel" class="flag-review-panel" hidden aria-label="Mission Quiz answer review"></section><div
     class="historical-clue-card"
     id="historicalClueCard"
     role="status"
@@ -505,7 +506,7 @@
 
 
                     <div
-                    
+
                         class="quiz-options"
                         id="quizOptions" role="group" aria-labelledby="questionText" aria-describedby="quizAnswerHelp"
                     ></div>
@@ -583,7 +584,7 @@
                     ====================================== -->
 
                     <details class="quiz-answer-review" id="quizAnswerReview">
-                        <summary>Review quiz answers</summary>
+                        <summary><span class="result-emblem interface-icon interface-icon--scroll-text" aria-hidden="true"></span><span class="answer-review-heading"><strong>Review quiz answers</strong><span class="answer-review-caption"></span></span></summary>
                         <div class="quiz-answer-review-list" id="quizAnswerReviewList"></div>
                     </details>
 
@@ -692,9 +693,8 @@
                         >
 
                             <div class="mission-reward-stat">
-
-                                <span>
-                                    TOTAL XP
+                                <i class="result-emblem interface-icon interface-icon--zap" aria-hidden="true"></i>
+                                <span>Total XP
                                 </span>
 
                                 <strong id="missionTotalXp">
@@ -705,9 +705,8 @@
 
 
                             <div class="mission-reward-stat">
-
-                                <span>
-                                    LEVEL
+                                <i class="result-emblem interface-icon interface-icon--trophy" aria-hidden="true"></i>
+                                <span>Level
                                 </span>
 
                                 <strong id="missionResultLevel">

@@ -567,6 +567,23 @@ export async function requestTeacherNameCorrection(name,reason,lastSeen){
     return result;
 }
 
+export function watchTeacherJoinRequests(classId,onChange) {
+    const s=session();
+    let closed=false,unsubscribe;
+    const current=()=>!closed&&auth.currentUser===s.user;
+    const failed=()=>{if(current())onChange(null);};
+    void owned(s,classId).then(()=>{
+        if(!current())return;
+        const pending=query(collection(db,'classJoinRequests'),where('classId','==',classId),
+            where('status','==','pending'),limit(5001));
+        unsubscribe=onSnapshot(pending,{includeMetadataChanges:true},snapshot=>{
+            if(!current()||snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
+            onChange(snapshot.size>5000?null:snapshot.docs.map(d=>({...d.data(),id:d.id})));
+        },failed);
+    }).catch(failed);
+    return ()=>{closed=true;unsubscribe?.();};
+}
+
 export async function loadTeacherJoinRequests(classId,{reviewed=false}={}) {
     const s = session();
     await owned(s, classId,!reviewed);

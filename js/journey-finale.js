@@ -69,7 +69,7 @@ function render(focus=true){
   download.type='button';download.disabled=!canPaint;download.addEventListener('click',()=>downloadCard(download,canvas));
   controls.append(nameLabel,name,text('p','Your card saves to this device. It celebrates your progress in LakbayPanahon.','finale-small'),download);
   keepsake.append(preview,controls);stage.append(keepsake);
-  const choices=document.createElement('div');choices.className='finale-return-links';choices.append(link('Explore My Museum','achievements.html'),link('Review My Topics','my-journey.html'),link('Revisit the Timeline','history-timeline.html'));stage.append(text('h3','Your adventure continues'),choices);
+  const choices=document.createElement('div');choices.className='finale-return-links';choices.append(link('Explore My Museum','achievements.html'),link('Review My Topics','my-journey.html'));stage.append(text('h3','Your adventure continues'),choices);
   const replay=text('button','Replay This Celebration','text-button');replay.type='button';replay.addEventListener('click',()=>{step=0;render();});stage.append(replay,text('p','Your progress and collections stay saved. Replaying this ending gives no extra XP or duplicate rewards.','finale-small'));
  }
  if(focus){heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});}

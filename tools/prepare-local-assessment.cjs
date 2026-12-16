@@ -7,7 +7,7 @@ function prepareLocalBackend(){
  const parent=path.join(root,'build');fs.mkdirSync(parent,{recursive:true});
  const folder=fs.mkdtempSync(path.join(parent,'local-assessment-dev-')),functions=path.join(folder,'functions');fs.mkdirSync(functions);
  const files=[];
- for(const file of [...relativeFiles,'student-access-callable.js','student-self-recovery.js','teacher-plan-callable.js','teacher-billing-sandbox.js','teacher-xendit-test.js','approved-teacher-name.js','teacher-email-sync.js','maintenance.js']){
+ for(const file of [...relativeFiles,'student-access-callable.js','student-self-recovery.js','teacher-plan-callable.js','teacher-billing-sandbox.js','teacher-xendit-test.js','approved-teacher-name.js','teacher-email-sync.js','admin-student-overview.js','maintenance.js']){
   const source=path.join(file==='index.js'?path.join(base,'functions'):path.join(root,'functions'),file);
   const target=path.join(functions,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target,fs.constants.COPYFILE_EXCL);
   if(file==='index.js'){
@@ -20,6 +20,8 @@ const onCall=(options,handler)=>firebaseOnCall(options,duringService(getFirestor
 if (process.env.FUNCTIONS_EMULATOR === 'true' && process.env.GCLOUD_PROJECT === 'demo-lakbay-local' &&
     process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     const { getAuth } = require('firebase-admin/auth');
+    exports.adminStudentOverview = onCall({ region: 'asia-southeast1' },
+        require('./admin-student-overview').studentOverviewHandler({db:getFirestore(),HttpsError}));
     const { teacherEmailSyncHandler } = require('./teacher-email-sync');
     exports.syncTeacherSignInEmail = onCall({ region: 'asia-southeast1' }, teacherEmailSyncHandler({
         db: getFirestore(), auth: getAuth(), HttpsError

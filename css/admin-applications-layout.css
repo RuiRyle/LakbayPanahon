@@ -1,5 +1,5 @@
 body.admin-workspace[data-admin-page="applications"] #admin-main .admin-workflow-purpose:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px 24px;
     align-items: start;
     padding: clamp(16px, 2.7vw, 26px);
@@ -11,16 +11,7 @@ body.admin-workspace[data-admin-page="applications"] #admin-main .admin-workflow
 
 .admin-application-intro p { margin: 6px 0 0; color: var(--admin-muted); line-height: 1.55; }
 
-.admin-review-guide {
-    min-width: 0;
-    border: 1px solid #5c788a;
-    border-radius: 9px;
-    background: #10283cef;
-}
 
-.admin-review-guide summary { min-height: 44px; padding: 10px 13px; color: var(--admin-accent); font-weight: 650; }
-.admin-review-guide[open] { border-color: #a99261; }
-.admin-review-guide .admin-review-flow { grid-template-columns: minmax(0, 1fr); gap: 9px; margin: 0 12px 13px 20px; }
 
 body.admin-workspace[data-admin-page="applications"] #admin-main:has(#adminAccountsView.has-selection) .admin-workflow-purpose,
 body.admin-workspace[data-admin-page="applications"] #admin-main #adminSelectionEmpty,
@@ -435,7 +426,6 @@ body.admin-workspace[data-admin-page="applications"] #adminAccountDetail .qualif
 
 @media (max-width: 780px) {
     body.admin-workspace[data-admin-page="applications"] #admin-main .admin-workflow-purpose:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: 9px; }
-    .admin-review-guide { justify-self: start; max-width: 100%; }
     .admin-application-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 9px; padding: 11px; }
     .admin-application-toolbar > label.admin-search { grid-column: 1 / -1; grid-row: 2; }
     .admin-application-toolbar #adminRefreshApplications { grid-column: 2; grid-row: 1; }
@@ -452,4 +442,688 @@ body.admin-workspace[data-admin-page="applications"] #adminAccountDetail .qualif
 
 @media (max-width: 600px) {
     body.admin-workspace[data-admin-page="applications"] #adminAccountDetail .qualification-decision-choices button[data-decision] { flex: 0 0 auto; width: 100%; }
+}
+
+/* Application queue */
+body[data-admin-page="applications"] #admin-main .admin-workflow-purpose:not([hidden]) {
+    background: linear-gradient(100deg,#112d40 10%,#163b46ef 53%,#1738479c),
+        url("../assets/brand/administration-landscape.svg") right center / cover;
+    border-radius: 18px;
+    align-items: center;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar {
+    background: #102938;
+    border-color: #3a6171;
+    border-radius: 15px;
+    padding: clamp(12px,1.6vw,20px);
+}
+#adminDirectory .admin-application-toolbar label { font-weight: 650; }
+#adminDirectory .admin-application-toolbar :is(input,select) { font-weight: 400; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminSearchScope,
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminSearchStatus {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-list-heading h2 {
+    font-size: clamp(1.15rem,1.8vw,1.45rem);
+    line-height: 1.3;
+}
+#adminDirectory .admin-application-count { color: #f6dca3; font-size: .84rem; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory :is(.admin-applicant-pagination,#applicationNoMatches,#adminResetFilters,button[data-user-id])[hidden] { display: none !important; }
+#adminDirectory #applicationNoMatches,
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts .admin-applicant-list-state {
+    padding: 1.5rem 1rem;
+    border: 1px dashed #507686;
+    border-radius: 14px;
+    background: linear-gradient(110deg,#153745,#102939);
+    text-align: center;
+    color: #d6e6ee;
+    line-height: 1.5;
+}
+#adminAccounts .admin-applicant-list-state strong { font-size: 1.05rem; }
+#adminAccounts .admin-applicant-list-state p { margin: .35rem 0 0; color: #bdd2db; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-user-id] {
+    background: linear-gradient(105deg,#183c49,#122b3f 85%);
+    border-color: #385d70;
+    border-radius: 14px;
+    padding: 15px;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts .admin-applicant-name {
+    font-size: 1rem;
+    color: #f2f6f5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts .admin-applicant-contact {
+    font-size: .88rem;
+    white-space: normal;
+    color: #bcd1dc;
+}
+#adminDirectory .admin-applicant-open { font-size: .9rem; color: #f5d58f; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts .admin-status-label[data-status="approved"] { color: #bdebd9; background: #1c4543; border-color: #538c81; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts .admin-status-label[data-status="declined"] { color: #ffd0c7; background: #492d36; border-color: #a37471; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts .admin-status-label[data-status="needs_changes"] { color: #ffe1ab; background: #453b2e; border-color: #b69662; }
+@media(min-width:781px) {
+    .admin-application-toolbar { grid-template-columns: minmax(210px,1fr) minmax(175px,1.3fr) auto; }
+}
+@media(max-width:700px) {
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-user-id] {
+        grid-template-columns: 38px minmax(0,1fr) auto;
+        grid-template-areas: "avatar name name" "avatar contact contact" "status status open";
+        gap: 5px 9px;
+        padding: 12px;
+    }
+    #adminDirectory .admin-applicant-open { max-width: 7rem; }
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-applicant-pagination { flex-wrap: wrap; gap: .6rem; }
+}
+@media(max-width:510px) {
+    .admin-application-toolbar { grid-template-columns: minmax(0,1fr); }
+    .admin-application-toolbar #adminRefreshApplications { grid-area: 3/1; }
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-list-heading { display: flex; flex-wrap: wrap; }
+}
+
+/* Keep the list headings and each teacher's details on the same grid. */
+#adminDirectory:has(#adminApplicationStage) {
+    container-type: inline-size;
+    --queue-columns: 42px minmax(0,1fr) minmax(9.4rem,20%) minmax(7.5rem,17%) 8.6rem;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar {
+    border: 0;
+    border-bottom: 1px solid #385968;
+    border-radius: 0;
+    padding: 0 0 1.1rem;
+    box-shadow: none;
+    background: transparent;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar > label {
+    display: grid;
+    gap: .45rem;
+    color: #d9e8ed;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar :is(input,select,#adminRefreshApplications) {
+    min-height: 48px;
+    border-radius: 11px;
+}
+#adminDirectory .application-columns {
+    display: grid;
+    grid-template-columns: var(--queue-columns);
+    gap: 12px;
+    padding: 0 16px;
+    margin-top: 1.25rem;
+    color: #b2cdd7;
+    font-weight: 700;
+    font-size: .82rem;
+}
+.application-columns span:first-child { grid-column: 1/3; }
+.application-columns span:last-child { text-align: center; }
+#adminDirectory:not(:has(#adminAccounts button[data-user-id]:not([hidden]))) .application-columns { display: none; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-user-id] {
+    grid-template-columns: var(--queue-columns);
+    grid-template-areas: "avatar name status updated open" "avatar contact status updated open";
+    gap: .25rem 12px;
+    background: linear-gradient(110deg,#193e49,#102b3c);
+    border-radius: 14px;
+    align-items: center;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts .admin-list-avatar {
+    width: 42px;
+    height: 42px;
+    color: #c5f1e2;
+    background: linear-gradient(135deg,#2a5d5d,#183d49);
+    border: 1px solid #55847e;
+    border-radius: 50%;
+    font-size: .9rem;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts .admin-status-label {
+    justify-self: start;
+    margin: 0;
+    padding: .32rem .62rem;
+    font-size: .8rem;
+    font-weight: 650;
+    text-align: start;
+}
+#adminDirectory .application-updated {
+    grid-area: updated;
+    color: #ccdde5;
+    font-size: .86rem;
+    font-weight: 500;
+    line-height: 1.45;
+    text-align: start;
+}
+body.admin-workspace #admin-main #adminDirectory #adminAccounts .admin-applicant-open {
+    width: 100%;
+    min-height: 40px;
+    justify-content: center;
+    box-sizing: border-box;
+    border-radius: 10px;
+    color: #d7e9ee;
+    background: #1d4050;
+    border-color: #517482;
+    font-size: .87rem;
+}
+body.admin-workspace #admin-main #adminDirectory #adminAccounts button:has([data-status="ready"]) .admin-applicant-open {
+    color: #162e39;
+    background: linear-gradient(135deg,#ffe4a5,#edbf75);
+    border-color: #f5d28f;
+}
+body.admin-workspace #adminDirectory #adminAccounts button[data-user-id]:focus-visible {
+    outline: 3px solid #ffda94;
+    outline-offset: 2px;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts .admin-applicant-list-state {
+    background: radial-gradient(ellipse at top,#20484b,transparent 85%), #102b3c;
+    padding-block: clamp(1.5rem,4vw,3rem);
+}
+#adminAccounts .admin-applicant-list-state:has(strong)::before {
+    content: "";
+    display: block;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto .85rem;
+    border-radius: 13px;
+    border: 1px solid #7a8065;
+    background: #294348 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25' height='25' viewBox='0 0 24 24' fill='none' stroke='%23ffdb96' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M3 14 6 5h12l3 9v5H3zm0 0h5l2 2h4l2-2h5'/%3E%3C/svg%3E") center no-repeat;
+}
+@container (max-width: 740px) {
+    #adminDirectory .application-columns { display: none; }
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-user-id] {
+        grid-template-columns: 42px minmax(0,1fr) 8rem;
+        grid-template-areas: "avatar name open" "avatar contact open" "status status updated";
+        row-gap: .4rem;
+    }
+    #adminDirectory .application-updated { justify-self: end; }
+}
+@container (max-width: 440px) {
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-user-id] {
+        grid-template-columns: 38px minmax(0,1fr) minmax(0,1fr);
+        grid-template-areas: "avatar name name" "avatar contact contact" "status status updated" "open open open";
+        gap: .55rem .65rem;
+        padding: .85rem;
+    }
+    body.admin-workspace #admin-main #adminDirectory #adminAccounts .admin-applicant-open { max-width: none; }
+}
+
+@container (max-width: 740px) {
+    .application-updated[datetime]::before { content: "Updated "; }
+    #adminDirectory .application-updated { text-align: end; font-size: .8rem; }
+}
+@media(max-width: 510px) {
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar {
+        grid-template-columns: minmax(0,1fr) auto;
+        gap: .75rem .5rem;
+    }
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar #adminRefreshApplications {
+        grid-area: 1/2;
+        width: 48px;
+        padding: 0;
+        font-size: 0;
+        gap: 0;
+    }
+    #adminDirectory #adminRefreshApplications svg { width: 19px; height: 19px; }
+}
+
+/* Application search and stage selection */
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-list-heading {
+    margin: 0 0 1rem;
+    align-items: center;
+    justify-content: space-between;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar {
+    grid-template-columns: minmax(0,1fr) minmax(0,1.25fr) auto;
+    padding: 0;
+    gap: 1rem;
+    border: 0;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar :is(label,.application-search) {
+    display: grid;
+    min-width: 0;
+    gap: .45rem;
+    margin: 0;
+    font-size: .92rem;
+    font-weight: 650;
+    color: #ddedf3;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar :is(input,select) {
+    margin: 0;
+    box-sizing: border-box;
+    background: #0c2434;
+    border: 1px solid #527585;
+    height: 48px;
+    color: #f2f6f7;
+    font-size: 1rem;
+}
+#adminDirectory .application-search-field { position: relative; min-width: 0; }
+#adminDirectory .application-search-field #adminAccountSearch {
+    padding-inline: 2.65rem .8rem;
+    appearance: none;
+}
+#adminDirectory .application-search-field:has(button:not([hidden])) #adminAccountSearch { padding-inline-end: 4.5rem; }
+#adminDirectory #adminAccountSearch::-webkit-search-cancel-button { display: none; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .application-search-field .admin-applicant-search-icon {
+    position: absolute;
+    display: block;
+    left: .85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    bottom: auto;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+    stroke: #a5c9d2;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory .application-search-field #adminResetFilters {
+    position: absolute;
+    inset: 2px 3px 2px auto;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: #ffda91;
+    font-size: .87rem;
+    min-height: 44px;
+    padding: 0 .75rem;
+    margin: 0;
+    width: auto;
+}
+#adminDirectory .application-search-field #adminResetFilters:hover { text-decoration: underline; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #accountListContext {
+    grid-area: auto;
+    display: block;
+    margin: .8rem 0 0;
+    padding: 0;
+    color: #bcd3df;
+    font-size: .9rem;
+    line-height: 1.5;
+}
+@container (max-width: 720px) {
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar {
+        grid-template-columns: minmax(0,1fr) auto;
+        gap: .75rem;
+    }
+    #adminDirectory .application-search { grid-area: 2/1/3/-1; }
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory .admin-application-toolbar #adminRefreshApplications {
+        grid-area: 1/2;
+        width: 48px;
+        padding: 0;
+        gap: 0;
+        font-size: 0;
+    }
+}
+
+/* Keep native selection, keyboard navigation and mobile pickers. */
+.application-stage-field {
+    position: relative;
+    display: block;
+    min-width: 0;
+    color: #f4d392;
+}
+.application-stage-field > svg {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    translate: 0 -50%;
+    width: 19px;
+    height: 19px;
+    pointer-events: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.application-stage-field > svg:first-child { left: .85rem; }
+.application-stage-field > svg:last-child { right: .8rem; color: #c7e2e4; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminApplicationStage {
+    appearance: none;
+    color-scheme: dark;
+    padding: 0 2.45rem 0 2.65rem;
+    background: linear-gradient(110deg,#1d434b,#112d40);
+    border-color: #59878d;
+    font-weight: 650;
+    cursor: pointer;
+    text-overflow: ellipsis;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminApplicationStage:is(:hover,:focus-visible,:open) {
+    border-color: #ebca89;
+    box-shadow: 0 0 0 3px #e7c17a20;
+}
+#adminApplicationStage:open + svg { rotate: 180deg; }
+#adminApplicationStage :is(option,optgroup) { background-color: #112d40; color: #e0edf1; }
+@supports (appearance: base-select) and selector(select::picker(select)) {
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminApplicationStage {
+        appearance: base-select;
+        align-items: center;
+        line-height: 1.2;
+    }
+    #adminApplicationStage::picker-icon { display: none; }
+    #adminApplicationStage option:is([value="ready"],[value="review"]) { --stage-dot: #f6cd7d; }
+    #adminApplicationStage option:is([value="activation"],[value="reviewed"]) { --stage-dot: #88dfbf; }
+    #adminApplicationStage option[value="revision"] { --stage-dot: #f6b89c; }
+}
+@media (prefers-reduced-motion:no-preference) {
+    body:not(.lakbay-reduce-motion) .application-stage-field > svg:last-child { transition: rotate 180ms ease-out; }
+}
+@container (max-width: 330px) {
+    .application-stage-field > svg:first-child { display: none; }
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminApplicationStage {
+        padding-inline: .7rem 2rem;
+        font-size: .93rem;
+    }
+}
+
+/* Application entries */
+#adminDirectory:has(#adminApplicationStage) {
+    --queue-columns: 42px minmax(0,1fr) minmax(11rem,22%) minmax(7.5rem,16%) 8.6rem;
+}
+#adminDirectory #adminAccounts button[data-stage] { --status-ink: #c9dfef; }
+#adminDirectory #adminAccounts button[data-stage="ready"] { --status-ink: #ffdc99; }
+#adminDirectory #adminAccounts button[data-stage="email"] { --status-ink: #c2e3ff; }
+#adminDirectory #adminAccounts button:is([data-stage="approved"],[data-stage="activation"]) { --status-ink: #afeed4; }
+#adminDirectory #adminAccounts button[data-stage="declined"] { --status-ink: #ffc1b5; }
+#adminDirectory #adminAccounts button[data-stage="needs_changes"] { --status-ink: #ffcf99; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-stage] .admin-status-label {
+    display: inline-flex !important;
+    align-items: center;
+    gap: .4rem;
+    font-size: .83rem !important;
+    color: var(--status-ink) !important;
+    background: color-mix(in srgb,var(--status-ink) 10%,#0d2435);
+    border-color: color-mix(in srgb,var(--status-ink) 40%,#0d2435);
+    padding: .38rem .62rem;
+    line-height: 1.3;
+    max-width: 100%;
+}
+#adminDirectory .admin-status-label svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+#adminDirectory .application-clock {
+    display: block;
+    font-size: .78rem;
+    color: #abc6d4;
+    margin-top: .15rem;
+    font-variant-numeric: tabular-nums;
+}
+#adminDirectory .application-updated:not([datetime]) { color: #aec4d1; }
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-stage] {
+    padding-block: 1rem;
+    box-shadow: inset 0 1px #ffffff08;
+    cursor: pointer;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-stage="ready"] {
+    background: linear-gradient(110deg,#214449,#142f41 75%);
+    border-color: #54777b;
+}
+body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-stage]:is(:hover,:focus-visible) {
+    border-color: #d9bd84;
+    background: linear-gradient(105deg,#2b5056,#1a394b);
+    box-shadow: inset 3px 0 #f3d396,0 4px 12px #050f1a45;
+}
+@container (max-width: 440px) {
+    body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccounts button[data-stage] {
+        grid-template-columns: 38px minmax(0,1fr);
+        grid-template-areas: "avatar name" "avatar contact" "status status" "updated updated" "open open";
+        gap: .45rem .7rem;
+    }
+    #adminDirectory .application-updated { justify-self: start; text-align: start; }
+    #adminDirectory .application-clock { display: inline; margin-inline-start: .45rem; }
+    #adminDirectory .application-updated:not([datetime]) { display:none; }
+}
+/* Selected teacher submission */
+#admin-main #adminAccountDetail .qualification-review {container:submission / inline-size}
+#admin-main #adminAccountDetail .qualification-reviewed-name {display:flex;align-items:center;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere;font-size:1rem}
+#adminAccountDetail .review-email-state {padding:3px 10px;border-radius:20px;border:1px solid #93723f;color:#ffe0a2;background:#40351f;font-size:.82rem;font-weight:700}
+#adminAccountDetail .review-email-state[data-verified=true] {background:#163f3a;border-color:#54887a;color:#c2f1db}
+#admin-main #adminAccountDetail .qualification-approval-flow {padding:16px 20px;border-radius:16px;background:linear-gradient(110deg,#173b49,#10293d)}
+#admin-main #adminAccountDetail .qualification-outcome-title {display:none}
+#admin-main #adminAccountDetail .qualification-approval-stages {margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#admin-main #adminAccountDetail .qualification-approval-stages > div {padding:0;border:0;background:none;box-shadow:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+#admin-main #adminAccountDetail .qualification-approval-stages dt {font-size:.93rem;color:#c2d8e3}
+#admin-main #adminAccountDetail .qualification-approval-stages dd {margin:0;font-size:.95rem}
+#admin-main #adminAccountDetail .qualification-approval-next {margin:12px 0 0;padding:12px 0 0;border-top:1px solid #416276}
+#admin-main #adminAccountDetail .qualification-next-step {font-size:.96rem;line-height:1.5;margin:0}
+#admin-main #adminAccountDetail .review-submission {
+    display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);grid-template-areas:none;
+    gap:16px;align-items:start;padding:0;margin:0;border:0;background:none;
+}
+#admin-main #adminAccountDetail .review-submission > section {
+    grid-area:auto;width:100%;min-width:0;padding:20px;margin:0;border-radius:16px;
+    border:1px solid #416277;background:linear-gradient(130deg,#18374b,#10293d);box-sizing:border-box;
+}
+#admin-main #adminAccountDetail .review-submission .qualification-documents-panel {background:linear-gradient(135deg,#1a4149,#112c3e);border-color:#497177}
+#admin-main #adminAccountDetail .review-submission h4 {font-size:1.13rem;gap:10px;padding-bottom:13px;margin:0 0 12px}
+#admin-main #adminAccountDetail .qualification-facts > div {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:8px 14px;padding:11px 0}
+#admin-main #adminAccountDetail .qualification-facts :is(dt,dd) {font-size:.96rem;line-height:1.5;overflow-wrap:anywhere;margin:0}
+#admin-main #adminAccountDetail .qualification-facts dd {font-weight:600;color:#f2f7fb}
+#admin-main #adminAccountDetail .qualification-facts .review-statement {grid-template-columns:1fr}
+#admin-main #adminAccountDetail .review-statement dd {white-space:pre-wrap;font-weight:400}
+#admin-main #adminAccountDetail .qualification-document-row {display:grid;grid-template-columns:minmax(0,1fr);padding:14px;gap:10px;border:1px solid #466b77;border-radius:12px;background:#0d2738}
+#admin-main #adminAccountDetail .qualification-document-name {margin:0;font-size:1rem;overflow-wrap:anywhere;color:#edf6fb}
+#admin-main #adminAccountDetail .qualification-document-row button,
+#admin-main #adminAccountDetail .qualification-review-form button[type=submit] {
+    min-height:46px;padding:10px 18px;border:1px solid #ffdb91;border-radius:11px;
+    color:#11293c!important;background:linear-gradient(120deg,#ffe4a0,#edc173)!important;font-size:1rem;font-weight:750;
+}
+#adminAccountDetail .qualification-document-row [role=alert]:empty {display:none}
+#admin-main #adminAccountDetail .qualification-documents-panel .teacher-note {font-size:.94rem;line-height:1.55;margin:12px 0 0;color:#c7dce6}
+#adminAccountDetail .review-previous {margin-top:14px;border:1px solid #3f6075;border-radius:13px;background:#112c40}
+#adminAccountDetail .review-previous summary {padding:15px 19px;font-weight:700;cursor:pointer}
+#adminAccountDetail .review-previous summary::marker {color:#ffda8a}
+#admin-main #adminAccountDetail .qualification-decision-heading {margin:24px 0 12px;font-size:1.35rem}
+#admin-main #adminAccountDetail .qualification-review-form .qualification-decision-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0;margin:0 0 14px}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision] {
+    display:grid;grid-template-columns:24px minmax(0,1fr);align-content:center;align-items:center;
+    gap:4px 8px;width:100%;max-width:none;min-width:0;text-align:left;padding:14px;line-height:1.4;border-radius:13px;
+}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision]::before {grid-area:1/1;margin:0;justify-self:center}
+#adminAccountDetail .qualification-decision-choices strong {grid-area:1/2;font-size:1rem}
+#adminAccountDetail .qualification-decision-choices span {grid-area:2/2;font-size:.87rem;font-weight:400}
+#admin-main #adminAccountDetail .qualification-verification-details > summary {padding:14px 16px;font-size:1rem}
+#admin-main #adminAccountDetail .qualification-step {min-width:0;border:0;padding:10px 4px;margin:0}
+#admin-main #adminAccountDetail .qualification-step textarea {min-height:104px;line-height:1.5;font-size:1rem}
+@container submission (max-width: 49rem) {
+    #admin-main #adminAccountDetail .review-submission,
+    #admin-main #adminAccountDetail .qualification-review-form .qualification-decision-choices {grid-template-columns:minmax(0,1fr)}
+    #admin-main #adminAccountDetail .qualification-decision-choices button[data-decision] {padding:11px 14px}
+}
+@container submission (max-width: 34rem) {
+    #admin-main #adminAccountDetail .qualification-approval-stages,
+    #admin-main #adminAccountDetail .qualification-facts > div {grid-template-columns:minmax(0,1fr);gap:5px}
+    #admin-main #adminAccountDetail .review-submission > section {padding:15px}
+    #admin-main #adminAccountDetail .qualification-applicant-card {grid-template-columns:minmax(0,1fr)}
+    #admin-main #adminAccountDetail .qualification-applicant-avatar {display:none}
+}
+#admin-main #adminAccountDetail .qualification-approval-stages > div {flex-direction:row}
+#admin-main #adminAccountDetail .qualification-approval-stages dt {order:0}
+#admin-main #adminAccountDetail .qualification-approval-stages dd {order:1}
+
+/* Applicant identity and the outcome of the current review */
+#adminAccountDetail .review-profile {
+    border:1px solid #527783;border-radius:21px;overflow:hidden;margin-bottom:18px;
+    background:#122f40;box-shadow:0 12px 26px #06162338;
+}
+#admin-main #adminAccountDetail .review-profile .qualification-applicant-card {
+    border:0;border-radius:0;margin:0;padding:clamp(20px,3cqi,32px);gap:22px;align-items:center;
+}
+#admin-main #adminAccountDetail .review-profile .qualification-applicant-avatar {
+    width:72px;height:72px;border-radius:50%;display:grid;place-items:center;
+    background:linear-gradient(145deg,#346463,#112b40);border:2px solid #eac477;
+    color:#ffe6a5;font:700 1.65rem Georgia,serif;box-shadow:0 0 0 5px #efc5751c;
+}
+#admin-main #adminAccountDetail .review-profile .qualification-email-label {
+    color:#f6d58e;text-transform:uppercase;font-size:.74rem;letter-spacing:.11em;
+}
+#adminAccountDetail .review-person-meta {display:flex;flex-wrap:wrap;gap:3px 18px;margin-top:8px}
+#admin-main #adminAccountDetail .review-person-meta p {margin:0;font-size:.91rem}
+#admin-main #adminAccountDetail .review-profile .qualification-approval-flow {
+    border:0;border-radius:0;border-top:1px solid #456b72;margin:0;padding:16px clamp(20px,3cqi,32px);
+    background:linear-gradient(100deg,#193e46,#102c40);box-shadow:none;
+}
+#admin-main #adminAccountDetail .review-profile .qualification-approval-stages {
+    display:flex;flex-wrap:wrap;gap:10px 32px;padding:0;
+}
+#admin-main #adminAccountDetail .review-profile .qualification-approval-stages > div {flex:0 1 auto;gap:10px}
+#admin-main #adminAccountDetail .review-profile .qualification-approval-stages dt {font-weight:500;color:#c7dce3}
+#admin-main #adminAccountDetail .review-profile .qualification-approval-next {padding:0;border:none;margin-top:8px}
+#admin-main #adminAccountDetail .review-profile .qualification-next-step {color:#dfecef;font-size:.92rem}
+#admin-main #adminAccountDetail .review-submission {align-items:stretch;gap:18px}
+#admin-main #adminAccountDetail .review-submission > section {padding:clamp(16px,2.4cqi,26px)}
+#admin-main #adminAccountDetail .review-submission h4 {font-size:1.22rem}
+#admin-main #adminAccountDetail .review-submission h4 svg {width:22px;height:22px}
+#admin-main #adminAccountDetail .qualification-document-row {background:#0e2a38;border-style:solid;padding:16px}
+#admin-main #adminAccountDetail .qualification-document-name {font-weight:650}
+#admin-main #adminAccountDetail .qualification-document-row button {width:100%;box-shadow:0 3px 9px #00152044}
+#admin-main #adminAccountDetail .qualification-decision-heading {font:700 1.52rem/1.25 var(--workspace-serif,Georgia,serif);margin:26px 0 14px}
+#admin-main #adminAccountDetail .qualification-review-form {
+    border:0;background:transparent;box-shadow:none;padding:0;margin:0;gap:0;
+}
+#admin-main #adminAccountDetail .qualification-review-form .qualification-decision-choices {gap:14px;margin:0}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision] {
+    --tone:#8bddc2;--wash:#204b48;
+    grid-template-columns:36px minmax(0,1fr);padding:17px 14px;gap:4px 12px;
+    border-radius:16px;border:1px solid #456a7b;background:linear-gradient(120deg,#1b3b50,#112d41);
+    color:#f0f6fa;box-shadow:none;
+}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision=needs_changes] {--tone:#ffdb8c;--wash:#4a4030}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision=declined] {--tone:#ffb7aa;--wash:#50323c}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision]::before {
+    grid-row:1/3;display:grid;place-items:center;width:36px;height:36px;
+    background:var(--wash);color:var(--tone);border-radius:11px;font-size:1.18rem;
+}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision] strong {color:var(--tone);font-size:1rem}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision] span {color:#d2e1eb;line-height:1.4}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision]:enabled:hover {border-color:var(--tone)}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision][aria-pressed=true] {
+    border-color:var(--tone);background:linear-gradient(120deg,var(--wash),#122c3d);
+    box-shadow:inset 0 -3px var(--tone);outline:0;
+}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision]:focus-visible {outline:3px solid #ffe1a1;outline-offset:3px}
+#admin-main #adminAccountDetail #reviewDecisionFields[hidden] {display:none!important}
+#admin-main #adminAccountDetail #reviewDecisionFields {
+    margin-top:16px;background:#132f43;border:1px solid #42687a;border-radius:16px;padding:18px;
+}
+#admin-main #adminAccountDetail #reviewDecisionFields > summary {display:none}
+#admin-main #adminAccountDetail #reviewDecisionFields .qualification-step {margin:0;padding:0;background:transparent}
+#admin-main #adminAccountDetail #reviewDecisionFields .qualification-step legend {font-size:1.08rem;padding:0}
+#admin-main #adminAccountDetail #reviewDecisionFields .qualification-decision-effect {margin:10px 0 14px;border:0;background:none;padding:0;color:#c6dce7}
+#admin-main #adminAccountDetail #reviewDecisionFields .qualification-step:has(textarea[name=reason]) legend {display:none}
+#admin-main #adminAccountDetail #reviewDecisionFields .qualification-step textarea {margin:8px 0 0;width:100%;padding:14px;border-radius:11px}
+#adminAccountDetail #reviewMessageGuide {display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:6px}
+#adminAccountDetail #reviewMessageGuide[hidden] {display:none}
+#adminAccountDetail .review-length {font-variant-numeric:tabular-nums;color:#efd193}
+#admin-main #adminAccountDetail #reviewDecisionFields > button[type=submit] {margin:14px 0 0}
+@media (prefers-reduced-motion:no-preference) {
+    body:not(.lakbay-reduce-motion) #adminAccountDetail #reviewDecisionFields[open] {animation:review-enter .25s ease-out}
+    body:not(.lakbay-reduce-motion) #adminAccountDetail .qualification-decision-choices button {transition:border-color .18s,box-shadow .18s}
+}
+@keyframes review-enter {from{opacity:0;transform:translateY(-5px)}}
+@container submission (max-width: 34rem){
+    #admin-main #adminAccountDetail .review-profile .qualification-applicant-avatar {display:none}
+    #admin-main #adminAccountDetail .review-profile .qualification-applicant-card {padding:18px}
+    #admin-main #adminAccountDetail .review-profile .qualification-approval-stages {display:grid;gap:8px}
+    #admin-main #adminAccountDetail .review-profile .qualification-approval-stages > div {justify-content:space-between}
+}
+
+/* One reading surface for the applicant, evidence and current access. */
+#admin-main #adminAccountDetail .review-profile {
+    --review-pad:clamp(18px,3.1cqi,34px);
+    background:linear-gradient(120deg,#153447,#10293d);border-color:#456777;
+    box-shadow:0 8px 24px #05162230;
+}
+#admin-main #adminAccountDetail .review-profile .qualification-applicant-card {
+    padding:22px var(--review-pad);gap:20px;border-bottom:1px solid #567678;
+}
+#admin-main #adminAccountDetail .review-profile .qualification-applicant-identity h1 {
+    font-size:clamp(1.65rem,3.6cqi,2.4rem);margin:4px 0 8px;
+}
+#admin-main #adminAccountDetail .review-profile .review-person-meta {margin-top:6px}
+#admin-main #adminAccountDetail .review-profile .review-submission {
+    padding:var(--review-pad);gap:0;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+}
+#admin-main #adminAccountDetail .review-profile .review-submission > section {
+    background:none;border:0;border-radius:0;box-shadow:none;padding:0;min-width:0;
+}
+#admin-main #adminAccountDetail .review-profile .review-submission .qualification-facts-panel {padding-right:var(--review-pad)}
+#admin-main #adminAccountDetail .review-profile .review-submission .qualification-documents-panel {padding-left:var(--review-pad);border-left:1px solid #416070}
+#admin-main #adminAccountDetail .review-profile .review-submission h4 {
+    display:flex;align-items:center;gap:11px;border:0;padding:0;margin:0 0 16px;
+    color:#fff4dd;font:700 clamp(1.2rem,2.3cqi,1.5rem)/1.3 var(--workspace-serif,Georgia,serif);
+}
+#admin-main #adminAccountDetail .review-profile .review-submission h4 svg {width:21px;height:21px;flex:none}
+#admin-main #adminAccountDetail .review-profile .qualification-facts > div {padding:10px 0;border-color:#385565}
+#admin-main #adminAccountDetail .review-profile .qualification-facts > div:first-child {padding-top:0}
+#admin-main #adminAccountDetail .review-profile .qualification-facts > div:last-child {padding-bottom:0}
+#admin-main #adminAccountDetail .review-profile .qualification-facts dt {color:#b6d0db}
+#admin-main #adminAccountDetail .review-profile .review-statement dd {font-weight:400;line-height:1.6}
+#admin-main #adminAccountDetail .review-profile .qualification-document-row {
+    display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 14px;padding:18px;
+    border:1px solid #486c78;background:linear-gradient(120deg,#1d4650,#153449);border-radius:15px;
+}
+#admin-main #adminAccountDetail .qualification-document-row > svg {width:36px;height:44px;grid-area:1/1/3/2;align-self:center}
+#admin-main #adminAccountDetail .qualification-document-row .qualification-document-name {grid-area:1/2;white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+#admin-main #adminAccountDetail .qualification-document-row small {grid-area:2/2;color:#bed7df;font-size:.87rem}
+#admin-main #adminAccountDetail .qualification-document-row :is(button,[role=alert]) {grid-column:1/-1;margin-top:12px}
+#admin-main #adminAccountDetail .review-profile .qualification-documents-panel .teacher-note {font-size:.9rem;margin:14px 0 0}
+#admin-main #adminAccountDetail .review-profile .qualification-approval-flow {
+    padding:15px var(--review-pad);background:#0c2334;border-top:1px solid #39596b;
+}
+#admin-main #adminAccountDetail .review-profile .qualification-approval-stages {gap:10px 30px}
+#admin-main #adminAccountDetail .review-profile .qualification-approval-next {margin:6px 0 0;min-height:0}
+#admin-main #adminAccountDetail .review-profile .qualification-approval-next p:empty {display:none}
+#admin-main #adminAccountDetail .review-profile .qualification-next-step {font-size:.9rem;color:#bad0db}
+#adminAccountDetail .review-profile .review-previous {border:0;border-top:1px solid #39596b;border-radius:0;margin:0}
+#adminAccountDetail .review-profile .review-previous summary {padding:15px var(--review-pad)}
+#admin-main #adminAccountDetail .qualification-decision-heading {
+    display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 18px;margin:24px 0 14px;
+}
+#admin-main #adminAccountDetail .qualification-decision-heading span {font:400 .92rem/1.5 system-ui,sans-serif;color:#b9d0de}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision]::before {display:none;content:none}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision] {
+    gap:6px 12px;padding:18px;grid-template-columns:36px minmax(0,1fr);
+    background:linear-gradient(125deg,color-mix(in srgb,var(--wash) 45%,#112d41),#10293d);
+    border-color:color-mix(in srgb,var(--tone) 35%,#163246);
+}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision] svg {
+    grid-area:1/1/3/2;width:36px;height:36px;box-sizing:border-box;padding:7px;align-self:center;
+    fill:none;stroke:var(--tone);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+    border-radius:50%;background:var(--wash);
+}
+#admin-main #adminAccountDetail .qualification-decision-choices button[data-decision][aria-pressed=true] svg {background:var(--tone);stroke:#112838}
+@container submission (max-width: 46rem){
+    #admin-main #adminAccountDetail .review-profile .review-submission {grid-template-columns:minmax(0,1fr);gap:20px}
+    #admin-main #adminAccountDetail .review-profile .review-submission .qualification-facts-panel {padding-right:0}
+    #admin-main #adminAccountDetail .review-profile .review-submission .qualification-documents-panel {padding:20px 0 0;border:0;border-top:1px solid #436272}
+    #admin-main #adminAccountDetail .qualification-decision-choices button[data-decision] {padding:13px 16px}
+}
+
+#admin-main #adminAccountDetail .review-profile .review-with-account {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:20px;
+}
+#adminAccountDetail .review-with-account > :not(.review-account-button) {grid-column:1}
+#admin-main #adminAccountDetail .review-with-account .review-account-button {
+    grid-column:2;grid-row:1/3;align-self:center;display:inline-flex;align-items:center;justify-content:center;
+    gap:11px;width:auto;min-height:48px;margin:0;padding:11px 17px;border-radius:13px;
+    border:1px solid #9f9068;background:linear-gradient(115deg,#214650,#183649);
+    box-shadow:inset 0 1px #ffffff12,0 3px 8px #03142144;color:#ffe2a0;
+    font-size:.96rem;font-weight:700;line-height:1.35;
+}
+#adminAccountDetail .review-account-button svg {width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#adminAccountDetail .review-account-button svg:last-child {width:18px;margin-left:3px}
+#admin-main #adminAccountDetail .review-with-account .review-account-button:enabled:hover {background:#28515a;border-color:#f3ce83;color:#fff0c5}
+#admin-main #adminAccountDetail .review-with-account .review-account-button:focus-visible {outline:3px solid #ffe09c;outline-offset:4px}
+@media (prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #adminAccountDetail .review-account-button svg:last-child {transition:transform .18s ease-out}
+    body:not(.lakbay-reduce-motion) #adminAccountDetail .review-account-button:enabled:hover svg:last-child {transform:translateX(3px)}
+}
+@container submission (max-width: 50rem){
+    #admin-main #adminAccountDetail .review-profile .review-with-account {grid-template-columns:minmax(0,1fr)}
+    #admin-main #adminAccountDetail .review-with-account .review-account-button {grid-column:1;grid-row:auto;width:100%;margin-top:14px}
 }

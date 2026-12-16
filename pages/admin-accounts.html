@@ -29,8 +29,9 @@
 <link rel="stylesheet" href="../css/app-dialog.css">
 <link rel="stylesheet" href="../css/admin-decision-records.css">
     <link rel="stylesheet" href="../css/contrast-refinements.css">
-    <link rel="stylesheet" href="../css/admin-layout.css?v=admin-navigation-2">
+    <link rel="stylesheet" href="../css/admin-layout.css?v=motion1">
     <link rel="stylesheet" href="../css/workspace-ui.css">
+    <link rel="stylesheet" href="../css/admin-accounts-layout.css?v=roles1">
 </head>
 
 <body data-admin-page="accounts" data-role="admin" class="lakbay-theme teacher-workspace admin-workspace workspace-loading">
@@ -74,9 +75,9 @@
                 <section id="adminDirectory" class="teacher-panel admin-directory" aria-labelledby="accountListTitle">
                     <div class="admin-review-entry"><span class="eyebrow">TEACHER APPLICATIONS</span><h2>Application review</h2><p class="teacher-note">Check submitted applications and record your decision.</p><button id="reviewSubmittedApplications" type="button" class="secondary" aria-pressed="false">Review Submitted Applications</button></div>
                     <div class="admin-filter-heading"><h3>Manage account access</h3><p class="teacher-note">Find an existing student or teacher account.</p></div>
-                    <form id="accountFilters"><label>Account type<select id="accountRole"><option value="teacher">Teachers</option><option value="student">Students</option></select></label><label>Status<select id="accountStatusFilter"><option value="pending">Awaiting approval</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><button type="submit">Refresh Accounts</button></form>
+                    <form id="accountFilters"><label>Account type<select id="accountRole"><option value="teacher">Teachers</option><option value="student">Students</option></select></label><label>Status<select id="accountStatusFilter"><option value="pending">Pending</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><button type="submit">Refresh Accounts</button></form>
                     <div class="admin-list-heading"><h2 id="accountListTitle">Accounts</h2><p id="accountListContext" class="teacher-note">Choose an account to see its details.</p></div>
-                    <label class="admin-search">Search this page<input id="adminAccountSearch" type="search" placeholder="Name or email" aria-describedby="adminSearchScope"></label><p id="adminSearchScope" class="teacher-note">Filters only the accounts on this page. Use filters and pagination to find other accounts.</p><p id="adminSearchStatus" class="teacher-note" role="status"></p><button id="adminResetFilters" type="button" class="secondary" hidden>Reset search &amp; filters</button><div id="adminAccounts" class="admin-account-list"></div>
+                    <label class="admin-search">Search this page<input id="adminAccountSearch" type="search" placeholder="Name or email" aria-describedby="adminSearchScope"></label><p id="adminSearchScope" class="teacher-note">Filters only the accounts on this page. Use filters and pagination to find other accounts.</p><p id="adminSearchStatus" class="teacher-note" role="status"></p><button id="adminResetFilters" type="button" class="secondary" hidden>Clear search</button><div id="adminAccounts" class="admin-account-list"></div>
                     <p id="accountPage" class="teacher-note"></p><div class="teacher-actions"><button id="previousAccounts" type="button" class="secondary" disabled>Previous</button><button id="nextAccounts" type="button" class="secondary" disabled>Next</button></div>
                 </section>
                 <section id="adminSelectionEmpty" class="teacher-panel admin-selection-empty" aria-labelledby="adminSelectionTitle"><span class="admin-selection-symbol" aria-hidden="true">&#9678;</span><span class="eyebrow">ACCOUNT REVIEW</span><h2 id="adminSelectionTitle">Select an account to begin</h2><p>Choose a name from the list to review teaching details, change account access or read past decisions.</p><p class="teacher-note">For a new teacher request, open Submitted Applications first.</p></section>
@@ -84,12 +85,33 @@
                     <div id="teacherQualificationReview" class="admin-detail-section"></div>
                     <details class="admin-detail-section admin-access-details" open aria-labelledby="accessDecisionTitle"><summary id="accessDecisionTitle">Existing-account access</summary>
                     <p class="teacher-note">Changing access preserves saved learning records. Inactive accounts cannot use protected features. Administrator privileges are managed through trusted project setup.</p>
+                    <div id="studentAccessChange" hidden>
+                        <div class="access-impact">
+                            <div class="access-impact-heading">
+                                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6Z"/><path class="access-restore" d="m8 12 3 3 5-6"/><path class="access-pause" d="M10 9v6m4-6v6"/></svg>
+                                After confirmation
+                            </div>
+                            <strong id="studentAccessEffect"></strong>
+                            <p id="studentProgressNote"></p>
+                        </div>
+                    </div>
                     <form id="moderationForm"><label>Decision<select id="newAccountStatus"><option value="active">Activate / approve access</option><option value="inactive">Deactivate / decline access</option></select></label>
                         <label id="identityCheck" class="admin-verification"><input id="teacherIdentityVerified" type="checkbox"><span>I checked this teacher's identity and eligibility to access classroom tools.</span></label>
-                        <label>Reason for this decision<textarea id="moderationReason" required minlength="5" maxlength="500" placeholder="Record the verification or account-management reason."></textarea></label>
-                        <p class="teacher-note">This reason is saved in the administrator audit trail. Avoid unnecessary personal or sensitive details.</p><button id="saveAccountStatus" type="submit">Save Account Status</button>
+                        <label><span id="moderationLabel">Reason for this decision</span><textarea id="moderationReason" required minlength="5" maxlength="500" placeholder="Record the verification or account-management reason."></textarea></label>
+                        <p id="moderationHelp" class="teacher-note">This reason is saved in the administrator audit trail. Avoid unnecessary personal or sensitive details.</p><button id="saveAccountStatus" type="submit">Save Account Status</button>
                     </form>
                     <button id="checkAccountDecision" type="button" class="secondary" hidden>Check saved decision</button>
+                    </details>
+                    <details id="deleteAccountPanel" hidden>
+                        <summary>Delete inactive account</summary>
+                        <form id="deleteAccountForm">
+                            <strong id="deleteAccountIdentity"></strong>
+                            <p>This permanently removes sign-in access and the account profile. Students are removed from class rosters. Historical learning, verification and audit records are retained.</p>
+                            <label>Reason for deletion<textarea id="deleteReason" rows="2" required minlength="5" maxlength="500" placeholder="Explain why this account should be removed"></textarea></label>
+                            <label>Type DELETE to confirm<input id="deleteConfirmation" required pattern="DELETE" autocomplete="off" spellcheck="false"></label>
+                            <p id="deleteFeedback" role="alert"></p>
+                            <button type="submit">Review deletion</button>
+                        </form>
                     </details>
                     <section class="admin-detail-section" aria-labelledby="recordedDecisionsTitle"><h3 id="recordedDecisionsTitle">Recorded decisions</h3><p class="teacher-note">Decisions appear newest first, 25 at a time, by saved time.</p><div id="accountHistory"></div><button id="moreAccountHistory" type="button" class="secondary" hidden>Load More Decisions</button></section>
                 </section>
@@ -115,6 +137,6 @@
     <script type="module" src="../js/page-transition.js"></script>
     <script type="module" src="../js/expedition-ui.js"></script>
     <script type="module" src="../js/logout.js"></script>
-    <script type="module" src="../js/admin-workspace.js?v=20261214-teacher-suffix"></script>
+    <script type="module" src="../js/admin-workspace.js?v=archive1"></script>
 </body>
 </html>

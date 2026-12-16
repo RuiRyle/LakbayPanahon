@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="../css/app-dialog.css">
 <link rel="stylesheet" href="../css/admin-decision-records.css">
     <link rel="stylesheet" href="../css/contrast-refinements.css">
-    <link rel="stylesheet" href="../css/admin-layout.css?v=admin-navigation-2">
+    <link rel="stylesheet" href="../css/admin-layout.css?v=motion1">
     <link rel="stylesheet" href="../css/workspace-ui.css">
 </head>
 
@@ -65,11 +65,11 @@
                 <div class="admin-overview-body">
                     <header class="admin-welcome">
                         <div class="admin-hero-copy workspace-hero-copy">
+                            <span id="adminGreeting" hidden></span>
                             <h1 id="adminWelcomeHeading" tabindex="-1">Admin Dashboard</h1>
                             <p id="adminNextStep">Check teacher applications and account access.</p>
-                            <div class="workspace-hero-actions admin-banner-actions">
+                            <div class="workspace-hero-actions admin-banner-actions" hidden>
                                 <a class="admin-hero-action" id="adminNextAction" href="admin-applications.html?category=review"><span id="adminNextLabel">View applications</span> <span aria-hidden="true">&#8594;</span></a>
-                                <a class="workspace-hero-secondary" href="admin-accounts.html">User accounts</a>
                             </div>
                         </div>
                         <svg class="admin-welcome-landscape" viewBox="0 0 420 130" aria-hidden="true" focusable="false"><g stroke="#edcf87" stroke-width="1" opacity=".28"><path d="m215 105-100-95m100 95-65-105m65 105-25-115m25 115 20-115m-20 115 65-105m-65 105 110-85m-110 85 150-40"/></g><circle cx="215" cy="109" r="44" fill="#edcf87" opacity=".22"/><path d="M0 130V116l70-29 75 20 110-40 96 28 69-20v55Z" fill="#163c54"/><path d="m0 130 97-22 80 17 120-32 123 18v19Z" fill="#0b263f"/><g fill="#12334b" stroke="#7f9baf" stroke-width="1" opacity=".7"><path d="M354 130V54h26v76m-31-76 18-19 18 19Zm13-19V24h10v11m-5-11v-9"/><path d="M363 130v-24a4 4 0 0 1 8 0v24m-8-58v15h8V72a4 4 0 0 0-8 0Z"/></g></svg>
@@ -126,6 +126,6 @@
     <script type="module" src="../js/page-transition.js"></script>
     <script type="module" src="../js/expedition-ui.js"></script>
     <script type="module" src="../js/logout.js"></script>
-    <script type="module" src="../js/admin-workspace.js?v=20261215-admin-dashboard"></script>
+    <script type="module" src="../js/admin-workspace.js?v=admin-banner-4"></script>
 </body>
 </html>

@@ -222,8 +222,7 @@ body.student-headquarters.lakbay-theme.student-home-page[data-role=student] .hom
 }
 .hq-destination--class { --hq-destination-wash:#234a45; --hq-destination-accent:#bee0cb; }
 .hq-destination--review { --hq-destination-wash:#244863; --hq-destination-accent:#c5e4f3; }
-.hq-destination--timeline { --hq-destination-wash:#374658; --hq-destination-accent:#dce3f6; }
-.hq-destination--museum { --hq-destination-wash:#49453d; --hq-destination-accent:#f4d49e; }
+.hq-destination--bayani { --hq-destination-wash:#49453d; --hq-destination-accent:#f4d49e; }
 .hq-destination-emblem {
     display: grid;
     place-items: center;
@@ -639,4 +638,228 @@ body.student-headquarters.lakbay-theme[data-role=student] .home-side-quests .hom
 @keyframes hq-art-arrive {
     from { opacity: .65; scale: .98; }
     to { opacity: 1; scale: 1; }
+}
+
+/* Home keeps the next action ahead of optional reading and activities. */
+.student-headquarters .home-step-heading {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+body.student-headquarters .welcome-text .home-class-link {
+    display:inline-grid; grid-template-columns:26px minmax(0,1fr) auto; align-items:center;
+    gap:12px; margin-top:18px; padding:11px 16px; max-width:min(100%,440px);
+    background:#0d2c3cef; color:#ffdd96; border:1px solid #73988c; border-radius:14px;
+    text-decoration:none; text-align:left; line-height:1.35; box-sizing:border-box;
+}
+.home-class-link strong {display:block; color:#fff4d8; font-size:1.04rem}
+.home-class-link #homeClassHint {display:block; color:#d3e9ea; font-size:.9rem; overflow-wrap:anywhere}
+.home-class-link > span:last-child {font-size:1.35rem}
+body.student-headquarters .welcome-text .home-class-link:is(:hover,:focus-visible) {
+    background:#184747; border-color:#fed887;
+}
+body.student-headquarters.lakbay-theme[data-role=student] #journey .hq-current-layout {align-items:center}
+body.student-headquarters.lakbay-theme[data-role=student] #newJourneyState .journey-status {
+    color:#acf1d4; background:#153f40; border-color:#52867d; border-radius:30px;
+    font-size:.88rem; padding:6px 13px; letter-spacing:.04em;
+}
+body.student-headquarters #newJourneyState .home-lesson-preview {margin-top:8px}
+body.student-headquarters #newJourneyState .home-lesson-preview summary {
+    cursor:pointer; width:fit-content; color:#c0e9e4; font:600 1rem/1.5 var(--lp-font-ui,system-ui);
+    padding:10px 4px; text-underline-offset:4px;
+}
+.home-lesson-preview summary:is(:hover,:focus-visible) {text-decoration:underline}
+.student-headquarters :is(#daily-question,#practice-review) {scroll-margin-top:105px}
+@media(max-width:760px) {
+    body.student-headquarters.lakbay-theme[data-role=student] .main-content>.dashboard-content {padding-top:14px; gap:16px}
+    body.student-headquarters.lakbay-theme[data-role=student] .welcome-section {padding:17px; gap:12px; grid-template-columns:minmax(0,1fr)}
+    body.student-headquarters.lakbay-theme.student-home-page[data-role=student] .welcome-section .welcome-text .home-welcome-kicker {display:none}
+    body.student-headquarters .welcome-text .home-class-link {width:100%; gap:8px; margin-top:10px; padding:9px 10px}
+    body.student-headquarters.lakbay-theme[data-role=student] .player-progress-card {padding:10px 12px}
+    body.student-headquarters.lakbay-theme[data-role=student] .player-progress-content {
+        display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); align-items:center; gap:6px 12px;
+    }
+    body.student-headquarters.lakbay-theme[data-role=student] .player-progress-heading {display:block}
+    .student-headquarters .player-progress-heading :is(.hq-level-crest,div>span:first-child) {display:none}
+    body.student-headquarters.lakbay-theme[data-role=student] #studentLevel {font-size:1.3rem; margin:0}
+    body.student-headquarters.lakbay-theme[data-role=student] .hq-xp-meter {margin:0}
+    body.student-headquarters.lakbay-theme[data-role=student] #nextExplorerReward {grid-column:1/-1; margin:0; padding-top:6px}
+    body.student-headquarters.lakbay-theme[data-role=student] #journey {padding:18px}
+    body.student-headquarters.lakbay-theme[data-role=student] #journey .hq-current-layout {grid-template-columns:minmax(0,1fr);gap:12px}
+    body.student-headquarters.lakbay-theme[data-role=student] #journey #newJourneyState {grid-row:1;grid-column:1;padding-top:0;margin-top:0}
+    body.student-headquarters.lakbay-theme[data-role=student] #journey #homeExpeditionArt {grid-row:2;grid-column:1;justify-self:center}
+}
+
+/* Student Home */
+#explorerHome .welcome-section {grid-template-columns:minmax(0,1fr) minmax(315px,35%);padding:22px 28px;gap:18px;align-items:center}
+#explorerHome .welcome-text {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px 22px;min-width:0}
+#explorerHome .home-portrait {grid-row:1/3;display:grid;place-items:center;width:clamp(78px,8vw,120px);aspect-ratio:1;border-radius:50%;background:linear-gradient(145deg,#ffe4a2,#b07b37);box-shadow:0 0 0 6px #f9cf7926,0 8px 20px #041523aa;text-decoration:none}
+#explorerHome .home-portrait [data-student-avatar] {width:91%;height:91%;display:grid;place-items:center;border-radius:50%;position:relative;background:radial-gradient(ellipse at top,#38777c,#123046);font:700 2.65rem Georgia;color:#ffe8ae}
+#explorerHome .home-portrait img {width:100%;height:100%;object-fit:cover;border-radius:50%;position:absolute;inset:0}
+#explorerHome .home-class-link {margin:0;justify-self:start;padding:8px 14px;border-radius:12px}
+#explorerHome .home-welcome-kicker {padding:0;border:0;margin-bottom:6px}
+#explorerHome .welcome-text h1 {margin:0;font-size:clamp(1.55rem,2.5vw,2.35rem);text-shadow:0 2px 8px #061929}
+#explorerHome .player-progress-card {padding:15px 17px;border-radius:17px;background:#0a2538ed}
+#explorerHome .player-progress-content {display:grid;grid-template-columns:1fr 1.25fr;gap:12px;align-items:center}
+#explorerHome .player-progress-heading {display:block}
+#explorerHome .player-progress-heading :is(.hq-level-crest,div>span:first-child) {display:none}
+#explorerHome #studentLevel {font-size:1.45rem;margin:0;line-height:1.2;color:#ffdb8f}
+#explorerHome #dashboardExplorerTitle {margin:3px 0 0;line-height:1.3;color:#def3ef}
+#explorerHome .hq-xp-meter {margin:0;padding:0}
+#explorerHome #nextExplorerReward {grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;align-items:center;margin:0;padding:10px 0 0;line-height:1.35}
+#nextExplorerReward .milestone-art {grid-column:1;grid-row:1/4;align-self:center}
+#explorerHome #nextExplorerReward .next-reward-status {display:none}
+#explorerHome #nextExplorerReward :is(strong,a,span:not(.milestone-art)){grid-column:2;margin:0;font-size:.86rem;line-height:1.4}
+#explorerHome #nextExplorerReward strong {color:#ffdfa1}
+#explorerHome #journey {background:radial-gradient(ellipse at 85% 0%,#28605c,transparent 64%),linear-gradient(120deg,#132e43,#102939);border:1px solid #638d8b;border-radius:22px;padding:clamp(20px,2vw,32px)}
+#explorerHome #newJourneyState {padding:0;margin:0}
+#explorerHome #journey .hq-current-layout {grid-template-columns:minmax(0,1.17fr) minmax(0,1fr)}
+#explorerHome #newJourneyState .journey-status:before {content:'✦';margin-right:8px;color:#ffdf88}
+#explorerHome #newJourneyState .journey-action-button:before {content:'';border-left:12px solid currentColor;border-block:8px solid transparent;margin-right:12px}
+#explorerHome #newJourneyState .journey-action-button {min-height:56px;padding:12px 24px;border-radius:14px;font-size:1.12rem}
+#explorerHome #newJourneyState .home-mission-steps {height:12px;background:#37566a;mask:repeating-linear-gradient(to right,#000 0 calc(100% / var(--missions) - 4px),transparent 0 calc(100% / var(--missions)))}
+#explorerHome #newJourneyState .journey-progress-fill {background:linear-gradient(90deg,#67d9bd,#ffdb82)}
+#explorerHome .home-lesson-preview {display:inline-block;vertical-align:middle;margin:0}
+#explorerHome .home-lesson-preview[open] {display:block}
+#explorerHome .home-today {display:grid;grid-column:1/-1;grid-template-columns:1.25fr 1fr;gap:18px}
+#explorerHome :is(#class-work,#daily-question) {border:1px solid #527e81;border-radius:20px;margin:0;padding:22px 26px;display:flex;align-items:flex-start;flex-direction:column;gap:12px;min-width:0;scroll-margin-top:104px;box-shadow:0 6px 16px #04162855}
+#explorerHome #class-work {background:linear-gradient(110deg,#163b49 25%,#102b40ed 62%,#102d3cb8),url('../assets/landing/atlas-precolonial.webp') center/cover}
+#explorerHome #daily-question {border-color:#a7834e;background:linear-gradient(100deg,#1d3346 25%,#142e41cf 65%,#172e43a6),url('../assets/landing/hero-coastal-dawn.webp') center/cover}
+#explorerHome .home-today :is(h2,p) {margin:0;color:#f1f7f8;line-height:1.4}
+#explorerHome .home-today h2 {font:700 1.5rem/1.3 var(--craft-game,system-ui)}
+#explorerHome .home-today h2:before {content:'✦';color:#ffda87;margin-right:10px}
+#explorerHome #homeTasks {display:grid;gap:8px;width:100%;overflow-wrap:anywhere}
+#explorerHome .home-task {display:grid;border-left:3px solid #83d7bb;padding:9px 13px;gap:4px;border-radius:4px 12px 12px 4px;text-decoration:none;color:#fff;background:#092639c9}
+#explorerHome .home-task span {font-size:.9rem;color:#c4dfed}
+#explorerHome .home-task:hover {background:#215366}
+#explorerHome .all-classwork {margin-top:auto;padding:10px 16px;border-radius:12px;color:#e1fff4;border:1px solid #77b2a5;min-height:44px;background:#174449;text-decoration:none;font-weight:700}
+#explorerHome .all-classwork:hover {background:#27595f}
+#explorerHome #daily-question .challenge-reward:not([hidden]) {display:flex;gap:10px;align-items:center;margin:0;padding:7px 13px;color:#fff3d2;background:#433e30;border:1px solid #9e8457;border-radius:14px}
+#explorerHome #dailyChallengeStart {margin-top:auto;min-height:46px}
+#explorerHome #explorerDesk,#explorerHome .home-destinations {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border:none;padding:0;margin:0 0 12px}
+#explorerHome .home-destinations {grid-template-columns:repeat(2,minmax(0,1fr))}
+#explorerHome #explorerDesk .desk-object:nth-child(1) {--scene:url('../assets/landing/atlas-precolonial.webp')}
+#explorerHome #explorerDesk .desk-object:nth-child(2) {--scene:url('../assets/landing/atlas-resistance.webp')}
+#explorerHome #explorerDesk .desk-object:nth-child(3) {--scene:url('../assets/landing/artifacts-preview.webp')}
+#explorerHome #explorerDesk .desk-object {padding:16px;align-content:center;border-radius:16px;min-height:110px;background:linear-gradient(90deg,#0b2439f7,#0b283cce 65%,#0a213980),var(--scene) center/cover}
+#explorerHome #explorerDesk .desk-object strong {font-size:1.1rem;color:#fff1d1}
+#explorerHome #explorerDesk .desk-object span {font-size:.9rem;color:#deeff3}
+#explorerHome .home-destinations>a {align-items:center;min-height:110px;padding:18px;border-radius:16px;background:linear-gradient(90deg,#0b2439f7,#0b283cce 65%,#0a213980),var(--scene) center/cover}
+#explorerHome .home-destinations a strong {font-size:1.14rem;color:#fff1d1}
+#explorerHome .home-destinations a span span {color:#e1eef1}
+#explorerHome .hq-destination--review {--scene:url('../assets/landing/atlas-colonial-life.webp')}
+#explorerHome .hq-destination--bayani {--scene:url('../assets/landing/journey-finale.webp')}
+#explorerHome .home-side-quests {grid-template-columns:1fr}
+@media(max-width:1000px){
+ #explorerHome .welcome-section {grid-template-columns:1fr;gap:14px}
+ #explorerHome .player-progress-content {grid-template-columns:1fr 1fr 2fr}
+ #explorerHome #nextExplorerReward {grid-column:3;border:0;padding:0}
+ #explorerHome .home-portrait {width:80px}
+}
+@media(max-width:760px){
+ #explorerHome .welcome-section {padding:18px}
+ #explorerHome .welcome-text {gap:8px 14px}
+ #explorerHome .home-portrait {width:64px;grid-row:1}
+ #explorerHome .home-class-link {grid-column:1/-1;max-width:none}
+ #explorerHome .home-class-link strong {display:inline;margin-right:8px}
+ #explorerHome #homeClassHint {display:inline}
+ #explorerHome .player-progress-content {grid-template-columns:1fr 1.4fr}
+ #explorerHome #nextExplorerReward {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;border-top:1px solid #406076;padding:6px 0 0}
+ #explorerHome #nextExplorerReward:has(a)>:is(span,strong) {display:none}
+ #explorerHome #nextExplorerReward a {padding:5px 0}
+ #explorerHome .player-progress-card {padding:10px 14px}
+ #explorerHome .player-progress-content {gap:6px 10px}
+ #explorerHome #newJourneyState .journey-progress-header {margin-top:8px}
+ #explorerHome #newJourneyState h3 {font-size:1.32rem;line-height:1.22}
+ #explorerHome .home-portrait [data-student-avatar] {font-size:1.7rem}
+ #explorerHome .home-welcome-kicker {display:none}
+ #explorerHome #journey .hq-current-layout,#explorerHome .home-today,#explorerHome #explorerDesk,#explorerHome .home-destinations {grid-template-columns:minmax(0,1fr)}
+ #explorerHome #journey {padding:17px}
+ #explorerHome #newJourneyState .journey-action-button {margin-right:0;padding-inline:10px;width:100%}
+ #explorerHome .home-destinations>a,#explorerHome #explorerDesk .desk-object {min-height:88px}
+ #explorerHome #class-work {scroll-margin-top:150px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #explorerHome :is(.home-portrait,.home-task,.desk-object,.home-destinations a,.stat-card) {transition:transform .2s ease,box-shadow .2s ease}
+ body:not(.lakbay-reduce-motion) #explorerHome :is(.home-portrait,.home-task,.desk-object,.home-destinations a,.stat-card):hover {transform:translateY(-3px);box-shadow:0 8px 18px #03142266}
+ body:not(.lakbay-reduce-motion) #explorerHome .stat-icon {animation:home-token-pop .55s ease-out both}
+ body:not(.lakbay-reduce-motion) #explorerHome .stat-card:nth-of-type(even) .stat-icon {animation-delay:.12s}
+}
+@keyframes home-token-pop {from{transform:scale(.7) rotate(-14deg);opacity:.3}to{transform:none;opacity:1}}
+
+/* Chapter trail, guide, and the student's saved work */
+#explorerHome :is(.hq-learning-grid,#achievements,.hq-quick-access,.stats-grid) {scroll-margin-top:145px}
+#explorerHome :is(#homeQuickAccessTitle,#homeProgressTitle) {
+ display:flex;align-items:center;gap:14px;font:700 1.48rem/1.3 var(--craft-game,system-ui);color:#fff1d5
+}
+#explorerHome :is(#homeQuickAccessTitle,#homeProgressTitle)::after {
+ content:"";height:1px;flex:1;background:linear-gradient(90deg,#d6b5748c,transparent)
+}
+#explorerHome .stat-card {border-radius:16px;min-height:100px;padding:16px;gap:14px}
+#explorerHome .stat-card .stat-icon {width:44px;height:44px;min-width:44px}
+#explorerHome .stat-card span {font-size:.94rem;letter-spacing:normal}
+#explorerHome .hq-learning-grid>:is(.home-learning-trail,.home-discover) {row-gap:14px}
+#explorerHome :is(.home-learning-heading,.home-section-title) {border:0;border-radius:0;background:none;padding:0;align-items:center}
+#explorerHome .hq-field-guide-label {display:none}
+#explorerHome :is(.home-learning-heading,.home-section-title,.home-review-heading,.home-collection-heading,.home-bayani-card) h2 {
+ font:700 clamp(1.3rem,1.8vw,1.65rem)/1.22 var(--craft-game,system-ui);margin:0;letter-spacing:normal;color:#fff3da
+}
+#explorerHome :is(.home-learning-heading,.home-section-title,.home-review-heading,.home-collection-heading) p {margin:5px 0 0;font-size:.95rem;line-height:1.45;color:#c7dfe9}
+#explorerHome .home-lesson-list {grid-auto-rows:auto;gap:12px;align-content:start;padding-left:20px}
+#explorerHome .home-lesson-row {
+ grid-template-columns:90px minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;gap:14px;
+ padding:12px;border-radius:16px;min-height:0;border:1px solid #37596c;background:#10283c
+}
+#explorerHome .home-lesson-row::before {left:-27px;top:calc(50% - 6px)}
+#explorerHome .home-lesson-row[data-state=current] {border-color:#dabb78;background:linear-gradient(110deg,#224e50,#153349);box-shadow:inset 4px 0 #ffd782}
+#explorerHome .home-lesson-row[data-state=complete] {border-color:#508c80}
+#explorerHome .home-lesson-row[href]:is(:hover,:focus-visible) {background:#21505a;border-color:#ffda91}
+#explorerHome .hq-trail-art {grid-row:1;min-height:76px;height:100%;max-height:148px;border-radius:11px}
+#explorerHome .home-lesson-copy {grid-row:1;overflow-wrap:anywhere}
+#explorerHome .hq-chapter-label {font-size:.76rem;font-weight:700;letter-spacing:.07em;color:#f4cf91;margin:0 0 5px}
+#explorerHome .home-lesson-copy h3 {font:700 1.08rem/1.3 var(--craft-game,system-ui);margin:0}
+#explorerHome .home-lesson-copy p {font-size:.9rem;line-height:1.45;margin:6px 0;color:#d0e4ec}
+#explorerHome .home-lesson-row:not([data-state=current]) .hq-chapter-description,
+#explorerHome .home-lesson-row[data-state=locked] :is(.home-lesson-track,.home-lesson-copy p) {display:none}
+#explorerHome .home-lesson-state {grid-column:3;grid-row:1;align-self:center;justify-self:end;margin:0;border-radius:20px;font-size:.85rem;padding:6px 10px}
+#explorerHome .home-lesson-row[data-state=locked] .home-lesson-state {background:#1b3547;color:#c2d8e2}
+#explorerHome .home-lesson-track {height:8px;background:#0b2639;margin:8px 0 0}
+#explorerHome .home-lesson-fill {background:linear-gradient(90deg,#70ceae,#ffe09c)}
+#explorerHome #bayaniAI {background:radial-gradient(ellipse at top right,#276057,transparent 65%),#122e42;border:1px solid #55847c;border-radius:20px;padding:22px;gap:18px;justify-content:center}
+#explorerHome #bayaniAI .hq-bayani-portrait {border:2px solid #dfbd79;box-shadow:0 0 0 6px #f9cf7912}
+#explorerHome #bayaniAI .hq-bayani-prompts {margin:0;gap:10px;padding-top:16px}
+#explorerHome #bayaniAI .hq-bayani-prompts a {border-radius:12px;min-height:52px;font-size:.95rem;line-height:1.4;padding:12px}
+#explorerHome #bayaniAI .secondary-action-button {margin:0;background:#f6d592;color:#132d3e;border:0;border-radius:12px;min-height:48px}
+#explorerHome #bayaniAI small {margin:0;font-size:.87rem;line-height:1.45}
+#explorerHome .home-practice-stack {display:grid;align-content:start;align-self:stretch;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#explorerHome :is(.return-to-learn-panel,#practice-review,#achievements) {
+ grid-column:auto;min-width:0;height:auto;box-sizing:border-box;padding:22px;margin:0;border-radius:20px;
+ border:1px solid #446875;background:linear-gradient(125deg,#193d50,#10293d);overflow-wrap:anywhere
+}
+#explorerHome #achievements {align-self:stretch}
+#explorerHome .return-to-learn-panel {background:linear-gradient(125deg,#1c4646,#103044)}
+#explorerHome :is(.home-review-heading,.home-collection-heading) {padding:0 0 14px;border-bottom:1px solid #517181;margin:0 0 15px;gap:10px}
+#explorerHome .home-review-heading {flex-wrap:wrap}
+#explorerHome .home-review-heading .eyebrow {display:none}
+#explorerHome .hq-collection-shelf {border-radius:15px;padding:15px}
+#explorerHome .hq-shelf-heading h3 {font:700 1.2rem/1.3 var(--craft-game,system-ui)}
+#explorerHome .hq-collection-preview {font-size:.95rem;color:#d2e5ee}
+#explorerHome :is(.hq-collection-actions,.home-review-heading) :is(button,a) {min-height:44px;border-radius:12px;padding:9px 14px}
+#explorerHome #studentReviewTopics {grid-template-columns:minmax(0,1fr);gap:12px}
+#explorerHome :is(#studentReviewTopics,#studentReturnTopic) {font-size:1rem;line-height:1.55;min-width:0}
+#explorerHome #studentReviewTopics:empty {display:none}
+#explorerHome #studentReturnTopic:not(:has(article)) {padding:12px 14px;background:#0c293a8f;border-left:3px solid #8ed2bb;border-radius:4px 12px 12px 4px;color:#d9eee9}
+#explorerHome:has(.return-topic-card,.practice-review-grid article) #achievements {align-self:start}
+@media(max-width:1180px){
+ #explorerHome .stat-card {flex-wrap:wrap;gap:8px}
+ #explorerHome .home-lesson-row {grid-template-columns:75px minmax(0,1fr);gap:8px 12px}
+ #explorerHome .hq-trail-art {grid-row:1/3}
+ #explorerHome .home-lesson-state {grid-column:2;grid-row:2;justify-self:start;padding:4px 10px}
+}
+@media(max-width:650px){
+ #explorerHome :is(.home-learning-heading,.home-section-title) {align-items:flex-start}
+ #explorerHome .home-lesson-list {margin:0;padding-left:0;border:0}
+ #explorerHome .home-lesson-row::before {display:none}
+ #explorerHome .home-lesson-row {grid-template-columns:62px minmax(0,1fr);padding:10px}
+ #explorerHome .home-lesson-copy .hq-chapter-description {display:none}
+ #explorerHome :is(.return-to-learn-panel,#practice-review,#achievements,#bayaniAI) {padding:16px}
+ #explorerHome .home-lesson-copy h3 {font-size:1rem}
 }

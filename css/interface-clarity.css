@@ -571,3 +571,85 @@ body.lakbay-theme #quizSaveStatus[data-state="retry"] {border-inline-start:3px s
         overflow-wrap:anywhere;
     }
 }
+
+/* Student learning paths: gold destinations, mint current location. */
+body.lakbay-theme[data-role="student"] nav.mission-breadcrumb[aria-label] {
+    width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    gap: 6px 12px;
+    padding: 5px 16px 5px 5px;
+    border: 1px solid #365b69;
+    border-radius: 18px;
+    background: linear-gradient(110deg,#10293b,#10363e);
+}
+body.lakbay-theme[data-role="student"] :is(nav.mission-breadcrumb a.mission-back, #eraJourney .era-breadcrumb a, #backToMissionsButton) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 8px 15px;
+    border: 1px solid #927b4c;
+    border-radius: 13px;
+    background: linear-gradient(#344539,#24373a);
+    color: #ffe1a1;
+    font: 750 1rem/1.35 var(--lp-font-ui);
+    text-decoration: none;
+    box-shadow: inset 0 1px #ffffff15;
+}
+body.lakbay-theme[data-role="student"] nav.learning-navigation.lp-breadcrumb ol {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap: 4px 10px;
+    max-width:100%;
+}
+body.lakbay-theme[data-role="student"] nav.learning-navigation.lp-breadcrumb ol li > a {
+    display:inline-flex;
+    align-items:center;
+    min-height:44px;
+    padding: 0 5px;
+    border-radius:8px;
+    color:#ffdf9a;
+    font-weight:700;
+    text-decoration:none;
+}
+body.lakbay-theme[data-role="student"] nav.mission-breadcrumb > [aria-hidden],
+body.lakbay-theme[data-role="student"] nav.learning-navigation.lp-breadcrumb ol li + li::before {
+    content:"";
+    display:inline-block;
+    flex:none;
+    width:7px;
+    height:7px;
+    font-size:0;
+    border:solid #8fb4bd;
+    border-width:2px 2px 0 0;
+    transform:rotate(45deg);
+    margin:0 3px 0 0;
+}
+body.lakbay-theme[data-role="student"] nav.learning-navigation.lp-breadcrumb ol li + li::before {margin-right:12px}
+body.lakbay-theme[data-role="student"] :is(nav.mission-breadcrumb, nav.learning-navigation.lp-breadcrumb ol) [aria-current="page"] {
+    color:#c6f4de;
+    font-weight:800;
+    line-height:1.4;
+}
+body.lakbay-theme[data-role="student"] :is(nav.mission-breadcrumb a, #eraJourney .era-breadcrumb a, #backToMissionsButton, nav.learning-navigation.lp-breadcrumb ol a):is(:hover,:focus-visible) {
+    background:#284d53;
+    color:#fff2cf;
+    text-decoration:underline;
+    text-underline-offset:4px;
+}
+@media (max-width: 540px) {
+    body.lakbay-theme[data-role="student"] nav.mission-breadcrumb[aria-label] {
+        display:grid;
+        grid-template-columns:auto 1fr;
+        gap:10px;
+        padding-right:10px;
+    }
+    body.lakbay-theme[data-role="student"] nav.mission-breadcrumb > [aria-hidden] {display:none}
+    body.lakbay-theme[data-role="student"] nav.mission-breadcrumb a.mission-back {padding-inline:10px}
+    body.lakbay-theme[data-role="student"] nav.learning-navigation.lp-breadcrumb ol li:last-child {flex-basis:100%}
+    body.lakbay-theme[data-role="student"] nav.learning-navigation.lp-breadcrumb ol li:last-child::before {display:none}
+    body.lakbay-theme[data-role="student"] nav.learning-navigation.lp-breadcrumb ol li:last-child {padding-left:5px}
+}

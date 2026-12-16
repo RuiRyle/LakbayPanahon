@@ -12,7 +12,7 @@ test('a slow checkout service can recover without logging out or granting paid a
         AbortSignal:{timeout:ms=>timeouts.push(ms)},
         fetch:async()=>{
             if(timeouts.length===1)throw Error('Timed out');
-            return {ok:true,json:async()=>({testCheckoutEnabled:true,publicTestCheckoutSupported:true,embeddedTestCheckout:true,demoPlusEnabled:true})};
+            return {ok:true,json:async()=>({testCheckoutEnabled:true,publicTestCheckoutSupported:true,embeddedTestCheckout:true,demoPlusEnabled:true,simulatedPlusAvailable:true})};
         }
     });
     vm.runInContext(client.slice(client.indexOf('const sandboxAvailable'),client.indexOf('export function watchTeacherPlan')).replaceAll('export ',''),ctx);
@@ -32,7 +32,7 @@ function fixture(){
         epoch:1, auth:{currentUser:user}, teacherPlan:null, planLink:{hidden:true},
         routeName:'students', workspaceReady:true, selected:null,
         stopTeacherPlanWatch:null, planRequestInProgress:false,
-        renderDashboardPlanNotice(){}, schedulePlanNotice(){},
+        updateSidebarPlan(){}, renderDashboardPlanNotice(){}, schedulePlanNotice(){},
         renderAllClassRoster(){ctx.renders++;}, renders:0,
         client:{
             loadTeacherPlan:async()=>{throw Error('offline');},

@@ -347,7 +347,8 @@ import {
      const generation = mapSessionGeneration;
      const request = ++chapterRequestGeneration;
      if (isEraOverviewPage) {
-         for(const id of ['eraContinue','eraDiscoveries','eraProgressPanel'])document.getElementById(id).hidden=true;
+         for(const id of ['eraContinue','eraDiscoveries','eraProgressPanel','eraNextChapterName'])document.getElementById(id).hidden=true;
+         resetChapterList();
          document.getElementById('eraOverviewAccess').textContent='Loading the chapters...';
      }
      const isCurrent = () => generation === mapSessionGeneration && request === chapterRequestGeneration;
@@ -470,6 +471,7 @@ import {
          if (
              matchingChapters.length === 0
          ) {
+             if(isEraOverviewPage) document.getElementById('eraOverviewAccess').textContent='No chapters are available for this era yet.';
 
              if (chapterLoading) {
                  chapterLoading.hidden = true;
@@ -520,8 +522,9 @@ import {
                  let isUnlocked =
                      index === 0;
 
-                 const previousRequired = matchingChapters.slice(0, index).find(item =>
+                 const requiredBefore = matchingChapters.slice(0, index).filter(item =>
                      item.contentReady !== false && item.requiredForProgression !== false && !completedChapterIds.has(item.id));
+                 const previousRequired = requiredBefore[0];
                  if (index > 0) isUnlocked = !previousRequired;
 
 
@@ -622,6 +625,7 @@ import {
 
                  const lockedReason = !isContentReady ? 'This chapter is being prepared.'
                      : !eraUnlocked ? selectedEra.unlockMessage || 'Complete the required chapters in the previous era.'
+                     : isEraOverviewPage && requiredBefore.length > 1 ? 'Finish '+requiredBefore.length+' earlier chapters to unlock.'
                      : previousRequired?.title ? 'Complete “'+previousRequired.title+'” to unlock.'
                      : 'Complete the required earlier chapters.';
 
@@ -741,7 +745,13 @@ import {
 
      } catch (error) {
          if (!isCurrent()) return;
-         if(isEraOverviewPage) document.getElementById('eraOverviewAccess').textContent='The chapters could not load. Use Retry Loading Chapters below.';
+         if(isEraOverviewPage) {
+             document.getElementById('eraOverviewAccess').textContent='';
+             const disclosure=document.getElementById('eraChapterDisclosure');
+             disclosure.hidden=false;
+             disclosure.open=true;
+             disclosure.dataset.error='true';
+         }
          console.error(
              "Unable to load chapters:",
              error
@@ -790,50 +800,6 @@ import {
  // ==========================================
  // START
  // ==========================================
-
-const chapterToggle = document.getElementById('toggleEraChapters');
-const chapterDisclosure = document.getElementById('eraChapterDisclosure');
-let chapterDisclosureMotion;
-function showEraChapters(expanded, animate = false) {
-    if (!chapterToggle || !chapterDisclosure) return;
-    const from = chapterDisclosure.hidden ? 0 : chapterDisclosure.getBoundingClientRect().height;
-    chapterDisclosureMotion?.cancel();
-    chapterDisclosureMotion = null;
-    chapterDisclosure.removeAttribute('data-chapters-entering');
-    chapterToggle.setAttribute('aria-expanded', String(expanded));
-    chapterToggle.querySelector('.era-chapter-toggle-label').textContent = expanded ? 'Hide Chapters' : 'See All Chapters';
-    chapterDisclosure.inert = !expanded;
-    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches ||
-        document.body.classList.contains('lakbay-reduce-motion');
-    const revealList = () => {
-        if (!expanded || !animate || chapterDisclosure.hidden) return;
-        (chapterSection?.hidden ? chapterDisclosure : chapterSection || chapterDisclosure)
-            .scrollIntoView({block: 'start', behavior: reduceMotion ? 'instant' : 'smooth'});
-    };
-    if (!animate || typeof chapterDisclosure.animate !== 'function' || reduceMotion) {
-        chapterDisclosure.hidden = !expanded;
-        revealList();
-        return;
-    }
-    chapterDisclosure.hidden = false;
-    if (expanded) {
-        chapterDisclosure.setAttribute('data-chapters-entering', '');
-        revealList();
-        return;
-    }
-    const motion = chapterDisclosure.animate([
-        { height: from + 'px', opacity: from ? 1 : 0, marginBottom: from ? '24px' : '0px', overflow: 'clip' },
-        { height: '0px', opacity: 0, marginBottom: '0px', overflow: 'clip' }
-    ], {duration: 230, easing: 'cubic-bezier(.18,.76,.25,1)', fill: 'both'});
-    chapterDisclosureMotion = motion;
-    motion.finished.then(() => {
-        if (chapterDisclosureMotion !== motion) return;
-        chapterDisclosure.hidden = true;
-        motion.cancel();
-        chapterDisclosureMotion = null;
-    }).catch(() => {});
-}
-chapterToggle?.addEventListener('click', () => showEraChapters(chapterToggle.getAttribute('aria-expanded') !== 'true', true));
 
  onAuthStateChanged(
      auth,
@@ -885,8 +851,17 @@ function appendMapRetry(container,label,retry) {
     container.append(button);
 }
 
+function resetChapterList() {
+    const list=document.getElementById('eraChapterDisclosure');
+    if(!list)return;
+    list.hidden=true;
+    list.open=false;
+    delete list.dataset.error;
+    document.getElementById('eraDiscoveries').open=false;
+}
+
 function resetEraOverview() {
-    showEraChapters(false);
+    resetChapterList();
     for (const id of ['eraOverview','eraDiscoveries','eraProgressPanel','eraArrival']) {
         const element=document.getElementById(id); if(element)element.hidden=true;
     }
@@ -898,6 +873,8 @@ function renderEraOverview(era) {
     overview.dataset.expeditionEra=era.id;
     overview.dataset.theme=['sea','forest','sand'].includes(era.theme)?era.theme:'sea';
     document.title=String(era.title||'Era Overview')+' | LakbayPanahon';
+    const eraIndex=[...eraList.querySelectorAll('.era-card')].findIndex(item=>item.dataset.eraId===era.id);
+    document.getElementById('eraStage').textContent=eraIndex>=0?'Era '+(eraIndex+1):'History adventure';
     document.getElementById('eraOverviewTitle').textContent=era.title||'Historical Era';
     document.getElementById('eraOverviewDescription').textContent=era.description||'';
     const period=document.getElementById('eraOverviewPeriod');period.textContent=typeof era.dateRange==='string'?era.dateRange:'';period.hidden=!period.textContent;
@@ -907,25 +884,59 @@ function renderEraOverview(era) {
     const arrival=document.getElementById('eraArrival');if(arrival){arrival.replaceChildren();arrival.hidden=true;}
     document.getElementById('eraOverviewAccess').textContent='Loading your chapter trail...';
 }
+// Questions based on the chapter topics, used only when the era has no saved objectives.
+const eraQuestions = {
+    'early-philippine-communities': [
+        'Where did early Filipinos build their communities?',
+        'How did boats connect people across islands?',
+        'Which early Filipino traditions do we still see today?'
+    ],
+    'spanish-exploration-colonial-rule': [
+        'Why did European explorers travel to the Philippines?',
+        'How did Spain govern the islands?',
+        'How did Christianity change daily life?'
+    ],
+    'colonial-economic-social-cultural-change': [
+        'How did Spanish rule change work and trade?',
+        'What changed in Filipino homes and communities?',
+        'How did some communities keep their independence?'
+    ],
+    'resistance-national-consciousness': [
+        'Why did Filipinos resist Spanish rule?',
+        'How did new ideas spread?',
+        'What helped Filipinos see themselves as one nation?'
+    ]
+};
+
 function renderEraOverviewProgress(era,destinations,unlocked) {
     const panel=document.getElementById('eraProgressPanel');if(!panel)return;
     const completed=destinations.filter(row=>row.isCompleted).length;
     const total=destinations.length;
     document.getElementById('eraProgressText').textContent=completed+' of '+total+' chapters complete';
-    document.getElementById('eraProgressHint').textContent='Completed chapters stay available for review.';
+    document.getElementById('eraChapterCount').textContent='('+total+')';
+    document.getElementById('eraChapterDisclosure').hidden=!total;
     const progress=document.getElementById('eraProgress');progress.max=Math.max(1,total);progress.value=completed;panel.hidden=false;
     const preview=globalThis.__lakbayExplorationPreview===true;
-    document.getElementById('eraOverviewAccess').textContent=preview?'Exploration preview: lessons are open for testing. Quiz progress and rewards are not saved.':unlocked?'Chapters unlock in order as you finish.':era.unlockMessage||'Complete the required chapters in the previous era to unlock new lessons. You can look around here first.';
+    document.getElementById('eraOverviewAccess').textContent=preview?'Exploration preview: lessons are open for testing. Quiz progress and rewards are not saved.':unlocked?'':era.unlockMessage||'Complete the required chapters in the previous era to unlock new lessons. You can look around here first.';
     const next=destinations.find(row=>row.isUnlocked&&row.isContentReady&&!row.isCompleted)||destinations.find(row=>row.isUnlocked&&row.isContentReady&&row.isCompleted);
+    const trail=document.getElementById('eraTrail');
+    trail.replaceChildren(...destinations.map(row=>{
+        const stop=document.createElement('span');
+        stop.className=row.isCompleted?'earned':row===next?'here':'';
+        return stop;
+    }));
     const action=document.getElementById('eraContinue');action.hidden=!next;
-    if(next){action.href='mission.html?'+new URLSearchParams({chapter:next.chapter.id});action.textContent=next.isCompleted?'Review a chapter':'Open next chapter';action.setAttribute('aria-label',(next.isCompleted?'Review ':'Open ')+(next.chapter.title||'Chapter'));}else action.removeAttribute('href');
-    const nextName=document.getElementById('eraNextChapterName');if(nextName){nextName.hidden=!next;nextName.textContent=next?'Next: '+(next.chapter.title||'Chapter'):'';}
+    if(next){action.href='mission.html?'+new URLSearchParams({chapter:next.chapter.id});action.textContent=next.isCompleted?'Review chapter':'Open chapter';action.setAttribute('aria-label',(next.isCompleted?'Review ':'Open ')+(next.chapter.title||'Chapter'));}else action.removeAttribute('href');
+    const nextName=document.getElementById('eraNextChapterName');if(nextName){nextName.hidden=!next;nextName.textContent=next?(next.isCompleted?'Review: ':'Next: ')+(next.chapter.title||'Chapter'):'';}
     const discoveries=document.getElementById('eraDiscoveryList');discoveries.replaceChildren();
     const goals=Array.isArray(era.learningObjectives)?era.learningObjectives.filter(goal=>typeof goal==='string'&&goal.trim()).slice(0,6):[];
-    for(const text of goals.length?goals:destinations.slice(0,3).map(row=>row.chapter.title).filter(Boolean)){
+    const topics = goals.length ? goals : eraQuestions[era.id] ??
+        destinations.filter(row => row.isContentReady).map(row => row.chapter.title)
+            .filter(title => typeof title === 'string' && title.trim()).slice(0,6);
+    for(const text of topics){
         const li=document.createElement('li');li.textContent=text;discoveries.append(li);
     }
     document.getElementById('eraDiscoveries').hidden=!discoveries.children.length;
-    document.getElementById('selectedEraTitle').textContent='Chapters in this time period';
+    document.getElementById('selectedEraTitle').textContent='Your chapters';
     if(isEraOverviewPage)document.dispatchEvent(new CustomEvent('lakbay:era-rendered',{detail:{era,destinations}}));
 }

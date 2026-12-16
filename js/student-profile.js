@@ -528,27 +528,25 @@ export function mountStudentProfile(initialProfile, classroom) {
     dialog.innerHTML = `
         <form id="studentProfileForm">
             <div class="student-profile-heading">
-                <div><p class="eyebrow">YOUR LEARNING JOURNEY</p><h2 id="studentProfileTitle">My Profile</h2></div>
+                <div class="student-profile-preview" data-student-avatar aria-hidden="true"></div>
+                <div class="student-saved-name"><h2 id="studentProfileTitle">My Profile</h2><strong></strong>
+                    <span class="profile-avatar-state" aria-live="polite"></span>
+                </div>
                 <button type="button" class="student-profile-close" aria-label="Close profile">&times;</button>
             </div>
-            <figure class="student-profile-preview-card">
-                <div class="student-profile-preview" data-student-avatar aria-hidden="true"></div>
-                <figcaption>Avatar preview · My Profile and student menu</figcaption>
-            </figure>
-            <p class="student-profile-intro">You can pick an avatar anytime. Your teacher checks name changes.</p>
+            <div class="profile-editor-scroll">
             <fieldset class="student-profile-fields">
-                <legend class="student-profile-sr-only">Profile details</legend>
-                <div class="student-saved-name">Your name<strong></strong></div>
-                <button type="button" class="begin-mission-button" data-fix-name>Fix my name</button>
+                <legend class="student-profile-sr-only">Account details</legend>
+                <div class="profile-login"><span class="profile-login-label">Username</span><strong></strong></div>
+                <button type="button" data-fix-name>Fix my name</button>
                 <p role="status" data-name-status></p>
-                <label>Email<input name="email" type="email" readonly aria-describedby="profileEmailNote"></label>
-                <p id="profileEmailNote">Your sign-in email stays the same.</p>
             </fieldset>
-            <fieldset class="student-avatar-picker"><legend>Choose your avatar</legend><div class="student-avatar-grid"></div><p id="avatarCatalogStatus" aria-live="polite"></p><button type="button" id="retryAvatarCatalog" hidden>Retry Loading Avatars</button></fieldset>
+            <fieldset class="student-avatar-picker"><legend>Choose your avatar</legend><p class="student-profile-intro">Pick an avatar to try it out. Save it to use it across LakbayPanahon.</p><div class="student-avatar-grid"></div><p id="avatarCatalogStatus" aria-live="polite"></p><button type="button" id="retryAvatarCatalog" hidden>Try again</button></fieldset>
+            </div>
             <p id="studentProfileStatus" class="student-profile-status" role="status" aria-live="polite"></p>
             <div class="student-profile-actions">
                 <button type="button" class="student-profile-cancel">Cancel</button>
-                <button type="submit" class="begin-mission-button">Save avatar</button>
+                <button type="submit">Save avatar</button>
             </div>
         </form>`;
     document.body.append(dialog);
@@ -637,12 +635,19 @@ export function mountStudentProfile(initialProfile, classroom) {
         }
     }
     listen(retryCatalog, "click", () => refreshCatalog(true));
-    refreshCatalog();
+    const saveAvatar=form.querySelector('button[type=submit]');
     function updatePreview() {
         if (!isCurrent()) return;
         const avatar = studentAvatars.find(item => item.id === selectedAvatarId());
         renderAvatarPortrait(preview, avatar, Array.from(profile.firstName || "Student")[0].toUpperCase());
+        const changed=Boolean(avatar && avatar.id!==profile.avatarId);
+        const caption=form.querySelector('.profile-avatar-state');
+        caption.textContent=changed?'Trying on · '+avatar.name:avatar?.name?'Current avatar · '+avatar.name:'';
+        caption.dataset.preview=String(changed);
+        saveAvatar.disabled=saving||!catalogReady||(!changed&&Boolean(profile.profileSetupCompletedAt));
+        saveAvatar.textContent=saving?'Saving…':'Save avatar';
     }
+    refreshCatalog();
     let profileOpener = null;
     let confirmingSave = false;
     function restoreProfileFocus() {
@@ -659,9 +664,10 @@ export function mountStudentProfile(initialProfile, classroom) {
         profileOpener = event?.currentTarget || document.activeElement;
         if (saving) { dialog.showModal(); return; }
         form.querySelector('.student-saved-name strong').textContent = studentFullName(profile);
-        form.elements.email.value = profile.email || profile.username || '';
-        form.elements.email.closest('label').hidden = !profile.email;
-        dialog.querySelector('#profileEmailNote').hidden = !profile.email;
+        const login=form.querySelector('.profile-login');
+        login.hidden=!(profile.email||profile.username);
+        login.querySelector('strong').textContent=profile.email||profile.username||'';
+        login.querySelector('.profile-login-label').textContent=profile.email?'Sign-in email':'Username';
         if (catalogReady) {
             grid.querySelectorAll("input").forEach(input => { input.checked = false; });
             refreshAvatarChoices();
@@ -669,6 +675,7 @@ export function mountStudentProfile(initialProfile, classroom) {
         status.textContent = "";
         updatePreview();
         dialog.showModal();
+        form.querySelector('.profile-editor-scroll').scrollTop=0;
     }
     listen(document.getElementById("openStudentSetup"), "click", openProfile);
     document.querySelectorAll("[data-edit-profile]").forEach(button => listen(button, "click", openProfile));
@@ -694,7 +701,7 @@ export function mountStudentProfile(initialProfile, classroom) {
     });
     listen(form, "submit", async event => {
         event.preventDefault();
-        if (!isCurrent() || saving || !form.reportValidity()) return;
+        if (!isCurrent() || saving || saveAvatar.disabled || !form.reportValidity()) return;
         let changes;
         try {
             changes = profileChanges(Object.fromEntries(new FormData(form)), profile);
@@ -702,7 +709,8 @@ export function mountStudentProfile(initialProfile, classroom) {
         saving = true;
         form.setAttribute('aria-busy','true');
         dialog.querySelectorAll("fieldset, button[type=submit]").forEach(element => { element.disabled = true; });
-        status.textContent = "Saving your profile...";
+        saveAvatar.textContent='Saving…';
+        status.textContent = "Saving your avatar...";
         try {
             const timestamp = serverTimestamp();
             const setup = profile.profileSetupCompletedAt ? {} : {profileSetupCompletedAt:timestamp};
@@ -728,6 +736,7 @@ export function mountStudentProfile(initialProfile, classroom) {
             saving = false;
             form.setAttribute('aria-busy','false');
             dialog.querySelectorAll("fieldset, button[type=submit]").forEach(element => { element.disabled = false; });
+            updatePreview();
         }
     });
     let profileButton = document.getElementById("profileButton");

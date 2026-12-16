@@ -44,6 +44,12 @@ export function mountLearningNavigation(container, activity, search = window.loc
         const shortcut=document.createElement('a');shortcut.className='learning-topic-return';
         shortcut.textContent=activity==='Lesson'?'Back to targeted practice':'Review this lesson topic';
         shortcut.href=activity==='Lesson'?topicRoutes.practice:topicRoutes.lesson;
+        if (activity === 'Adaptive Practice') {
+            const icon = document.createElement('span');
+            icon.className = 'interface-icon interface-icon--scroll-text';
+            icon.setAttribute('aria-hidden', 'true');
+            shortcut.prepend(icon);
+        }
         nav.append(shortcut);
     }
     const context=classroomLearningContext(search),carry=href=>carryClassroomContext(href,search,window.location.href);

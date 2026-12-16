@@ -43,6 +43,8 @@ ${source('progression-policy.js')}
 ${source('activity-policy.js')}
 ${source('student-rewards-client.js')}
 let fixtureNavigation='';
+const reloadPage=()=>{fixtureNavigation='reload';};
+const navigatePage=destination=>{fixtureNavigation=destination;};
 
 const restartControl=(()=>{${source('learning-draft.js')};return restartControl;})();
 window.confirm=()=>true;
@@ -52,6 +54,8 @@ const learningDraft=(kind,chapter,mission)=>{const key=kind+chapter;let closed=f
 ${source('chapter-continuation.js')}
 ${source('explorer-art.js')}
 ${source('chapter-keepsake.js')}
+${source('chapter-artwork.js')}
+${source('assessment-motion.js')}
 ${source('chapter-challenge.js').replace(/window\.location\.href\s*=/g, 'fixtureNavigation =')}
 const tick=()=>new Promise(resolve=>setTimeout(resolve,40)),check=(value,message)=>{if(!value)throw Error(message);};
 async function answerAll(correct){
@@ -91,7 +95,7 @@ async function answerAll(correct){
  fixtureLoadFailure=false;retryChapterLoadButton.click();await tick();
  check(!beginChallengeButton.disabled&&retryChapterLoadButton.hidden,'Chapter load retry failed');
  check(!/[\u00f0]\u0178/.test(challengeStatus.textContent),'Challenge icon is corrupted');
- beginChallengeButton.click();
+ beginChallengeButton.click();await new Promise(resolve=>setTimeout(resolve,3100));
  const activeBefore=activeChallenge;fixtureAuthListener(auth.currentUser);await tick();
  check(challengeStarted&&activeChallenge===activeBefore,'Auth refresh restarted challenge');
  fixtureDrafts.set('chapterc1',{...fixtureDrafts.get('chapterc1'),partialQuestionId:'old-question',choice:'A',matches:{First:'One'},quantity:3});
@@ -99,7 +103,7 @@ async function answerAll(correct){
  check(selectedAnswer===null&&Object.keys(selectedMatches).length===0&&selectedTradeQuantity===0,'Stale partial input restored into a different question');
  restartChapterButton.click();await tick();
  check(!challengeStarted&&!beginChallengeButton.hidden,'Chapter restart did not return to fresh entry');
- beginChallengeButton.click();await answerAll(false);
+ beginChallengeButton.click();await new Promise(resolve=>setTimeout(resolve,3100));await answerAll(false);
  check(!!document.getElementById('chapterChallengeResult')&&!records.has('studentChapterProgress/test_c1'),'Failure incorrectly completed chapter');
  fixtureSaveFailure=true;
  document.getElementById('challengeResultPrimaryButton').click();await answerAll(true);
@@ -126,7 +130,7 @@ async function answerAll(correct){
  check(getComputedStyle(document.getElementById('challengeResultBackButton')).backgroundColor!=='rgb(255, 255, 255)','Back action still has an unthemed white background');
  check(!document.getElementById('chapterChallengeResult').textContent.includes('Next Chapter Unlocked'),'Result promises unavailable content');
  document.getElementById('challengeResultPrimaryButton').click();check(fixtureNavigation==='era.html?era=e1','Final chapter did not return to its era');
- document.getElementById('challengeResultBackButton').click();check(fixtureNavigation==='mission.html?chapter=c1','Back did not preserve chapter');
+ document.getElementById('challengeResultBackButton').click();check(fixtureNavigation==='mission.html?chapter=c1&finaleCleared=1','Back did not preserve the cleared chapter');
  check(document.getElementById('challengeResultPrimaryButton').textContent==='Return to Era','Era return label missing');
  check(!catalogReads.some(ref=>ref.name==='missions'&&ref.filters?.some(f=>f.field==='chapterId'&&f.value!=='c1')),'Final chapter fetched unrelated missions');
  records.set('chapters/c2',{id:'c2',status:'active',title:'Next chapter <img src=x>',order:2,eraId:'e1'});
@@ -134,7 +138,7 @@ async function answerAll(correct){
  await showChallengeResult();
  check(document.getElementById('challengeResultPrimaryButton').textContent==='Continue to Next Chapter','Eligible next chapter missing');
  document.getElementById('challengeResultPrimaryButton').click();check(fixtureNavigation==='mission.html?chapter=c2','Wrong next chapter route');
- check(!document.querySelector('#chapterChallengeResult img'),'Chapter title rendered as HTML');
+ check(!document.querySelector('#chapterChallengeResult img[src=x]'),'Chapter title rendered as HTML');
  check(catalogReads.some(ref=>ref.name==='missions'&&ref.filters?.some(f=>f.field==='chapterId'&&f.value==='c2')),'Next chapter was not checked with a scoped query');
  fixtureArtifactFailure=true;await showChallengeResult();
  check(document.querySelector('.chapter-keepsake')&&document.getElementById('challengeResultPrimaryButton').textContent==='Continue to Next Chapter','Optional keepsake failure blocked saved result or continuation');
@@ -142,7 +146,7 @@ async function answerAll(correct){
  continuationReadFailure=true;await showChallengeResult();
  check(document.getElementById('chapterChallengeResult').classList.contains('passed')&&records.get('studentChapterProgress/test_c1')?.completed,'Navigation failure changed acknowledged completion');
  check(document.getElementById('challengeResultPrimaryButton').textContent==='Return to Era','Read failure retained stale next chapter');
- check(!document.getElementById('retryChapterContinuationButton').hidden&&document.querySelector('.chapter-continuation-status').dataset.state==='error','Read failure lacks visible next-step recovery');
+ check(!document.getElementById('retryChapterContinuationButton').hidden&&document.querySelector('.chapter-continuation-status').dataset.state==='refresh-needed','Read failure lacks visible next-step recovery');
  check(document.querySelector('.chapter-continuation-status').textContent.includes('Your chapter is saved'),'Read failure obscures acknowledged completion');
  document.getElementById('challengeResultPrimaryButton').click();check(fixtureNavigation==='era.html?era=e1','Navigation failure lost safe era return');
  continuationReadFailure=false;
@@ -159,7 +163,18 @@ async function answerAll(correct){
  check(document.activeElement===nextStepButton,'Explicit keyboard retry lost focus after recovery');
  check(document.getElementById('retryChapterContinuationButton').hidden&&fixtureWrites===rewardsBeforeRetry,'Navigation retry resubmitted chapter rewards');
  nextStepButton.click();check(fixtureNavigation==='mission.html?chapter=c2','Recovered continuation lost the next chapter');
- records.delete('chapters/c2');records.delete('missions/m2');records.set('learningSettings/journeyFinale',{enabled:true,finalChapterId:'c1'});await showChallengeResult();
+ records.delete('chapters/c2');records.delete('missions/m2');
+ records.set('eras/e1',{status:'active',order:1,requiredChapterIds:[]});
+ records.set('eras/e2',{status:'active',order:2,title:'Next destination',requiredChapterIds:['c1']});
+ await showChallengeResult();
+ check(document.getElementById('challengeResultPrimaryButton').textContent==='Explore Next Era','Missing next era');
+ const writesAtHandoff=fixtureWrites;
+ document.getElementById('challengeResultPrimaryButton').click();
+ check(fixtureNavigation==='era.html?era=e2'&&fixtureWrites===writesAtHandoff,'Era handoff failed or issued rewards again');
+ records.get('eras/e2').requiredChapterIds.push('missing');
+ await showChallengeResult();
+ check(document.getElementById('challengeResultPrimaryButton').textContent==='Return to Era','Locked era offered');
+ records.set('learningSettings/journeyFinale',{enabled:true,finalChapterId:'c1'});await showChallengeResult();
  check(document.getElementById('challengeResultPrimaryButton').textContent==='Open Journey Finale','Final saved chapter has no ending action');document.getElementById('challengeResultPrimaryButton').click();check(fixtureNavigation==='journey-finale.html','Final chapter does not route to the finale');records.delete('learningSettings/journeyFinale');
  const replay=await completeChapter();check(!replay.firstCompletion&&!validatedChapterReward.newlyEarned,'Replay duplicated badge');
  globalThis.__lakbayExplorationPreview=true;const beforePreviewWrites=fixtureWrites;await showChallengeResult();
@@ -174,7 +189,7 @@ async function answerAll(correct){
  auth.currentUser=null;fixtureAuthListener(null);releaseLoad();await tick();fixtureLoadGate=null;
  check(beginChallengeButton.disabled&&activeChallenge===null,'Late load unlocked signed-out challenge');
  auth.currentUser={uid:'test'};fixtureAuthListener(auth.currentUser);await tick();
- check(!beginChallengeButton.disabled,'Fresh sign-in did not recover');
+ check(confirmedChapterReceipt ? document.getElementById('chapterChallengeResult') && beginChallengeButton.disabled : !beginChallengeButton.disabled,'Fresh sign-in did not restore the saved result or unlock a new attempt');
  studentAnswers=JSON.parse(savedAnswers);correctAnswers=fixtureQuestions.length;
  let releaseLateContinuation;continuationReadGate=new Promise(resolve=>{releaseLateContinuation=resolve;});
  const lateContinuation=showChallengeResult();await tick();
@@ -186,5 +201,5 @@ async function answerAll(correct){
 `;
 html=html.replace('</body>','<output id="result">RUNNING</output><script type="module">'+script+'</script></body>');
 const file=path.join(temp,'chapter.html');fs.writeFileSync(file,html);
-const result=spawnSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--user-data-dir='+path.join(temp,'browser'),'--dump-dom','--virtual-time-budget=5000','file:///'+file.replaceAll('\\','/')+'?chapter=c1'],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024,windowsHide:true});
+const result=spawnSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--user-data-dir='+path.join(temp,'browser'),'--dump-dom','--virtual-time-budget=15000','file:///'+file.replaceAll('\\','/')+'?chapter=c1'],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024,windowsHide:true});
 if(result.error)throw result.error;const match=result.stdout.match(/<output id="result">([^<]+)<\/output>/);console.log(match?.[1]||'FAIL: browser returned no result');process.exitCode=match?.[1].startsWith('PASS:')?0:1;

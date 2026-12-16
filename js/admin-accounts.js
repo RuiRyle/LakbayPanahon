@@ -11,6 +11,7 @@ function session() {
 async function administrator(s) {
     const profile=await getDocFromServer(doc(db,'users',s.user.uid));s.check();
     if(!profile.exists()||profile.data().role!=='admin'||profile.data().status!=='active')throw Error('An active administrator account is required.');
+    return profile.data();
 }
 function targetRef(uid) {
     if(typeof uid!=='string'||!uid||uid.includes('/'))throw Error('Invalid account.');
@@ -146,6 +147,7 @@ export async function decideTeacherNameCorrection(uid,expectedAt,decision) {
     if(!['approved','declined'].includes(decision)||!Number.isFinite(expectedAt))throw Error('Refresh the request before deciding.');
     const s=session();await administrator(s);
     const requestRef=doc(db,'teacherNameRequests',uid),applicationRef=doc(db,'teacherApplications',uid);
+    const audit=doc(collection(db,'adminNameDecisions'));
     const matchesReceipt=request=>request?.requestedAt?.toMillis?.()===expectedAt&&request.status===decision&&request.reviewedBy===s.user.uid;
     await executeAdminDecision(()=>runTransaction(db,async transaction=>{
         const [requestSnap,applicationSnap,profileSnap]=await Promise.all([transaction.get(requestRef),transaction.get(applicationRef),transaction.get(profileRef)]);s.check();
@@ -160,7 +162,8 @@ export async function decideTeacherNameCorrection(uid,expectedAt,decision) {
                 application.emailVerified!==true||application.email!==profile.email)throw Error('A current approved teacher application is required.');
             transaction.update(applicationRef,{nameCorrection:{name:request.name,...review}});
         }
-        transaction.update(requestRef,{status:decision,...review});
+        transaction.set(audit,{userId:uid,actorId:s.user.uid,reason:request.reason,decision,createdAt:serverTimestamp()});
+        transaction.update(requestRef,{status:decision,reviewId:audit.id,...review});
     }),async()=>{
         const snapshot=await getDocFromServer(requestRef);s.check();
         return {exists:()=>matchesReceipt(snapshot.data()),data:()=>({confirmed:true})};
@@ -216,7 +219,7 @@ export function watchAdminApplicationQueue(group,cursor,onChange,onError) {
     return watchAdminAudit(()=>applicationQueueQuery(group,cursor),applicationQueueVersion,{onRecords:onChange,onConnection:()=>{},onError});
 }
 export async function loadAdminOverview() {
-    const s=session();await administrator(s);
+    const s=session();const admin=await administrator(s);
     const [applications,decisions,pendingTeachers]=await Promise.all([
         getDocsFromServer(query(collection(db,'teacherApplications'),where('status','==','submitted'),orderBy(documentId()),limit(26))),
         getDocsFromServer(recentDecisionQuery(s.user.uid)),
@@ -235,11 +238,11 @@ export async function loadAdminOverview() {
         const a=applicationMap.get(p.id),status=a?.status;
         const workGroup=status==='submitted'?(a.emailVerified===true?'ready':'email'):needsActivation(a,p)?'activation':null;
         const stage=workGroup==='ready'?'Ready for review':workGroup==='email'?'Waiting for email verification':workGroup==='activation'?'Approved — awaiting activation':status==='approved'?'Approval needs recheck':status==='needs_changes'?'Changes requested':status==='declined'?'Application declined':!a||status==='draft'?'Application not submitted':'Application status unavailable';
-        return{id:p.id,legalName:a?.legalName||registeredTeacherName(p),email:p.email||a?.email||'',stage,workGroup,reviewApplication:status==='submitted'};
+        return{id:p.id,pendingAccount:true,updatedAt:a?.updatedAt,reviewedAt:a?.reviewedAt,legalName:a?.legalName||registeredTeacherName(p),email:p.email||a?.email||'',stage,workGroup,reviewApplication:status==='submitted'};
     });
     const seen=new Set(teacherQueue.map(p=>p.id));
     for(const a of submitted)if(!seen.has(a.id)){teacherQueue.push({...a,stage:a.emailVerified===true?'Ready for review':'Waiting for email verification',workGroup:a.emailVerified===true?'ready':'email',reviewApplication:true});seen.add(a.id);}
-    return {applications:submitted,moreApplications:applications.size>25,workQueue,
+    return {adminName:admin.firstName||admin.displayName||s.user.displayName||'',applications:submitted,moreApplications:applications.size>25,workQueue,
         teacherQueue,moreTeacherQueue:pendingTeachers.size>25||applications.size>25,pendingTeacherCount:profiles.length,morePendingTeachers:pendingTeachers.size>25,
         ...savedDecisions(decisions)};
 }
@@ -292,4 +295,62 @@ export async function loadAdminDecisionDetails(userIds,records) {
     ]);
     s.check();
     return {profiles,reviews};
+}
+
+// The dashboard keeps its ten-record query. Only Decision Records needs the full personal archive.
+function archiveQueries(uid){
+    return [['accountModeration','actorId'],['adminNameDecisions','actorId'],
+        ['teacherNameRequests','reviewedBy'],['accountDeletions','completedBy']]
+        .map(([path,key])=>query(collection(db,path),where(key,'==',uid)));
+}
+function combineArchive([access,names,legacy,deletions]){
+    const decisions=access.docs.map(d=>({...d.data(),id:d.id}));
+    for(const d of names.docs)decisions.push({...d.data(),id:d.id,kind:'name',role:'teacher'});
+    for(const d of legacy.docs){
+        const r=d.data();
+        if(!r.reviewId&&['approved','declined'].includes(r.status))
+            decisions.push({id:'name-'+d.id,userId:d.id,actorId:r.reviewedBy,kind:'name',role:'teacher',
+                decision:r.status,reason:r.reason,createdAt:r.reviewedAt});
+    }
+    for(const d of deletions.docs){
+        const r=d.data();
+        if(r.state==='completed')decisions.push({id:'deletion-'+d.id,userId:d.id,actorId:r.completedBy,
+            kind:'deletion',role:r.role,previousStatus:'inactive',status:'deleted',reason:r.reason,createdAt:r.completedAt});
+    }
+    decisions.sort((a,b)=>(b.createdAt?.toMillis()||0)-(a.createdAt?.toMillis()||0)||b.id.localeCompare(a.id));
+    return {decisions,moreDecisions:false};
+}
+export async function loadDecisionArchive(){
+    const s=session();await administrator(s);
+    const snapshots=await Promise.all(archiveQueries(s.user.uid).map(q=>getDocsFromServer(q)));
+    s.check();return combineArchive(snapshots);
+}
+export function watchDecisionArchive({onConnection,onError,onRecords}){
+    const s=session(),queries=archiveQueries(s.user.uid),latest=new Map(),online=new Set();
+    let stopped=false;
+    const stop=()=>{stopped=true;for(const unsub of subscriptions)unsub();};
+    const subscriptions=queries.map((q,index)=>onSnapshot(q,{includeMetadataChanges:true},snap=>{
+        if(stopped||auth.currentUser!==s.user)return;
+        if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){online.delete(index);onConnection(false);return;}
+        latest.set(index,snap);online.add(index);
+        if(online.size===queries.length){onConnection(true);onRecords(combineArchive(queries.map((_,i)=>latest.get(i))));}
+    },err=>{if(!stopped){stop();onError(err);}}));
+    return stop;
+}
+export async function resolveArchiveDetails(ids,records){
+    const s=session();await administrator(s);
+    const profiles=[],reviews=[];
+    // Bound simultaneous document reads when resolving a long history.
+    async function batches(items,read){
+        for(let i=0;i<items.length;i+=16){
+            s.check();await Promise.all(items.slice(i,i+16).map(read));
+        }
+    }
+    await batches(ids,async uid=>{
+        const snap=await getDocFromServer(targetRef(uid));
+        const p=snap.data();
+        profiles.push([uid,p?{role:p.role,firstName:p.firstName,lastName:p.lastName,nameSuffix:p.nameSuffix,email:p.email,studentId:p.studentId}:null]);
+    });
+    await batches(records.filter(r=>!r.kind),async r=>reviews.push([r.id,await readAdminDecisionReview(s,r)]));
+    s.check();return {profiles,reviews};
 }

@@ -4,7 +4,7 @@ test('Functions package policy copies match the browser policies exactly',()=>{r
 function transport(){let lost=false,gate,release;const requests=[],states=new Map(),storage=new Map(),context=vm.createContext({URLSearchParams,app:{},auth:{currentUser:{uid:'alice'}},db:{},firebaseEnvironment:{mode:'emulator'},crypto:{randomUUID:require('node:crypto').randomUUID},getFunctions:()=>({}),connectFunctionsEmulator:()=>{},sessionStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},httpsCallable:(_,name)=>async data=>{
  requests.push({name,data:JSON.parse(JSON.stringify(data))});if(gate)await gate;
  let state;if(name==='startStudentAssessment'){state=states.get(data.requestId)||{attemptId:require('node:crypto').randomUUID(),revision:0,answers:{},questions:[]};states.set(data.requestId,state);}else if(name==='advanceStudentAssessment'){state={attemptId:data.attemptId,revision:data.revision+1,answers:{[data.questionId]:data.answer},questions:[]};}else if(name==='submitStudentActivity')state={score:100,totalXp:25,passed:true};
- if(lost){lost=false;throw Error('Lost acknowledgement');}return{data:state};}});vm.runInContext(read('student-assessment-client.js'),context);return{context,requests,lose:()=>lost=true,hold:()=>{gate=new Promise(r=>release=r);},release:()=>{gate=null;release();}};}
+ if(lost){lost=false;throw Error('Lost acknowledgement');}return{data:state};}});vm.runInContext(read('app-verification.js')+'\n'+read('student-session-storage.js')+'\n'+read('student-assessment-client.js'),context);return{context,requests,lose:()=>lost=true,hold:()=>{gate=new Promise(r=>release=r);},release:()=>{gate=null;release();}};}
 const identity={kind:'mission',chapterId:'c1',missionId:'m1',quizId:'quiz1'};
 
 test('classroom issuance is isolated from solo and other assignment caches',async()=>{
@@ -28,7 +28,7 @@ test('a lost submission acknowledgement retains the attempt for a safe retry',as
 test('production selects its configured HTTPS backend and refuses malformed endpoints',async()=>{
  for(const endpoint of ['https://assessment.example','http://assessment.example','https://assessment.example/path','disabled']){
  const domains=[],requests=[];const context=vm.createContext({URL,URLSearchParams,app:{},auth:{currentUser:{uid:'alice'}},db:{},firebaseEnvironment:null,crypto:{randomUUID:require('node:crypto').randomUUID},getFunctions:(_,domain)=>{domains.push(domain);return {domain};},connectFunctionsEmulator:()=>{},doc:(_,collection,id)=>({id}),getDocFromServer:async ref=>({data:()=>ref.id==='bayaniAI'?{appCheckSiteKey:'test-site-key'}:{backendUrl:endpoint,enabled:endpoint!=='disabled'}}),initializeAppCheck:()=>({}),ReCaptchaEnterpriseProvider:class{},getToken:async()=>({token:'test-attestation'}),sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},httpsCallable:(functions,name)=>async data=>{requests.push(functions.domain);return {data:{attemptId:'issued',revision:0,questions:[]}};}});
- vm.runInContext(read('student-assessment-client.js'),context);
+ vm.runInContext(read('app-verification.js')+'\n'+read('student-session-storage.js')+'\n'+read('student-assessment-client.js'),context);
  if(endpoint==='https://assessment.example'){await context.beginAssessment(identity);assert.equal(requests[0],endpoint);}else{await assert.rejects(context.beginAssessment(identity),endpoint==='disabled'?/not activated yet/:/configuration is invalid/);assert.equal(requests.length,0);}
  }
 });

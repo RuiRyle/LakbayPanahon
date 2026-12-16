@@ -53,6 +53,7 @@ storyDraftStatus.classList.add("story-draft-status");
 storyDraftStatus.retryButton.classList.add("story-draft-retry");
 document.getElementById("storyCheckpointStatus").append(storyDraftStatus, storyDraftStatus.retryButton);
 let storyContentVersion = "";
+let legacyCompletion = false;
 let loadedStoryMission = null;
 let storyGuideUser = null;
 function emitStoryMissionGuide() {
@@ -239,6 +240,24 @@ function getExploreItems(scene) {
     });
 }
 
+function savedList(value) {
+    return Array.isArray(value) ? value : [];
+}
+
+function savedClueIndexes(scene, values) {
+    const count = getExploreItems(scene).length;
+    return new Set(savedList(values).filter(i => Number.isInteger(i) && i >= 0 && i < count));
+}
+
+function resumeSceneIndex(lesson, requested) {
+    for (let i = 0; i < requested; i++) {
+        const scene = lesson[i];
+        if (!isSceneExploreComplete(scene) || !isSceneClueHuntComplete(scene) ||
+            !isStoryDecisionComplete(scene) || (sceneHasQuickCheck(scene) && !completedQuickChecks.has(scene.id))) return i;
+    }
+    return requested;
+}
+
 function getClueHunt(scene) {
     const activity = scene?.clueHunt;
     const choices = Array.isArray(activity?.choices)
@@ -319,7 +338,7 @@ function renderTopicReviewNotice(){
     const headingCopy=document.createElement('div');headingCopy.className='topic-review-heading-copy';
     const title=document.createElement('h2');title.textContent='Review the lesson: '+reviewTopic.replace(/[-_]+/g,' ');
     headingCopy.append(title);heading.append(mark,headingCopy);
-    const copy=document.createElement('p');copy.textContent=topicReviewMapped?'Look at the source and Bayani’s clue, then try a few practice questions.':'Read through the lesson, then try a few questions on your review topic.';
+    const copy=document.createElement('p');copy.textContent=topicReviewMapped?'Look at the source and Bayani’s clue, then try a few practice questions.':'This topic has no separate scene. Review the full lesson, then try a few practice questions.';
     const full=document.createElement('a');full.href=learningNavigation.carry('story.html?'+new URLSearchParams({chapter:chapterId,mission:missionId}));full.className='text-button';full.textContent='Open Full Lesson';
     const back=document.createElement('a');back.href='my-journey.html';back.className='text-button';back.textContent='Back to My Journey';
     const actions=document.createElement('div');actions.className='topic-review-actions';actions.append(full,back);
@@ -463,8 +482,8 @@ async function loadStory() {
         let movedCheckpoint = false;
         readingPosition = null;
         reachedScenes.clear();
-        if (savedDraft?.classId === classId && savedDraft.classJoinedAt === storyClassJoinedAt) {
-            for (const id of savedDraft.reachedSceneIds || []) reachedScenes.add(id);
+        if (savedDraft && savedDraft.classId === classId && savedDraft.classJoinedAt === storyClassJoinedAt) {
+            for (const id of savedList(savedDraft.reachedSceneIds)) reachedScenes.add(id);
         }
 
         reviewSavePending=null;
@@ -475,15 +494,17 @@ async function loadStory() {
         exploredSceneItems.clear();
 
         if (savedDraft?.version === storyContentVersion) {
-            for (const id of savedDraft.quickChecks || []) if (scenes.some(scene=>scene.id===id)) completedQuickChecks.add(id);
-            for (const id of savedDraft.decisions || []) if (scenes.some(scene=>scene.id===id)) completedStoryDecisions.add(id);
+            for (const id of savedList(savedDraft.quickChecks)) if (scenes.some(scene=>scene.id===id)) completedQuickChecks.add(id);
+            for (const id of savedList(savedDraft.decisions)) if (scenes.some(scene=>scene.id===id)) completedStoryDecisions.add(id);
             const savedClueHuntVersions = savedDraft.clueHuntVersions || {};
-            for (const id of savedDraft.clueHunts || []) {
+            for (const id of savedList(savedDraft.clueHunts)) {
                 const scene = scenes.find(item => item.id === id);
                 const activity = getClueHunt(scene);
                 if (activity && savedClueHuntVersions[id] === stableDraftVersion(activity)) completedClueHunts.add(id);
             }
-            for (const [id,items] of Object.entries(savedDraft.explored || {})) if (Array.isArray(items)) exploredSceneItems.set(id,new Set(items));
+            for (const scene of scenes) {
+                exploredSceneItems.set(scene.id, savedClueIndexes(scene, savedDraft.explored?.[scene.id]));
+            }
             for(const [id,plan] of Object.entries(savedDraft.tradePlans||{}))if(scenes.some(scene=>scene.id===id&&scene.tradeActivity))storyTradePlans.set(id,plan);
             for(const [id,plan] of Object.entries(savedDraft.routePlans||{}))if(scenes.some(scene=>scene.id===id&&scene.routeActivity))storyRoutePlans.set(id,plan);
             for(const [id,plan] of Object.entries(savedDraft.exhibitPlans||{}))if(scenes.some(scene=>scene.id===id&&scene.exhibitActivity))storyExhibitPlans.set(id,plan);
@@ -493,7 +514,10 @@ async function loadStory() {
             if (index >= 0) {
                 currentSceneIndex = index;
                 restoredScene = true;
-                readingPosition = savedDraft.version === storyContentVersion ? savedDraft.readingPosition : null;
+                const position = savedDraft.readingPosition;
+                if (savedDraft.version === storyContentVersion && Number.isSafeInteger(position?.index) && position.index >= 0) {
+                    readingPosition = position;
+                }
             } else {
                 const number = savedDraft.checkpoint?.current?.number;
                 const savedNumber = Number.isInteger(number) ? number : 1;
@@ -505,12 +529,19 @@ async function loadStory() {
         storyCompleteSection.classList.remove('lesson-dossier-arrival');
         storyReadingCard.hidden = false;
 
+        // Older completed lessons predate clue hunts. Keep their recap on subsequent reloads too.
+        legacyCompletion = savedDraft?.version === storyContentVersion && savedDraft.completed === true &&
+            !savedDraft.clueHuntVersions && scenes.every(scene => isSceneExploreComplete(scene) &&
+                isStoryDecisionComplete(scene) && (!sceneHasQuickCheck(scene) || completedQuickChecks.has(scene.id)));
+        const requestedIndex = currentSceneIndex;
+        if (restoredScene && !legacyCompletion) currentSceneIndex = resumeSceneIndex(scenes, requestedIndex);
+        const resumedEarlier = currentSceneIndex !== requestedIndex;
+        if (resumedEarlier) readingPosition = null;
         const savedPage = savedDraft?.version === storyContentVersion && savedDraft.sceneId === getCurrentScene()?.id
             ? savedDraft.scenePage : null;
         displayScene(readingPosition, savedPage);
-        const savedLessonWasCompletedBeforeClueHunt = savedDraft?.completed === true && !savedDraft?.clueHuntVersions;
         if (savedDraft?.version === storyContentVersion && savedDraft.completed === true &&
-            scenes.every(scene=>isSceneExploreComplete(scene) && (savedLessonWasCompletedBeforeClueHunt || isSceneClueHuntComplete(scene)) && isStoryDecisionComplete(scene) && (!sceneHasQuickCheck(scene) || completedQuickChecks.has(scene.id)))) {
+            scenes.every(scene=>isSceneExploreComplete(scene) && (legacyCompletion || isSceneClueHuntComplete(scene)) && isStoryDecisionComplete(scene) && (!sceneHasQuickCheck(scene) || completedQuickChecks.has(scene.id)))) {
             storyReadingCard.hidden = true;
             storyCompleteSection.hidden = false;
             updateStoryProgress(true);
@@ -525,7 +556,9 @@ async function loadStory() {
         if (restoredScene && !storyReadingCard.hidden) {
             const resume = document.createElement('p');
             resume.className = 'lesson-resume-note';
-            resume.textContent = movedCheckpoint
+            resume.textContent = resumedEarlier
+                ? `Finish the activity in Scene ${currentSceneIndex + 1} before continuing.`
+                : movedCheckpoint
                 ? `This story changed. Your saved scene is no longer available. Continue at Scene ${currentSceneIndex + 1} of ${scenes.length}.`
                 : 'Back at your saved place';
             resume.tabIndex = -1;
@@ -554,6 +587,18 @@ async function loadStory() {
    ========================================================= */
 
 function updateStoryProgress(completed = false) {
+    const stops = document.getElementById('sceneStops');
+    if (stops) {
+        stops.replaceChildren();
+        // Long lessons keep the continuous bar so markers never crowd the track.
+        if (scenes.length <= 12) scenes.forEach((_, index) => {
+            const stop = document.createElement('span');
+            stop.className = completed || index < currentSceneIndex ? 'passed' :
+                index === currentSceneIndex ? 'here' : '';
+            stop.textContent = stop.className === 'passed' ? '✓' : '';
+            stops.append(stop);
+        });
+    }
     storyProgress.max = scenes.length;
     storyProgress.value = completed ? scenes.length : currentSceneIndex + 1;
     sceneProgressText.textContent = completed
@@ -574,6 +619,9 @@ function displayScene(savedReading = null, savedPage = null) {
 
 resetStoryAiExplanation();
 
+    document.querySelector('.lesson-resume-note')?.remove();
+    const celebration = document.getElementById('sceneCelebration');
+    if (celebration) celebration.hidden = true;
     reachedScenes.add(scene.id);
     readingPosition = savedReading;
     scenePage = savedPage;
@@ -749,10 +797,22 @@ function displayStoryExplore(scene) {
         "Open each clue before moving on.";
 
     const exploredItems = getExploredItemsForScene(scene);
+    let closeOpenClue;
     const showClueProgress = () => {
         if (!progress) return;
         const opened = items.reduce((count, item, index) => count + Number(exploredItems.has(index)), 0);
-        progress.textContent = opened === items.length ? 'All clues opened' : `${opened} of ${items.length} clues opened`;
+        const complete = opened === items.length;
+        progress.textContent = complete ? 'All clues opened!' :
+            opened + ' of ' + items.length + (items.length === 1 ? ' clue opened' : ' clues opened');
+        const track = document.createElement('span');
+        track.className = 'clue-track';
+        track.setAttribute('aria-hidden', 'true');
+        items.forEach((_, i) => {
+            const marker = document.createElement('span');
+            if (exploredItems.has(i)) marker.className = 'found';
+            track.append(marker);
+        });
+        progress.append(track);
         progress.classList.toggle('is-complete', opened === items.length);
     };
     showClueProgress();
@@ -799,10 +859,13 @@ function displayStoryExplore(scene) {
 
         const hint = document.createElement("span");
 
-        hint.textContent =
-            clean(item.hint) || "Choose to learn more.";
+        hint.textContent = clean(item.hint);
 
-        contentBox.append(title, hint);
+        const number = document.createElement('span');
+        number.className = 'clue-number';
+        number.textContent = 'Clue ' + (index + 1);
+        contentBox.append(number, title);
+        if (hint.textContent) contentBox.append(hint);
         button.append(iconBox, contentBox);
 
         const result = document.createElement("div");
@@ -814,52 +877,60 @@ function displayStoryExplore(scene) {
         const resultText = document.createElement("p");
 
         resultText.textContent = clean(item.discovery);
+        button.id = 'clue-trigger-' + index;
+        result.setAttribute('role','region');
+        result.setAttribute('aria-labelledby',button.id);
 
         const observationLabel=document.createElement('strong');observationLabel.className='evidence-note-label';observationLabel.textContent='What this clue tells you';
         result.append(observationLabel, resultText);
         const reflection=document.createElement('details');reflection.className='evidence-reflection';
-        const reflectionSummary=document.createElement('summary');reflectionSummary.textContent='Think like a history explorer';
-        const reflectionCopy=document.createElement('p');reflectionCopy.textContent='What can you observe in this clue? Which part of the explanation does it support? What would you still need to find out?';
+        const reflectionSummary=document.createElement('summary');reflectionSummary.textContent='Think about this clue';
+        const reflectionCopy=document.createElement('p');reflectionCopy.textContent='What did you notice? Pick one detail and explain what it tells you in your own words.';
         reflection.append(reflectionSummary,reflectionCopy);result.append(reflection);
 
-        const alreadyExplored = exploredItems.has(index);
+
         const clueState = document.createElement('span');
         clueState.className = 'lesson-clue-state';
-        clueState.textContent = alreadyExplored ? 'Hide clue' : 'Open clue';
         button.append(clueState);
+        const entry = document.createElement('div');
+        entry.className = 'clue-entry';
+        entry.append(button, result);
+        storyExploreChoices.append(entry);
 
-        result.hidden = !alreadyExplored;
-
-        button.setAttribute(
-            "aria-expanded",
-            String(alreadyExplored)
-        );
-
-        if (alreadyExplored) {
-            button.classList.add("explored");
+        function setExpanded(open) {
+            result.hidden = !open;
+            if (!open) reflection.open = false;
+            button.setAttribute('aria-expanded', String(open));
+            const found = exploredItems.has(index);
+            button.classList.toggle('explored', found);
+            clueState.textContent = open ? 'Hide clue' : found ? 'Read again' : 'Open clue';
         }
-
-        button.addEventListener("click", () => {
+        setExpanded(false);
+        button.addEventListener('click', () => {
+            if (!result.hidden) {
+                setExpanded(false);
+                closeOpenClue = null;
+                return;
+            }
+            closeOpenClue?.();
+            closeOpenClue = () => setExpanded(false);
             const firstReveal = !exploredItems.has(index);
             exploredItems.add(index);
-
-            button.classList.add("explored");
-
-            result.hidden = !result.hidden;
-            if (firstReveal && !result.hidden) window.LakbayLessonAudio?.play(imageUrl.includes('map') ? 'map' : 'paper');
-            clueState.textContent = result.hidden ? 'Reopen clue' : 'Hide clue';
-
-            button.setAttribute(
-                "aria-expanded",
-                String(!result.hidden)
-            );
-
-            updateStoryClueHuntUnlock(scene);
-            if (firstReveal) showClueProgress();
-            updateContinueButton(scene);
+            setExpanded(true);
+            if (firstReveal) {
+                window.LakbayLessonAudio?.play(imageUrl.includes('map') ? 'map' : 'paper');
+                showClueProgress();
+                updateStoryClueHuntUnlock(scene);
+                updateContinueButton(scene);
+            }
+            requestAnimationFrame(() => {
+                if (!entry.isConnected || result.hidden || !entry.getClientRects().length) return;
+                const rect = entry.getBoundingClientRect();
+                if (rect.top < 18 || rect.bottom > innerHeight - 16) {
+                    entry.scrollIntoView({block:'start',behavior:'instant'});
+                }
+            });
         });
-
-        storyExploreChoices.append(button, result);
     });
 }
 
@@ -872,7 +943,7 @@ function isSceneExploreComplete(scene) {
 
     const exploredItems = getExploredItemsForScene(scene);
 
-    return exploredItems.size >= items.length;
+    return items.every((_, index) => exploredItems.has(index));
 }
 
 function displayStoryClueHunt(scene) {
@@ -1064,6 +1135,19 @@ function isStoryDecisionComplete(scene) {
    DISPLAY HISTORICAL DECISION
    ========================================================= */
 
+function decisionPrompt(scene) {
+    const situation = clean(scene.decisionSituation);
+    const question = clean(scene.decisionQuestion);
+    // Only split known generic prompts. Preserve lesson-specific instructions.
+    if (question !== 'Which choice best fits the evidence and ideas you explored?' &&
+        question !== 'Choose the explanation supported by the evidence.') {
+        return { situation, question };
+    }
+    const match = situation.match(/^(?:(.*[.!])\s+)?([^.!?]+\?)$/s);
+    if (!match) return { situation, question };
+    return { situation: match[1] || '', question: match[2].trim() };
+}
+
 function displayStoryDecision(scene) {
     if (
         !storyDecision ||
@@ -1096,11 +1180,10 @@ function displayStoryDecision(scene) {
 
     storyDecision.hidden = false;
 
-    storyDecisionSituation.textContent =
-        clean(scene.decisionSituation);
-
-    storyDecisionQuestion.textContent =
-        clean(scene.decisionQuestion);
+    const prompt = decisionPrompt(scene);
+    storyDecisionSituation.textContent = prompt.situation;
+    storyDecisionSituation.hidden = !prompt.situation;
+    storyDecisionQuestion.textContent = prompt.question;
 
     const choices = getValidChoices(
         scene.decisionChoices
@@ -1114,12 +1197,20 @@ function displayStoryDecision(scene) {
         completedStoryDecisions.has(scene.id);
     const waitingForClueHunt = !isSceneClueHuntComplete(scene);
 
-    choices.forEach((choice) => {
+    choices.forEach((choice, index) => {
         const button = document.createElement("button");
-
         button.type = "button";
         button.className = "story-decision-choice";
-        button.textContent = choice;
+        const letter = String.fromCharCode(65 + index);
+        const marker = document.createElement('span');
+        marker.className = 'decision-letter';
+        marker.dataset.letter = letter;
+        marker.setAttribute('aria-hidden', 'true');
+        const answer = document.createElement('span');
+        answer.className = 'decision-answer';
+        answer.textContent = choice;
+        button.append(marker, answer);
+        button.setAttribute('aria-label', letter + '. ' + choice);
 
         if (alreadyCompleted || waitingForClueHunt) {
             button.disabled = true;
@@ -1139,7 +1230,7 @@ function displayStoryDecision(scene) {
     if (alreadyCompleted) {
         showDecisionFeedback(
             true,
-            "Good historical thinking!",
+            "That’s right! Here’s why.",
             clean(scene.decisionExplanation)
         );
     }
@@ -1184,12 +1275,12 @@ function handleStoryDecision(
 
         showDecisionFeedback(
             false,
-            "Take another look at the clues.",
+            "Not quite. Try another answer.",
             /^prologue-mission1-scene[12356]$/.test(scene.id)
                 ? "Check the map labels and compare them with your answer. You can review the lesson notes before trying again."
-                : "That choice does not best fit the historical situation. Review the clues and try another answer."
+                : "Read the situation again. Which answer matches the clues you found?"
         );
-
+        revealDecisionFeedback();
         return;
     }
 
@@ -1205,11 +1296,22 @@ function handleStoryDecision(
 
     showDecisionFeedback(
         true,
-        "Good historical thinking!",
+        "That’s right! Here’s why.",
         clean(scene.decisionExplanation)
     );
 
     updateContinueButton(scene);
+    revealDecisionFeedback();
+}
+
+function revealDecisionFeedback() {
+    requestAnimationFrame(() => {
+        if (storyDecisionFeedback.hidden || !storyDecisionFeedback.getClientRects().length) return;
+        const bounds = storyDecisionFeedback.getBoundingClientRect();
+        if (bounds.bottom > innerHeight - 12 || bounds.top < 0) {
+            storyDecisionFeedback.scrollIntoView({block:'nearest', behavior:'instant'});
+        }
+    });
 }
 
 function showDecisionFeedback(
@@ -1550,7 +1652,7 @@ function saveStoryPlace(scene, completed) {
         version: storyContentVersion, sceneId: scene.id, classId: storyClassId, classJoinedAt: storyClassJoinedAt, completed,
         checkpoint, readingPosition, scenePage, reachedSceneIds: [...reachedScenes],
         quickChecks: [...completedQuickChecks], decisions: [...completedStoryDecisions], clueHunts: [...completedClueHunts],
-        clueHuntVersions: Object.fromEntries(scenes.filter(item=>getClueHunt(item)).map(item=>[item.id,stableDraftVersion(getClueHunt(item))])),
+        ...(legacyCompletion && completed ? {} : {clueHuntVersions: Object.fromEntries(scenes.filter(item=>getClueHunt(item)).map(item=>[item.id,stableDraftVersion(getClueHunt(item))]))}),
         tradePlans: Object.fromEntries(storyTradePlans), routePlans: Object.fromEntries(storyRoutePlans),
         exhibitPlans: Object.fromEntries(storyExhibitPlans),
         explored: Object.fromEntries([...exploredSceneItems].map(([id,items])=>[id,[...items]]))
@@ -1636,6 +1738,7 @@ function updateContinueButton(scene) {
             storyQuickCheck: quickCheckReady
         },
         teaching: {
+            missionId, sceneNumber: Number(scene.order),
             title: clean(scene.title),
             goal: clean(scene.learningObjective)||clean(loadedStoryMission?.learningObjective),
             goals: (Array.isArray(loadedStoryMission?.learningObjectives) ? loadedStoryMission.learningObjectives : [loadedStoryMission?.learningObjective]).filter(value=>typeof value==='string'&&value.trim()),
@@ -1737,9 +1840,22 @@ if (continueStoryButton) {
             return;
         }
 
+        for (const [ready, id] of [[isSceneTradeComplete, 'storyTradeActivity'],
+            [isSceneRouteComplete, 'storyRouteActivity'], [isSceneExhibitComplete, 'storyExhibitActivity']]) {
+            if (!ready(scene)) {
+                scrollToSection(document.getElementById(id));
+                return;
+            }
+        }
         if (currentSceneIndex < scenes.length - 1) {
+            const firstVisit = !reachedScenes.has(scenes[currentSceneIndex + 1].id);
             currentSceneIndex++;
             displayScene();
+            const celebration = document.getElementById('sceneCelebration');
+            if (celebration && firstVisit) {
+                celebration.hidden = false;
+                celebration.textContent = 'Scene ' + currentSceneIndex + ' complete!';
+            }
             sceneTitle.tabIndex=-1;sceneTitle.focus({preventScroll:true});
             return;
         }
@@ -1822,11 +1938,14 @@ storyAiExplainButton?.addEventListener('click',()=>{const help=sceneHelp(getCurr
 
 retryStoryLoadButton?.addEventListener("click", () => loadStory());
 
-async function loadLessonQuizInfo() {
+async function loadLessonQuizInfo(retrying = false) {
+    if (!auth.currentUser || storyCompleteSection.hidden) return;
+    storyCompleteSection.dataset.mode = reviewTopic ? 'review' : 'lesson';
+    storyCompleteSection.dataset.quizState = 'loading';
+    quizButton.hidden = false;
     const briefing = document.getElementById('lessonQuizBriefing');
     if (briefing) { briefing.hidden = true; briefing.replaceChildren(); }
     if(reviewTopic){
-        if (!auth.currentUser || storyCompleteSection.hidden) return;
         const request = ++quizInfoRequest;
         storyCompleteSection.querySelector('h2').textContent='Lesson review complete';
         storyCompleteSection.querySelector('.lesson-finish-heading p').textContent='Try a few questions on this topic before returning to the mission quiz.';
@@ -1840,6 +1959,7 @@ async function loadLessonQuizInfo() {
         if(!reviewSavePending)reviewSavePending=recordLessonReview({chapterId,missionId,topic:reviewTopic,sceneIds:scenes.map(scene=>scene.id)}).catch(()=>false);
         const recorded=await reviewSavePending;
         if(reviewGeneration!==storySessionGeneration||request!==quizInfoRequest||auth.currentUser?.uid!==reviewUid)return;
+        storyCompleteSection.dataset.quizState = 'ready';
         quizButton.textContent='Start Topic Practice';quizButton.disabled=false;
         if(!recorded){
             reviewSavePending=null;
@@ -1848,48 +1968,68 @@ async function loadLessonQuizInfo() {
         }
         return;
     }
-    if (!auth.currentUser || storyCompleteSection.hidden) return;
     const request = ++quizInfoRequest;
     const generation = storySessionGeneration;
     const details = document.getElementById("lessonQuizRequirements");
     const recap = document.getElementById("lessonRecap");
     const retry = document.getElementById("retryLessonQuizInfo");
-    retry.textContent = 'Retry loading quiz details';
+    retry.textContent = 'Try again';
+    quizButton.textContent = 'Getting quiz ready…';
     quizButton.disabled = true;
     retry.hidden = true;
-    details.textContent = "Loading quiz requirements...";
-    recap.replaceChildren();
+    details.textContent = "";
     const mission = loadedStoryMission || {};
-    if (typeof mission.lessonRecap === "string" && mission.lessonRecap.trim()) {
-        const review=document.createElement('details'),summary=document.createElement('summary');review.className='lesson-recap-ideas';summary.textContent='Review the key ideas';review.append(summary);
-        const parts=window.LakbayLessonText?.readingParts(mission.lessonRecap.trim())||[mission.lessonRecap.trim()];
-        for(const part of parts){const paragraph=document.createElement('p');paragraph.textContent=part;review.append(paragraph);}recap.append(review);
-    }
-    const words=new Map();for(const scene of scenes){if(typeof scene.keyTerm==='string'&&scene.keyTerm.trim()&&typeof scene.keyTermDefinition==='string'&&scene.keyTermDefinition.trim())words.set(scene.keyTerm.trim(),scene.keyTermDefinition.trim());}
-    if (words.size) {
-        const glossary = document.createElement('details');
-        glossary.className = 'lesson-recap-glossary';
-        const summary = document.createElement('summary');
-        summary.textContent = 'Words to remember';
-        const definitions = document.createElement('dl');
-        for (const [term, definition] of words) {
-            const entry = document.createElement('div');
-            const label = document.createElement('dt');
-            const copy = document.createElement('dd');
-            label.textContent = term;
-            copy.textContent = definition;
-            entry.append(label, copy);
-            definitions.append(entry);
+    if (!retrying || !recap.childElementCount) {
+        recap.replaceChildren();
+        function noteRow(kind, icon, title, description) {
+            const row = document.createElement('details');
+            row.className = 'lesson-recap-' + kind;
+            const summary = document.createElement('summary');
+            const symbol = document.createElement('span');
+            symbol.className = 'interface-icon interface-icon--' + icon;
+            const text = document.createElement('span');
+            text.textContent = title;
+            const hint = document.createElement('small');
+            hint.textContent = description;
+            text.append(hint);
+            const tile = document.createElement('span');
+            tile.className = 'note-symbol';
+            tile.append(symbol);
+            summary.append(tile, text);
+            row.append(summary);
+            recap.append(row);
+            return row;
         }
-        glossary.append(summary, definitions);
-        recap.append(glossary);
+        if (typeof mission.lessonRecap === "string" && mission.lessonRecap.trim()) {
+            const review = noteRow('ideas', 'scroll-text', 'Key ideas', 'Read a short summary of the lesson.');
+            const parts=window.LakbayLessonText?.readingParts(mission.lessonRecap.trim())||[mission.lessonRecap.trim()];
+            for(const part of parts){const paragraph=document.createElement('p');paragraph.textContent=part;review.append(paragraph);}
+        }
+        const words=new Map();for(const scene of scenes){if(typeof scene.keyTerm==='string'&&scene.keyTerm.trim()&&typeof scene.keyTermDefinition==='string'&&scene.keyTermDefinition.trim())words.set(scene.keyTerm.trim(),scene.keyTermDefinition.trim());}
+        if (words.size) {
+            const glossary = noteRow('glossary', 'book-open', 'Words to remember',
+                words.size === 1 ? 'Look up one word from the story.' : 'Look up ' + words.size + ' words from the story.');
+            const definitions = document.createElement('dl');
+            for (const [term, definition] of words) {
+                const entry = document.createElement('div');
+                const label = document.createElement('dt');
+                const copy = document.createElement('dd');
+                label.textContent = term;
+                copy.textContent = definition;
+                entry.append(label, copy);
+                definitions.append(entry);
+            }
+            glossary.append(definitions);
+        }
+        const objectives = Array.isArray(mission.learningObjectives) ? mission.learningObjectives : [mission.learningObjective];
+        const list = document.createElement("ul");
+        for (const objective of objectives) if (typeof objective === "string" && objective.trim()) {
+            const item = document.createElement("li");item.textContent = objective.trim();list.append(item);
+        }
+        if (list.children.length) {
+            noteRow('goals', 'compass', 'What you learned', 'See what you can explain after this lesson.').append(list);
+        }
     }
-    const objectives = Array.isArray(mission.learningObjectives) ? mission.learningObjectives : [mission.learningObjective];
-    const list = document.createElement("ul");
-    for (const objective of objectives) if (typeof objective === "string" && objective.trim()) {
-        const item = document.createElement("li");item.textContent = objective.trim();list.append(item);
-    }
-    if (list.children.length) {const title=document.createElement("h3");title.textContent="Ideas you explored";recap.append(title,list);}
     try {
         const snapshot = await getDocs(query(collection(db,"quizzes"),where("missionId","==",missionId)));
         if (generation !== storySessionGeneration || request !== quizInfoRequest) return;
@@ -1897,27 +2037,46 @@ async function loadLessonQuizInfo() {
         requireMissionPolicy(quiz);
         const requiredCorrect = minimumMissionCorrect(quiz.questionCount, quiz.passingScore);
         details.textContent = briefing
-            ? "You can review your feedback and try again if you need another attempt."
-            : quiz.questionCount + " questions. Answer at least " + requiredCorrect + " correctly to pass (" + quiz.passingScore + "%). Mission XP is awarded once.";
+            ? "You can review your answers and try again after the quiz."
+            : quiz.questionCount + " questions. Answer at least " + requiredCorrect + " correctly to pass (" + quiz.passingScore + "%). You can try again after the quiz.";
         if (briefing) {
-            const heading=document.createElement('h3');heading.textContent='Mission quiz';briefing.append(heading);
+            const heading=document.createElement('h3');heading.textContent='Up next · Mission quiz';briefing.append(heading);
             const stats=document.createElement('dl');
-            const stat=(label,value)=>{const card=document.createElement('div');const term=document.createElement('dt');term.textContent=label;const detail=document.createElement('dd');detail.textContent=value;card.append(term,detail);stats.append(card);};
-            stat('Questions',String(quiz.questionCount));
-            stat('To pass',requiredCorrect+' of '+quiz.questionCount+' correct');
-            if (Number.isFinite(mission.xpReward) && mission.xpReward > 0) stat('XP for your first pass',String(mission.xpReward)+' XP');
+            const stat=(label,value,symbol)=>{
+                const card=document.createElement('div');
+                const term=document.createElement('dt');
+                const icon=document.createElement('span');
+                icon.className='interface-icon interface-icon--'+symbol;
+                icon.setAttribute('aria-hidden','true');
+                term.append(icon,label);
+                const detail=document.createElement('dd');
+                detail.textContent=value;
+                card.append(term,detail);
+                stats.append(card);
+            };
+            stat('Questions',String(quiz.questionCount),'scroll-text');
+            stat('To pass',requiredCorrect+' of '+quiz.questionCount+' correct','compass');
+            if (globalThis.__lakbayExplorationPreview !== true && Number.isFinite(mission.xpReward) && mission.xpReward > 0) {
+                stat('First pass',String(mission.xpReward)+' XP','star');
+                details.textContent='Earn extra XP for passing on your first try. A perfect score earns a bonus even if you try again.';
+            }
             briefing.append(stats);
             briefing.hidden=false;
         }
-        quizButton.textContent='Start Mission Quiz';
+        storyCompleteSection.dataset.quizState = 'ready';
+        quizButton.textContent='Continue to Quiz';
         quizButton.disabled = false;
+        if (retrying && document.activeElement === document.body) quizButton.focus({preventScroll:true});
     } catch (error) {
         if (generation !== storySessionGeneration || request !== quizInfoRequest) return;
-        details.textContent = "Quiz details are unavailable. You can review the lesson or retry loading the details.";
+        storyCompleteSection.dataset.quizState = "error";
+        quizButton.hidden = true;
+        details.textContent = "We couldn’t load the quiz. Try again or read the lesson while you wait.";
         retry.hidden = false;
+        if (retrying && document.activeElement === document.body) retry.focus({preventScroll:true});
     }
 }
-document.getElementById("retryLessonQuizInfo")?.addEventListener("click",loadLessonQuizInfo);
+document.getElementById("retryLessonQuizInfo")?.addEventListener("click",()=>loadLessonQuizInfo(true));
 document.getElementById("reviewCompletedLesson")?.addEventListener("click",()=>{
     quizInfoRequest++;
     quizButton.disabled = true;

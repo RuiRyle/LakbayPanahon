@@ -1,0 +1,119 @@
+/* Scoped to the ungraded investigations in Story Learning. */
+#lessonUnderstanding .field-task {
+ --mint:#a6efd6;--honey:#ffdc91;--edge:#547988;
+ margin:16px 0;overflow:hidden;border:1px solid #9a925f;border-radius:18px;
+ color:#ecf6fa;background:#102c40;box-shadow:0 5px 14px #02141e42;container-type:inline-size;
+}
+.field-task .field-heading {
+ padding:clamp(14px,4cqi,22px);background:linear-gradient(98deg,#163f45 8%,#123347ef 55%,#112e4499),var(--field-art) center/cover;
+ border-bottom:1px solid #ffffff24;
+}
+.field-task .field-tag {display:flex;align-items:center;gap:8px;color:var(--honey);font-size:.88rem;font-weight:750}
+.field-task .field-tag .interface-icon {width:21px;height:21px}
+#lessonUnderstanding .field-task #field-task-title {font-size:clamp(1.22rem,4.8cqi,1.55rem);color:#fff4db;margin:7px 0 0;line-height:1.25;text-wrap:balance;text-shadow:0 1px 4px #051f2f}
+.field-task .field-body {padding:clamp(13px,4cqi,21px)}
+#lessonUnderstanding .field-task p {margin:0;font-size:1rem;line-height:1.55;color:inherit}
+.field-task .field-board {display:grid;gap:12px;margin-top:14px;grid-template-columns:minmax(0,1fr)}
+#lessonUnderstanding .field-task .field-target {padding:13px 15px;border-radius:12px;background:#fff0cd;color:#332715;font-weight:700;text-align:center}
+.field-task .field-options {display:grid;gap:9px;min-width:0}
+.field-task .field-options:empty,.field-task .field-log:empty,.field-task .field-note:empty {display:none}
+#lessonUnderstanding .field-task button {
+ display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;
+ font:inherit;font-weight:650;line-height:1.35;text-transform:none;letter-spacing:normal;
+ padding:11px 14px;background:#1c4256;color:#eff8ff;border:1px solid #5f8594;
+ border-radius:12px;box-shadow:0 2px #091e2b;white-space:normal;overflow-wrap:anywhere;cursor:pointer;scroll-margin-block:80px;
+}
+#lessonUnderstanding .field-task .field-check {background:linear-gradient(#ffe7a6,#edbe68);color:#142d3c;border-color:#ffdc91}
+#lessonUnderstanding .field-task button[aria-pressed=true] {background:#21524d;border-color:var(--mint);color:#d5ffef}
+#lessonUnderstanding .field-task .field-option[aria-pressed=true]::before {content:'✓';color:var(--mint)}
+#lessonUnderstanding .field-task .field-option[data-retry=true] {background:#533b2b;border-color:#f0b681}
+#lessonUnderstanding .field-task button:enabled:hover {border-color:var(--honey);filter:brightness(1.12)}
+#lessonUnderstanding .field-task :is(button,input):focus-visible {outline:3px solid var(--honey);outline-offset:3px}
+#lessonUnderstanding .field-task button:disabled {cursor:default;opacity:.65}
+#lessonUnderstanding .field-task[data-complete=true] button:disabled {opacity:1}
+.field-task .field-actions,.field-task .field-controls {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.field-task .field-actions {margin-top:10px;gap:14px}
+.field-task .field-count {color:var(--mint);font-weight:750;font-size:.95rem}
+#lessonUnderstanding .field-task .field-reset {background:none;border-color:var(--edge);color:var(--honey);font-size:.9rem;padding:8px 12px;min-height:44px;box-shadow:none}
+#lessonUnderstanding .field-task .field-note:not(:empty) {margin-top:12px;color:#d7e9f3}
+#lessonUnderstanding .field-task .field-note[data-state=retry] {color:#ffdfb1}
+#lessonUnderstanding .field-task .field-note[data-state=win] {padding:14px;border-radius:12px;background:#154339;color:#e3fff1;border:1px solid #6db99b}
+.field-task .field-log {margin:0;padding-left:24px}
+.field-task .field-log li {padding:4px 0;color:#e2f9f4;line-height:1.4}
+.field-task .field-log li::marker {color:var(--honey);font-weight:750}
+.field-task .field-tokens {display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+.field-task .field-tokens span {width:21px;height:23px;border:2px solid #fff2;box-shadow:inset 0 -5px #0002;background:#ffda83;border-radius:5px}
+.field-task .field-tokens .moved {background:#84e4c1;border-radius:50%}
+.field-task .field-controls button {flex:1 1 105px}
+.field-task .field-controls span {max-width:47%;font-weight:650;color:var(--mint)}
+.field-task .field-diagram,.field-task .field-sea,.field-task .field-room {
+ position:relative;isolation:isolate;border-radius:14px;overflow:hidden;border:1px solid #68959c;
+}
+.field-task .field-diagram {height:clamp(260px,66cqi,330px);background:linear-gradient(#093347a1,#0a243d88),var(--field-art,url('../assets/atlas/reward-covers/coast.jpg')) center/cover}
+.field-task .field-link,.field-task .field-path {position:absolute;inset:0;pointer-events:none}
+.field-task .field-link {background:#ffdf8b}
+#lessonUnderstanding .field-task .field-pin {position:absolute;transform:translate(-50%,-50%);padding:7px 9px;font-size:.92rem;max-width:38%;line-height:1.15;background:#0f3348;border:2px solid #ffe09b}
+#lessonUnderstanding .field-task .field-pin[data-found=true] {opacity:1;background:#a9eacd;color:#113943;border-color:#effffb}
+.field-task .field-caption {color:#c0dae5}
+.field-task .field-sea {height:155px;background:linear-gradient(#bce7f3,#fff1bc)}
+.field-task .field-sea::before {content:'';position:absolute;inset:0;background:#986640;clip-path:polygon(0 18%,15% 45%,46% 45%,68% 90%,100% 90%,100% 100%,0 100%)}
+.field-task .field-water {position:absolute;inset:auto 0 0;background:#1676a9b0;border-top:3px solid white}
+.field-task input[type=range] {width:100%;min-height:44px;accent-color:#ffcf77;cursor:pointer}
+.field-task .field-room {display:flex;gap:6px;align-items:center;justify-content:space-between;padding:20px 8px;background:linear-gradient(#66492482,#4737208c),url('../assets/atlas/reward-covers/woven.jpg') center/cover}
+#lessonUnderstanding .field-room button.field-window {width:35%;min-height:105px;padding:6px;background:repeating-linear-gradient(#815933 0 8px,#624227 8px 10px);border:3px solid #ffdb99;color:white}
+#lessonUnderstanding .field-room button.field-window[aria-pressed=true] {color:#17303c;background:linear-gradient(#94d3f5,#fff2c8);border-color:white}
+.field-task .field-air {opacity:0;color:#fff;font-size:1.25rem;font-weight:900;text-shadow:0 1px 4px #122c40;text-align:center}
+.field-task[data-complete=true] .field-air {opacity:1}
+@media(prefers-reduced-motion:no-preference) {
+ body:not(.lakbay-reduce-motion) .field-task .field-water {transition:height .16s}
+ body:not(.lakbay-reduce-motion) .field-task .field-note[data-state=win] {animation:clue-unfold .35s ease-out}
+ body:not(.lakbay-reduce-motion) .field-task[data-complete=true] .field-air {animation:house-breeze 1.3s ease-in-out 2}
+}
+@keyframes house-breeze {0%{transform:translateX(-7px);opacity:0}50%{opacity:1}100%{transform:translateX(7px)}}
+@container (max-width:310px) {
+ #lessonUnderstanding .field-task .field-pin {font-size:.84rem;padding:5px}
+ .field-task .field-room {gap:3px;padding-inline:3px}
+ .field-task .field-air {font-size:1rem}
+}
+
+/* Keep the controls in place as the student's trail grows. */
+.field-task .field-ribbon {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.field-task .field-optional {font-size:.82rem;font-weight:650;border:1px solid #aadcd370;background:#092d3ae6;color:#cbf6e9;border-radius:99px;padding:4px 10px}
+.field-task .field-status {display:grid;gap:6px;flex:1 1 110px;min-width:0}
+.field-task .field-meter:not([hidden]) {height:8px;background:#071f30;border-radius:10px;box-shadow:0 0 0 1px #426477;overflow:hidden}
+.field-task .field-fill {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#5cc5ab,#b3f2cd)}
+.field-task[data-complete=true] .field-fill {background:var(--honey)}
+.field-task .field-options {grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
+#lessonUnderstanding .field-task .field-options button {text-align:start;justify-content:flex-start;min-width:0;background:linear-gradient(115deg,#21495c,#193b50);padding:13px;gap:10px}
+#lessonUnderstanding .field-task .field-options button::before {
+ content:'';box-sizing:border-box;flex:none;width:18px;height:18px;border:2px solid #a5cbd4;
+ background:#102e40;border-radius:50%;display:grid;place-content:center;line-height:1;font-size:14px;
+}
+#lessonUnderstanding .field-task[data-kind=evidence] .field-options button::before {border-radius:5px}
+#lessonUnderstanding .field-task .field-options button[aria-pressed=true] {background:#185048;border-color:#8ae1c2}
+#lessonUnderstanding .field-task .field-options button[aria-pressed=true]::before {content:'✓';background:var(--mint);border-color:var(--mint);color:#10362e}
+#lessonUnderstanding .field-task .field-options button[data-retry=true] {background:#503928;border-color:#e9b585}
+#lessonUnderstanding .field-task .field-options button[data-retry=true]::before {content:'↻';color:#ffdfac;border:0;background:transparent;font-size:1.2rem}
+#lessonUnderstanding .field-task .field-note:not(:empty) {padding:11px 13px;background:#183d50;border-inline-start:3px solid #8dccdc;border-radius:6px 12px 12px 6px;scroll-margin-block:90px}
+#lessonUnderstanding .field-task .field-note[data-state=retry] {background:#493528;border-color:#ffc580}
+#lessonUnderstanding .field-task .field-note:is([data-state=good],[data-state=win]) {background:#154339;border-color:#82e3bf;color:#e0fff3}
+#lessonUnderstanding .field-task .field-note[data-state=win]::before {content:'✓  Activity complete';display:block;color:var(--mint);font-weight:800;margin-bottom:4px}
+.field-task .field-log:not(:empty) {margin-top:12px;display:grid;gap:6px;padding:0;list-style:none;counter-reset:trail}
+#lessonUnderstanding .field-task .field-log li {display:flex;align-items:baseline;gap:10px;background:#183b49;padding:9px 12px;border-radius:10px;counter-increment:trail;overflow-wrap:anywhere}
+.field-task .field-log li::before {content:counter(trail);color:#102e40;background:#a6efd6;flex:none;min-width:1.55em;text-align:center;border-radius:50%;font-weight:800}
+#storyReadingCard .lesson-island-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:9px;padding:12px 0}
+#storyReadingCard .lesson-island-choices button {min-height:48px;padding:10px;border:1px solid #7094a1;border-radius:12px;color:#effaff;background:linear-gradient(115deg,#21495c,#193b50);font-weight:700;white-space:normal}
+#storyReadingCard .lesson-island-choices button[aria-pressed=true] {background:linear-gradient(#ffe7a6,#edbe68);color:#142d3c;border-color:#ffdc91}
+#storyReadingCard .lesson-island-clue {padding:12px 16px;background:#154339;color:#e0fff3;border-inline-start:3px solid #82e3bf;border-radius:6px 12px 12px 6px;line-height:1.55}
+@container (max-width:360px) {
+ .field-task .field-diagram {height:350px}
+ .field-task .field-controls button {flex-basis:100%}
+ .field-task .field-actions {gap:8px}
+}
+@media(prefers-reduced-motion:no-preference) {
+ body:not(.lakbay-reduce-motion) .field-fill {transition:width .28s ease-out}
+ body:not(.lakbay-reduce-motion) :is(.field-task button,.lesson-island-choices button) {transition:background-color .18s,border-color .18s,filter .18s,scale .15s}
+ body:not(.lakbay-reduce-motion) :is(.field-task button,.lesson-island-choices button):enabled:active {scale:.98}
+ body:not(.lakbay-reduce-motion) .field-log li:last-child {animation:field-arrival .24s ease-out}
+}
+@keyframes field-arrival {from {opacity:0;transform:translateY(5px)}}

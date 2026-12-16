@@ -18,9 +18,8 @@ async function hostedTestAvailable(uid, publicTestEnabled, timeout) {
     if(typeof config?.testCheckoutEnabled!=='boolean')throw Error('Invalid checkout settings.');
     if(!config.testCheckoutEnabled)return false;
     embeddedTestCheckout=config.embeddedTestCheckout===true;
-    if(publicTestEnabled && config.simulatedPlusAvailable===true && config.demoPlusEnabled===true)return 'demo';
-    if(designated)return 'designated';
-    return config.publicTestCheckoutSupported===true&&config.demoPlusEnabled===true?'public':false;
+    if(publicTestEnabled && config.publicTestCheckoutSupported===true)return 'public';
+    return designated?'designated':false;
 }
 
 async function readPlan(teacherId, checkoutTimeout=4000) {
@@ -45,13 +44,13 @@ async function readPlan(teacherId, checkoutTimeout=4000) {
     ]) : [];
     if (auth.currentUser !== user) throw Error('Your session changed. Sign in again.');
     const record=subscription?.data();
-    const billing=testCheckout?(hostedTest&&record?.provider!=='xendit'&&!(hostedTest==='demo'&&record?.provider==='demo')?null:record)??{state:'free',revision:0}:null;
+    const billing=testCheckout?(hostedTest&&record?.provider!=='xendit'&&!(hostedTest==='public'&&record?.provider==='demo')?null:record)??{state:'free',revision:0}:null;
     return {...planSummary(enabled,membership?.data(),billing,hostedTest),checkoutCheckFailed};
 }
 
 function planSummary(enabled, plan, sandbox, hostedTest=false) {
     const pilotExpiresAt = plan?.expiresAt?.toMillis() ?? 0;
-    const eligible = enabled && (!hostedTest || sandbox?.provider==='xendit' || (hostedTest==='demo'&&sandbox?.provider==='demo'));
+    const eligible = enabled && (!hostedTest || sandbox?.provider==='xendit' || (hostedTest==='public'&&sandbox?.provider==='demo'));
     const sandboxExpiry = eligible && ['active','ending'].includes(sandbox?.state) && Number.isFinite(sandbox.periodEnd)
         ? sandbox.periodEnd : 0;
     const expiresAt = Math.max(pilotExpiresAt,sandboxExpiry??0);
@@ -79,7 +78,7 @@ export function watchTeacherPlan(onChange, {hostedTest=false,checkoutCheckFailed
     },()=>{});
     const stopPlan=listen('teacherPlans',value=>plan=value);
     const stopSandbox=testCheckout?listen('teacherSandboxSubscriptions',value=>{
-        sandbox=(hostedTest&&value?.provider!=='xendit'&&!(hostedTest==='demo'&&value?.provider==='demo')?null:value)??{state:'free',revision:0};
+        sandbox=(hostedTest&&value?.provider!=='xendit'&&!(hostedTest==='public'&&value?.provider==='demo')?null:value)??{state:'free',revision:0};
     }):null;
     return ()=>{stopPlan();stopSandbox?.();};
 }

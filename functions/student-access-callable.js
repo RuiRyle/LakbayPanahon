@@ -212,6 +212,8 @@ function studentAccessHandler({ db, auth, timestamp, now = Date.now, guardianMai
         const result = await db.runTransaction(async tx => {
             const [account, reserved] = await Promise.all([tx.get(target), tx.get(entry)]);
             if (account.exists) return {previous: account.data()};
+            const registration = (await tx.get(ref('learningSettings','registration'))).data();
+            if (registration?.student === false) throw new HttpsError('failed-precondition',registration.message || 'Student registration is temporarily paused.');
             if (reserved.exists) throw new HttpsError('already-exists', 'That username is taken. Try another one.');
             const code = recovery.guardianEmail ? newCode() : null;
             const expires = now() + resetCodeLifetimeMs;

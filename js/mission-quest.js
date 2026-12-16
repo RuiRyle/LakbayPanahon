@@ -56,7 +56,7 @@
     mapFrame.append(mapImage);
     const locatorPrompt = document.createElement('p');
     locatorPrompt.className = 'lesson-locator-prompt';
-    locatorPrompt.textContent = 'Can you find the Philippines? Tap the green islands on the map.';
+    locatorPrompt.textContent = 'Find the Philippines. Tap the green islands on the map.';
     locatorPrompt.hidden = true;
     mapFrame.closest('figure').before(locatorPrompt);
     const locatorFeedback = document.createElement('p');
@@ -71,6 +71,7 @@
     mapFrame.after(locatorFeedback);
     locatorPin.addEventListener('click', () => {
         locatorPin.classList.add('is-found');
+        locatorPin.setAttribute('aria-label','Philippines found');
         locatorFeedback.textContent = 'You found it! The Philippines is east of Vietnam and south of Taiwan.';
     });
 
@@ -143,6 +144,7 @@
         mapFrame.classList.remove('is-evidence-revealed', 'is-evidence-hint');
         for (const pin of mapFrame.querySelectorAll('button:not(.lesson-locator-pin)')) pin.remove();
         locatorPin.classList.remove('is-found');
+        locatorPin.setAttribute('aria-label','Find the Philippines on the map');
         locatorFeedback.textContent = '';
         const number = islandSceneNumber(id);
         mapFrame.classList.toggle('is-interactive-map', number === 3);
@@ -222,11 +224,14 @@
     const review=document.createElement('details');review.className='lesson-field-notes';review.hidden=true;
     const back = document.createElement('button');
     const next = document.createElement('button');
+    const guidance = document.createElement('span');
+    guidance.className = 'lesson-next-hint';
+    guidance.setAttribute('aria-hidden','true');
     back.type = next.type = 'button';
     back.className = 'text-button';
     next.className = 'begin-mission-button';
     back.textContent = 'Back';
-    flow.append(back,next);
+    flow.append(back,guidance,next);
     const footer = document.createElement('footer');
     footer.className = 'lesson-scene-footer';
     footer.append(tip.closest('.mission-bayani'), flow);
@@ -239,17 +244,36 @@
         const heading=document.createElement('h3');heading.textContent=title;
         const paragraph=document.createElement('p');paragraph.textContent=text;section.append(heading,paragraph);return section;
     }
+    function mountOptionalTask(host,teaching) {
+        if (teaching.sceneNumber!==3) return null;
+        try {
+            const task=window.LakbayFieldTasks?.create?.(teaching.missionId,teaching.sceneNumber);
+            if (!task) return null;
+            const title=task.querySelector('#field-task-title')?.textContent?.trim();
+            host.append(task);
+            if (title) host.dataset.nextLabel=title;
+            return task;
+        } catch (error) {
+            console.warn('Optional story activity unavailable',error);
+            return null;
+        }
+    }
     function prepareTeaching(teaching={}) {
         readingHelp.after(goal);
         goal.replaceChildren();const goalText=teaching.goal||teaching.goals?.[0];goal.hidden=!goalText;
         if(!goal.hidden){
-            const label=document.createElement('strong');label.textContent='Your lesson goal';const text=document.createElement('p');text.textContent=goalText;goal.append(label,text);
-            if(teaching.goals?.length>1){
-                const all=document.createElement('details');all.className='lesson-goal-details';const summary=document.createElement('summary');summary.textContent='All lesson goals';const list=document.createElement('ul');
-                for(const item of teaching.goals){const entry=document.createElement('li');entry.textContent=item;list.append(entry);}all.append(summary,list);goal.append(all);
+            const goals = [...new Set([goalText, ...(teaching.goals || [])].filter(Boolean))];
+            const disclosure = document.createElement('details');
+            disclosure.className = 'lesson-goal-details';
+            const summary = document.createElement('summary');
+            summary.textContent = 'What will I learn?';
+            const list = document.createElement('ul');
+            for (const item of goals) {
+                const entry = document.createElement('li');
+                entry.textContent = item;
+                list.append(entry);
             }
-            const disclosure=document.createElement('details');const summary=document.createElement('summary');
-            summary.textContent='Lesson goals';disclosure.append(summary,...goal.children);
+            disclosure.append(summary, list);
             goal.append(disclosure);
         }
         understanding.replaceChildren();
@@ -261,9 +285,12 @@
         };
         const overview=document.createElement('div');
         overview.className='lesson-idea-overview';
-        if(help?.explanation)addExplanation(overview,'The key idea',help.explanation,'lesson-key-idea');
-        if(typeof help?.example==='string'&&help.example.trim())addExplanation(overview,'Worked example',help.example,'lesson-example');
+        const hasIdea = typeof help?.explanation === 'string' && Boolean(help.explanation.trim());
+        if (hasIdea) addExplanation(overview,'The key idea',help.explanation,'lesson-key-idea');
+        if(typeof help?.example==='string'&&help.example.trim())addExplanation(overview,'See it in an example',help.example,'lesson-example');
         if(overview.childElementCount)understanding.append(overview);
+        understanding.dataset.nextLabel = hasIdea ? 'The key idea' : overview.childElementCount ? 'Example' : 'Scene notes';
+        const task = mountOptionalTask(understanding,teaching);
         const companion = document.createElement('details');
         companion.className = 'lesson-bayani-help';
         const companionTitle = document.createElement('summary');
@@ -272,7 +299,6 @@
         portrait.alt = '';
         portrait.width = 40;
         portrait.height = 42;
-        companionTitle.append(portrait, document.createTextNode('Help from Bayani'));
         companion.append(companionTitle);
         if(Array.isArray(help?.vocabulary)){
             const glossary=document.createElement('section');
@@ -297,12 +323,22 @@
             clue.className = 'lesson-bayani-clue';
             companion.append(clue);
         }
-        if (companion.children.length > 1) understanding.append(companion);
+        if (companion.children.length > 1) {
+            const words = companion.querySelectorAll('dt').length;
+            const hasHint = Boolean(companion.querySelector('.lesson-bayani-clue'));
+            const detail = document.createElement('span');
+            detail.className = 'bayani-help-label';
+            const preview = document.createElement('small');
+            preview.textContent = [words ? words + (words === 1 ? ' word explained' : ' words explained') : '', hasHint ? 'A clue to look for' : ''].filter(Boolean).join(' · ');
+            detail.append('Help from Bayani',preview);
+            companionTitle.replaceChildren(portrait,detail);
+            understanding.append(companion);
+        }
         // Keep authored discoveries, terms and insights together instead of separate pages.
         const notes=document.createElement('details');notes.className='lesson-review';const notesLabel=document.createElement('summary');notesLabel.textContent='Read the scene notes';notes.append(notesLabel);
-        for(const node of supporting){node.classList.remove('lesson-shelved');(help?.explanation?notes:understanding).append(node);}
-        if(help?.explanation&&supporting.some(node=>!node.hidden))understanding.append(notes);
-        understanding.hidden=!help?.explanation&&!supporting.some(node=>!node.hidden);
+        for(const node of supporting){node.classList.remove('lesson-shelved');(hasIdea?notes:understanding).append(node);}
+        if(hasIdea&&supporting.some(node=>!node.hidden))understanding.append(notes);
+        understanding.hidden=!task && !overview.childElementCount && !supporting.some(node=>!node.hidden);
         review.replaceChildren();review.open=false;
         const summary=document.createElement('summary');
         const icon=document.createElement('span');
@@ -313,7 +349,7 @@
         summary.append(icon,title);
         const pages=document.createElement('div');
         pages.className='lesson-field-pages';
-        if(help?.explanation)addExplanation(pages,'The key idea',help.explanation,'lesson-field-key');
+        if(hasIdea)addExplanation(pages,'The key idea',help.explanation,'lesson-field-key');
         if(typeof help?.example==='string'&&help.example.trim())addExplanation(pages,'Worked example',help.example,'lesson-field-example');
         if(teaching.content)addExplanation(pages,'Story notes',teaching.content,'lesson-field-story');
         for (const page of pages.children) page.classList.replace('lesson-explanation', 'lesson-field-page');
@@ -421,7 +457,18 @@
         next.disabled = pending;
         const moreReading = isRead && !reading.expanded && reading.index < reading.total-1;
         const nextId=units[index+1];
-        next.textContent = !pending && !moreReading && !nextId && state.lastScene ? 'Finish Lesson' : 'Next';
+        const nextLabel = moreReading || nextId ? 'Next page' : state.lastScene ? 'Finish lesson' : 'Next scene';
+        next.textContent = nextLabel;
+        const destinations = {lessonUnderstanding:understanding.dataset.nextLabel, storyExplore:'Explore clues',
+            storyClueHunt:'Clue hunt', storyTradeActivity:'Trade activity', storyRouteActivity:'Route activity',
+            storyExhibitActivity:'Exhibit', storyDecision:'Make a choice', storyQuickCheck:'Quick check'};
+        const hint = !pending && !moreReading && destinations[nextId];
+        if (guidance.hidden !== !hint) guidance.hidden = !hint;
+        if (hint && guidance.textContent !== 'Up next · ' + hint) guidance.textContent = 'Up next · ' + hint;
+        if (hint) next.setAttribute('aria-label',nextLabel + ' · ' + hint);
+        else next.removeAttribute('aria-label');
+        if (pending) next.setAttribute('aria-describedby', 'missionBayaniTip');
+        else next.removeAttribute('aria-describedby');
         const firstStep = index <= 0 && (!isRead || reading.expanded || reading.index === 0);
         const hideBack = firstStep && document.getElementById('previousStoryButton').disabled;
         if (back.hidden !== hideBack) back.hidden = hideBack;
@@ -466,8 +513,8 @@
         storyText.focus({preventScroll:true});
         storyText.scrollIntoView({block:'nearest',behavior:'instant'});
     }
-    next.addEventListener('click',()=>{
-        if(next.disabled)return;
+    next.addEventListener('click',event=>{
+        if(next.disabled || event.detail > 1)return;
         if(activeId==='storyText' && !reading.expanded && reading.index<reading.total-1){
             moveReading('next');return;
         }
@@ -476,7 +523,8 @@
         else if(!document.getElementById('continueStoryButton').disabled)document.getElementById('continueStoryButton').click();
         else if(state.targetId)move(state.targetId);
     });
-    back.addEventListener('click',()=>{
+    back.addEventListener('click',event=>{
+        if(back.disabled || event.detail > 1)return;
         if(activeId==='storyText'&&!reading.expanded&&reading.index>0){
             moveReading('back');return;
         }
@@ -494,7 +542,12 @@
             prepareTeaching(state.teaching);
             renderIslandPilot(sceneId);
             activeId = state.startAtEvidence && !understanding.hidden ? 'lessonUnderstanding' : 'storyText';
-            if (savedPage && ids.includes(savedPage.section)) activeId = savedPage.section;
+            if (savedPage && ids.includes(savedPage.section)) {
+                const pages = available();
+                const requested = pages.indexOf(savedPage.section);
+                const pending = pages.findIndex(id => state.completed?.[id] === false);
+                if (requested >= 0) activeId = pages[pending >= 0 && pending < requested ? pending : requested];
+            }
             savedPage = null;
             card.querySelector('.lesson-review-bookmark')?.remove();
             if (state.reviewBookmark) {
@@ -526,7 +579,7 @@
     },true);
     const feedbackSelector = '#storyAiExplainResponse, #storyClueHuntFeedback, #storyDecisionFeedback, #quickCheckFeedback, .lesson-map-coaching, .trade-plan-feedback';
     new MutationObserver(records=>{
-        if(records.some(record=>!record.target.closest('.lesson-flow, .story-beat-toolbar, .mission-bayani')))schedule();
+        if(records.some(record=>!record.target.closest('.lesson-flow, .story-beat-toolbar, .mission-bayani, .field-task')))schedule();
         const feedback = new Set(records.map(record=>record.target.closest(feedbackSelector)));
         for (const panel of feedback) {
             if (panel && !panel.closest('[hidden]') && panel.textContent.trim()) animateArrival(panel);

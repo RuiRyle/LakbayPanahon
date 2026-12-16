@@ -214,6 +214,15 @@ body .system-composer footer button[type="submit"] {
     font-weight: 750; min-height: 44px; padding: 9px 14px; border-radius: 10px;
 }
 .student-notification-footer button:only-child, .student-notification-footer a[hidden] + button:last-child { margin-inline-start: auto; }
+/* Dashboard margin resets override the browser's native dialog centering. */
+body dialog:is(.system-composer,.notice-reader)[open] {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    box-sizing: border-box;
+    height: fit-content;
+    text-align: left;
+}
 body dialog.system-composer {
     width: min(94vw, 540px); max-height: 90dvh; padding: 0; border: 1px solid #748884;
     border-radius: 20px; background: #112b3d; color: #f4f8fa; box-shadow: 0 20px 70px #06142199;
@@ -258,3 +267,237 @@ body .system-composer .system-preview p.system-body { margin: 0; }
 }
 .student-notifications :is(.name-notifications,.admin-notification-queue) .student-notification-link { grid-template-columns:minmax(0,1fr) 8px; align-items:center; overflow-wrap:anywhere }
 .student-notifications .name-notifications:not([hidden]) { display:grid; gap:8px; padding:12px }
+
+/* Announcement date picker */
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-field {display:grid;gap:7px;min-width:0;font-weight:650;font-size:.93rem}
+body :is(.system-composer,.lp-date-host,#assignmentForm) button.nc-trigger {
+    display:flex;align-items:center;gap:11px;width:100%;padding:13px 15px;text-align:left;
+    border:1px solid #557787;border-radius:12px;background:#0d2639;color:#f0f7fa;box-shadow:none;font:inherit
+}
+.nc-trigger svg {width:21px;height:21px;flex:none;stroke:#ffdb95;stroke-width:1.7;fill:none;stroke-linecap:round}
+.nc-trigger:after {content:"";width:7px;height:7px;border:solid #ffdb95;border-width:0 2px 2px 0;transform:rotate(45deg);margin-left:auto}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-trigger:hover {background:#193d4b;border-color:#d9bc79}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .notice-calendar {
+    width:min(94vw,416px);max-width:none;max-height:94dvh;overflow:auto;margin:auto;padding:0;
+    border:1px solid #819287;border-radius:21px;background:#102c40;color:#edf7fb;
+    box-shadow:0 24px 80px #020f1cc9;font:inherit;color-scheme:dark
+}
+.notice-calendar::backdrop {background:#03131fd1;backdrop-filter:blur(4px)}
+.notice-calendar .nc-sky {
+    padding:18px 22px;background:linear-gradient(90deg,#164044 12%,#133447de 52%,#10283833),url('../assets/brand/administration-landscape.svg') right 60%/77% auto no-repeat;
+    border-bottom:1px solid #bea46c77
+}
+.notice-calendar .nc-sky span {color:#ffdf9c;letter-spacing:.13em;font-size:.72rem;font-weight:800}
+body .notice-calendar .nc-sky h3 {margin:3px 0 0;font:700 1.38rem/1.25 Georgia,serif;color:#fff5dc}
+.nc-main {padding:clamp(10px,4vw,20px)}
+.nc-month,.nc-time,.nc-actions {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.nc-month strong {font:700 1.2rem Georgia,serif}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .notice-calendar button {
+    min-width:0;min-height:0;height:40px;padding:0 10px;color:#eef7fa;background:#193e50;
+    border:1px solid #48697a;border-radius:11px;font:700 .93rem/1 system-ui;box-shadow:none;cursor:pointer;transform:none
+}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-month button {width:40px;color:#ffdc93;font-size:1.5rem}
+.nc-days,.nc-week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.nc-week {margin:14px 0 6px;color:#a6d9cf;font-size:.8rem;font-weight:700}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-days button {padding:0;background:transparent;border-color:transparent;font-variant-numeric:tabular-nums}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-days button[aria-current=date] {border-color:#72caba;color:#a3efda}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .notice-calendar button:enabled:hover {background:#295466;border-color:#77b4b2}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-days button[aria-pressed=true],body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-actions button:last-child {
+    background:linear-gradient(120deg,#ffe8ac,#efbf69);border-color:#ffdf97;color:#112e40;box-shadow:0 3px 10px #0b182959
+}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .notice-calendar button:disabled {opacity:.38;cursor:default}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-time {justify-content:center;flex-wrap:wrap;border-top:1px solid #36596b;margin-top:12px;padding-top:12px}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-time b {margin-right:auto;font-size:.9rem}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-time select {width:auto;padding:8px 5px;min-height:40px;font-size:.96rem}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-choice {color:#b3e4da;text-align:center;font-size:.88rem;margin:13px 0}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-actions {justify-content:flex-end;flex-wrap:wrap}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-actions button:first-child {margin-right:auto;color:#ffdc93;background:transparent;border-color:transparent}
+body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-actions button:last-child {padding-inline:18px}
+@media(max-width:400px){
+ body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-actions button {font-size:.84rem;padding-inline:8px}
+ body :is(.system-composer,.lp-date-host,#assignmentForm) .nc-days button {height:36px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) .notice-calendar[open] {animation:notification-open .22s ease-out}
+ body:not(.lakbay-reduce-motion) .notice-calendar button {transition:background-color .15s,border-color .15s}
+}
+
+.lp-date-host [hidden] {display:none!important}
+.lp-date-host :focus-visible,#assignmentForm .nc-trigger:focus-visible {outline:2px solid #ffdf94;outline-offset:2px}
+body #assignmentForm .nc-trigger {grid-column:1/-1;min-width:0;white-space:normal;line-height:1.45}
+body #assignmentForm .nc-trigger:disabled {opacity:.6;cursor:default}
+body #assignmentForm input[name=dueDate][hidden] {display:none!important}
+
+/* Admin announcement editor */
+body dialog.system-composer {width:min(94vw,680px);max-height:94dvh;overflow:hidden;border:1px solid #688985;border-radius:22px}
+body dialog.system-composer>form {display:flex;flex-direction:column;max-height:calc(94dvh - 2px)}
+body .system-composer form>header {
+ display:flex;align-items:center;gap:15px;padding:21px 26px;
+ background:linear-gradient(105deg,#20504e,#152f42e8 65%,#132e42af),url('../assets/brand/administration-landscape.svg') right 55%/55% auto no-repeat
+}
+body .system-composer form svg {fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px;flex:none}
+body .system-composer form>header>svg {color:#ffdb92;background:#ffda9115;border:1px solid #e2bf706e;border-radius:15px;padding:11px;width:50px;height:50px}
+body .system-composer header h2 {font-size:clamp(1.27rem,4vw,1.75rem);margin:3px 0 0}
+body .system-composer header .compose-step {color:#ffdf9c;font-size:.8rem;letter-spacing:.07em;text-transform:uppercase}
+body .system-composer button.compose-close {display:grid;place-items:center;flex:none;margin-left:auto;width:40px;height:40px;min-height:0;padding:0;background:#0a2338aa;color:#edf7fa;border:1px solid #87a7b577;border-radius:12px;box-shadow:none}
+body .system-composer button.compose-close:hover {background:#214959}
+.compose-scroll {min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#517483 #10293a}
+body .system-composer .compose-scroll fieldset {gap:15px;padding:21px 26px;margin:0}
+.compose-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body .system-composer .compose-scroll :is(label,.nc-field) {min-width:0;gap:6px}
+body .system-composer .compose-scroll label>span {display:flex;align-items:center;justify-content:space-between}
+body .system-composer .compose-scroll small {font-size:.79rem;margin:0;color:#afc9d6;font-weight:500;font-variant-numeric:tabular-nums}
+body .system-composer .compose-scroll :is(input,textarea,select,.nc-trigger) {border-color:#476b7c;background-color:#0b2234;padding:10px 12px;font-size:.96rem;min-height:46px}
+body .system-composer .compose-scroll select {appearance:none;padding-right:35px;cursor:pointer}
+body .system-composer .compose-scroll label:has(select) {position:relative}
+body .system-composer .compose-scroll label:has(select)::after {
+ content:"";pointer-events:none;position:absolute;right:16px;bottom:21px;width:8px;height:8px;
+ border:solid #ffda91;border-width:0 2px 2px 0;transform:rotate(45deg)
+}
+body .system-composer .compose-scroll :is(input,textarea,select,.nc-trigger):hover {border-color:#8bb5bb}
+body .system-composer .compose-scroll .nc-trigger {font-weight:500;gap:9px;line-height:1.4}
+.compose-delivery {background:linear-gradient(115deg,#193f49,#153346);padding:16px;border:1px solid #416779;border-radius:16px}
+body .system-composer .compose-delivery h3 {display:flex;align-items:center;gap:9px;color:#ffdf9c;font:700 1.06rem/1.3 var(--lp-font-ui,system-ui);margin:0 0 14px}
+.compose-delivery h3 span {margin-left:auto;font-size:.8rem;color:#ade0d6;font-weight:600}
+
+.compose-delivery .nc-field:not([hidden])+.nc-field {grid-column:1/-1}
+body .system-composer .compose-hint {margin:10px 0 0;font-size:.84rem;line-height:1.5;color:#bdd5df}
+body .system-composer form>footer {background:#102839;padding:15px 26px;flex-wrap:nowrap}
+body .system-composer form>footer button {font-size:.95rem;min-height:46px;padding:10px 18px;border-radius:12px;box-shadow:none}
+body .system-composer form>footer button[type=submit] {background:linear-gradient(115deg,#ffe4a7,#f3c679);color:#102938}
+body .system-composer .system-preview {padding:22px;border-radius:16px;background:linear-gradient(130deg,#1c424c,#122e42);border-color:#507686}
+body .system-composer .system-preview .system-kind {display:inline-block;border-radius:24px;background:#ffdc8a12;color:#ffdf9c;border:1px solid #f8d37c61;padding:4px 11px}
+body .system-composer .system-preview h3 {margin-top:14px;font:700 1.5rem/1.25 Georgia,serif}
+.system-preview dl {margin:20px 0 0;border-top:1px solid #4f7180;padding-top:10px}
+.system-preview dl div {display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:.92rem}
+.system-preview dt {color:#bfdae3;flex:none}
+.system-preview dd {margin:0;text-align:right;font-weight:650}
+body .system-composer .system-form-status {margin:0;padding:10px 22px}
+@media(max-width:580px){
+ body .system-composer form>header,body .system-composer .compose-scroll fieldset,body .system-composer form>footer {padding:14px 16px;gap:11px}
+ body .system-composer form>header>svg {display:none}
+ body .system-composer .compose-pair {grid-template-columns:minmax(0,1fr);gap:11px}
+ body .system-composer .compose-delivery {padding:12px}
+ body .system-composer form>footer button {padding:9px 11px;font-size:.88rem;white-space:normal}
+ body .system-composer form>footer button[type=submit] {flex:1}
+ body .system-composer .system-preview {margin:14px;padding:16px}
+ body .system-composer .compose-scroll :is(input,select,textarea) {font-size:1rem}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) .system-composer :is(.system-preview,.compose-delivery .nc-field:not([hidden])) {animation:notification-open .22s ease-out}
+}
+@media(forced-colors:active){body .system-composer .compose-scroll select {appearance:auto}body .system-composer .compose-scroll label:has(select)::after{content:none}}
+
+body .system-composer .compose-timing {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body .system-composer .compose-timing label {display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;padding:10px;background:#102a3c;color:#cfdfeb;border:1px solid #527181;border-radius:11px;min-height:44px}
+body .system-composer .compose-timing label:has(:checked) {color:#ffdf9c;background:#32494a;border-color:#e3be77}
+body .system-composer .compose-timing input[type=radio] {appearance:auto;accent-color:#ffda91;width:17px;height:17px;min-height:0;padding:0;margin:0;flex:none}
+body .system-composer .compose-when {font-size:.9rem;line-height:1.45;color:#daedf5;margin:10px 0 14px}
+body .system-composer .compose-delivery .nc-field:not([hidden])+.nc-field {grid-column:auto}
+body .system-composer .compose-delivery .nc-field[hidden]+.nc-field {grid-column:1/-1}
+body .system-composer .system-preview dd {overflow-wrap:anywhere}
+@media(max-width:420px){
+ body .system-composer form:has(.system-preview:not([hidden])) footer {display:grid;grid-template-columns:auto minmax(0,1fr)}
+}
+
+/* Keep navigation and final delivery visibly distinct. */
+.system-composer .compose-progress {height:3px;flex:none;background:#335367}
+.system-composer .compose-progress::before {content:"";display:block;height:100%;background:linear-gradient(90deg,#eebe6b,#ffe4a5);width:50%}
+.system-composer [data-step=review] .compose-progress::before {width:100%}
+body .system-composer .system-preview:focus {outline:none}
+body .system-composer form>footer button {display:inline-flex;align-items:center;justify-content:center;gap:10px;line-height:1.3;cursor:pointer}
+body .system-composer form>footer button[type=submit] {min-width:clamp(135px,36vw,184px);font-weight:750}
+body .system-composer form[data-step=write]>footer button[type=submit]::after,
+body .system-composer form[data-step=review]>footer button[type=button]::before {
+ content:"";width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);flex:none
+}
+body .system-composer form[data-step=review]>footer button[type=button]::before {transform:rotate(-135deg)}
+body .system-composer form>footer button[type=submit]:enabled:hover {background:#ffe5aa;box-shadow:0 3px 14px #ffd88624}
+body .system-composer form>footer button:disabled {opacity:.65;cursor:wait}
+body .system-composer form[data-step=review] .system-preview dl div {align-items:baseline;gap:16px;padding:8px 0}
+body .system-composer form[data-step=review] .system-preview dd {color:#fff2d6}
+@media(max-width:380px){
+ body .system-composer form[data-step=review]>footer {grid-template-columns:1fr;gap:8px}
+ body .system-composer form[data-step=review]>footer button {width:100%}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) .system-composer .compose-progress::before {transition:width .28s ease-out}
+ body:not(.lakbay-reduce-motion) .system-composer form>footer button:enabled {transition:box-shadow .18s,background-color .18s}
+}
+body dialog.system-composer>form {gap:0}
+
+/* Shared announcement reader */
+body .student-notifications button.system-summary {
+ width:100%;min-width:0;border:0;box-shadow:none;white-space:normal;line-height:1.4;
+ background:transparent;color:inherit;font-weight:400;transform:none
+}
+body .student-notifications button.system-summary::after {transform:translateY(-50%) rotate(-45deg)}
+body .student-notifications button.system-summary:is(:hover,:focus-visible){background:#ffffff08;box-shadow:inset 0 0 0 2px #d7bb7d}
+body dialog.notice-reader {
+ width:min(680px,calc(100% - 32px));max-width:none;max-height:min(90dvh,calc(100dvh - 28px));overflow:hidden;padding:0;
+ border:1px solid #668984;border-radius:22px;background:#102a3d;color:#eef7fb;
+ box-shadow:0 24px 86px #020e1caa;font:400 1rem/1.55 var(--lp-font-ui,system-ui);color-scheme:dark
+}
+body dialog.notice-reader[open] {display:flex;flex-direction:column;gap:0}
+body:has(.notice-reader[open]) {overflow:hidden}
+.notice-reader::backdrop {background:#031522c9;backdrop-filter:blur(5px)}
+body .notice-reader>header,body .notice-reader>footer {
+ display:flex;align-items:center;gap:14px;flex:none;padding:16px clamp(20px,4vw,32px);
+ justify-content:space-between;border:0;background:#112f42
+}
+body .notice-reader>header {
+ background:linear-gradient(100deg,#174a4b 4%,#113447ed 39%,#10283d35 90%),url('../assets/landing/hero-coastal-dawn.webp') center 48%/cover;
+    padding-block:22px;
+ border-bottom:1px solid #5b8083;color:#ffe3a5
+}
+.notice-reader>header div,.notice-reader .reader-meta {display:flex;align-items:center;gap:12px;font-weight:750;overflow-wrap:anywhere}
+.notice-reader svg {width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+body .notice-reader header button {display:grid;place-items:center;padding:0;width:44px;height:44px;min-height:0;flex:none;border-radius:12px;background:#0b2639e6;border:1px solid #799498;color:white;box-shadow:none}
+.notice-reader .reader-content {overflow:auto;overscroll-behavior:contain;padding:clamp(20px,4vw,32px);scrollbar-color:#577987 #112d40;min-height:0;overflow-wrap:anywhere}
+.notice-reader .reader-content:focus {outline:none}
+.notice-reader .reader-meta {flex-wrap:wrap;gap:8px 14px;color:#c3d8e5;font-size:.85rem;font-weight:500}
+.notice-reader .reader-meta span {border-radius:24px;background:#1b4347;border:1px solid #40736c;color:#ace8d2;padding:4px 12px;font-weight:700}
+body .notice-reader article {margin:0;padding:0;background:none;border:none}
+body .notice-reader article+article {border-top:1px solid #486878;margin-top:25px;padding-top:25px}
+body .notice-reader article h2 {text-wrap:balance;margin:14px 0 8px;color:#fff4de;font:700 clamp(1.45rem,4vw,1.9rem)/1.3 var(--workspace-serif,Georgia,serif)}
+body .notice-reader article p {margin:20px 0 0;padding-top:20px;border-top:1px solid #52778c80;white-space:pre-wrap;color:#f0f6fa;font:400 1.08rem/1.7 var(--lp-font-ui,system-ui)}
+body .notice-reader>footer {justify-content:flex-end;flex-wrap:wrap;border-top:1px solid #3e626f}
+body .notice-reader footer :is(button,a) {border-radius:12px;min-height:46px;padding:11px 17px;background:linear-gradient(110deg,#ffe4a9,#ecc174);border:1px solid #f1cd81;color:#102b3c;font:700 .95rem/1.35 var(--lp-font-ui,system-ui);text-decoration:none;text-align:center;box-shadow:none;box-sizing:border-box}
+body .notice-reader footer .reader-extra {margin-right:auto;color:#cde7f3;border-color:#597e90;background:#102a3d}
+body .notice-reader footer button.reader-extra {border-color:transparent;background:none;color:#ffc2ae;font-size:.89rem;padding-inline:4px}
+body .notice-reader footer button.reader-extra:hover {text-decoration:underline;text-underline-offset:4px}
+body .notice-reader .reader-error {color:#ffc2ae}
+body .notice-reader>header div>svg {width:44px;height:44px;padding:9px;box-sizing:border-box;border:1px solid #ffda9177;background:#ffda911a;border-radius:14px}
+body .notice-reader>header div {font-size:1.08rem;line-height:1.35;color:#fff3d5;min-width:0}
+body .notice-reader>header span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+body .notice-reader .reader-track {height:3px;flex:none;background:#2a4b5b;overflow:hidden}
+body .notice-reader .reader-track[hidden] {display:none}
+body .notice-reader .reader-track i {display:block;height:100%;background:linear-gradient(90deg,#7ed7c0,#ffe1a0);transform-origin:left}
+body .notice-reader .reader-content {background:linear-gradient(145deg,#183949,#10283c 60%);scrollbar-width:thin}
+body .notice-reader .reader-date {display:block;font-size:.93rem;color:#c4dce7;font-variant-numeric:tabular-nums}
+body .notice-reader .reader-index {margin-left:auto;color:#b3cedb;font-weight:600}
+body .notice-reader article:is([data-kind=important],[data-kind=maintenance]) .reader-meta span {color:#ffe0a4;border-color:#977e51;background:#433e32}
+body .notice-reader article[data-kind=class] .reader-meta span {color:#bbdcff;border-color:#4876a0;background:#1a3953}
+body .notice-reader footer .reader-done {min-width:116px;display:inline-flex;align-items:center;justify-content:center;gap:9px}
+body .notice-reader .reader-done svg {width:18px;height:18px}
+body .notice-reader .reader-content:focus-visible {outline:2px solid #80c5bb;outline-offset:-2px;border-radius:6px}
+@media(max-width:520px){
+ body .notice-reader>header {padding-block:15px}
+ body .notice-reader>footer {gap:4px}
+ body .notice-reader footer button.reader-extra {min-height:40px;padding-block:6px}
+ body .notice-reader article p {margin-top:15px;padding-top:15px;line-height:1.65;font-size:1.04rem}
+}
+@media(max-height:480px){
+ body .notice-reader>header,body .notice-reader>footer {padding-block:7px}
+ body .notice-reader>footer {flex-direction:row;gap:6px;flex-wrap:nowrap}
+ body .notice-reader footer :is(button,a) {font-size:.84rem;padding:6px 9px}
+}
+body .notice-reader :is(button,a):focus-visible {outline:3px solid #ffe5a5;outline-offset:3px}
+body .notice-reader :is(button,a):hover {filter:brightness(1.15)}
+@media(max-width:520px) and (min-height:481px){
+ body .notice-reader>footer {gap:9px;flex-direction:column;align-items:stretch;padding-block:12px}
+ body .notice-reader footer .reader-extra {margin:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) .notice-reader[open] {animation:notification-open .2s ease-out}
+}

@@ -10,7 +10,9 @@ export function assignmentReadiness(path,assignment){
 }
 export function buildJourneyPath({userId,eras,chapters,missions,challenges,chapterProgress,missionProgress}) {
     const completedChapters = new Set(chapterProgress.filter(p=>p.userId===userId&&p.completed===true).map(p=>p.chapterId));
-    const completedMissions = new Set(missionProgress.filter(p=>p.userId===userId&&p.completed===true).map(p=>p.missionId));
+    const chaptersByMission = new Map(missions.map(row=>[row.id,row.chapterId]));
+    const completedMissions = new Set(missionProgress.filter(p=>p.userId===userId&&p.completed===true &&
+        (p.chapterId==null || p.chapterId===chaptersByMission.get(p.missionId))).map(p=>p.missionId));
     const groups = pathOrder(eras.filter(era=>era.status==='active')).map(era=>({...era,chapters:[]}));
     if(chapters.some(c=>c.status==='active'&&!c.eraId))groups.push({id:null,title:'Learning chapters',chapters:[]});
     for(const era of groups) {

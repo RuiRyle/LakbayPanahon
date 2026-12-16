@@ -1,8 +1,8 @@
-const {teacherBillingSandbox,sandboxAccessUntil,nextMonth}=require('./teacher-billing-sandbox');
+const {teacherBillingSandbox,sandboxAccessUntil}=require('./teacher-billing-sandbox');
 const {teacherXenditTest}=require('./teacher-xendit-test');
 const {approvedTeacherName}=require('./approved-teacher-name');
 
-function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, sandboxEnabled=false, hostedTestEnabled=false, xenditTestKey}) {
+function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, hostedTestEnabled=false, xenditTestKey}) {
     const reject = (message, code = 'failed-precondition', details) => { throw new HttpsError(code, message, details); };
     const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
     const validStamp = stamp => Number.isSafeInteger(stamp?.seconds) && Number.isInteger(stamp?.nanoseconds) && stamp.nanoseconds >= 0 && stamp.nanoseconds < 1000000000;
@@ -20,16 +20,16 @@ function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, san
             checkoutOrigin:sandboxEnabled?'http://127.0.0.1:4173':'https://lakbaypanahon.web.app'}) : null;
     const testerRef = uid => db.doc(`teacherCheckoutTesters/${uid}`);
 
-    async function listSubscriptions(actorId, {source, cursor = null}) {
-        if (!['test','pilot'].includes(source) || (cursor !== null && !validId(cursor))) {
+    async function listSubscriptions(actorId, {source, cursor = null, report = false}) {
+        if (source !== 'test' || (cursor !== null && !validId(cursor))) {
             reject('Choose a valid subscription list.', 'invalid-argument');
         }
         const actor = (await db.doc(`users/${actorId}`).get()).data();
         if (actor?.role !== 'admin' || actor.status !== 'active') reject('An active administrator account is required.', 'permission-denied');
-        if (source === 'test' && !sandbox && !xendit) return {rows:[], nextCursor:null, available:false};
+        if (!sandbox && !xendit) return {rows:[], nextCursor:null, available:false};
 
         const pageSize = 15;
-        const records = db.collection(source === 'test' ? 'teacherSandboxSubscriptions' : 'teacherPlans').orderBy('__name__');
+        const records = db.collection('teacherSandboxSubscriptions').orderBy('__name__');
         const snapshot = await (cursor ? records.startAfter(cursor) : records).limit(pageSize + 1).get();
         const page = snapshot.docs.slice(0, pageSize);
         const [profiles,applications] = await Promise.all([
@@ -48,78 +48,43 @@ function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, san
                 email:profile?.email || '',
                 hasAccount:profile?.role === 'teacher'
             };
-            if (source === 'pilot') return {...account, periodEnd:data.expiresAt?.toMillis() ?? null};
+            if(report===true){
+                account.payments=[];
+                account.periodStart=Number.isFinite(data.periodStart)?data.periodStart:null;
+            }
+            const paidCycles = new Set();
+            const totals = {amount:0, paid:0, failed:0};
             const history = (Array.isArray(data.history) ? data.history : [])
                 .filter(entry => ['paid','failed'].includes(entry?.status) && Number.isFinite(entry.at) && Number.isSafeInteger(entry.amount))
+                .sort((a,b) => b.at - a.at)
+                .map(entry => {
+                    if (entry.source === 'xendit' && entry.cycleKey && entry.amount >= 0) {
+                        if(report===true && (entry.status==='failed'||!paidCycles.has(entry.cycleKey))){
+                            const {status,kind,amount,at,scheduled,key}=entry;
+                            account.payments.push({status,kind:kind==='renewal'?'renewal':'initial',amount,at,
+                                scheduled:scheduled===true,reference:typeof key==='string'?key:''});
+                        }
+                        if (entry.status === 'failed') totals.failed++;
+                        else if (!paidCycles.has(entry.cycleKey)) {
+                            paidCycles.add(entry.cycleKey);
+                            totals.paid++;
+                            totals.amount += entry.amount;
+                        }
+                    }
+                    return entry;
+                })
                 .map(({status, kind, amount, at, scheduled}) => ({status,kind:kind === 'renewal' ? 'renewal' : 'initial',amount,at,scheduled:scheduled === true}));
-            return {...account, state:data.state ?? null, periodEnd:data.periodEnd ?? null,
+            return {...account, totals, state:data.state ?? null, periodEnd:data.periodEnd ?? null,
                 provider:data.provider === 'xendit' ? 'Xendit Test' : data.provider === 'demo' ? 'Demo' : 'Billing sandbox', history};
         });
         return {rows, nextCursor:snapshot.size > pageSize ? page.at(-1).id : null, available:true};
-    }
-
-    function setPilot(actorId, {teacherId, endDate, expectedRevision}) {
-        if (!validId(teacherId) || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
-            reject('Reload the teacher’s plan before making changes.', 'invalid-argument');
-        }
-        let endMillis = null;
-        if (endDate !== null) {
-            if (typeof endDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) reject('Choose a valid pilot end date.', 'invalid-argument');
-            endMillis = Date.parse(`${endDate}T23:59:59.999+08:00`);
-            if (!Number.isFinite(endMillis) || new Date(endMillis + 8 * 3600000).toISOString().slice(0,10) !== endDate || endMillis <= Date.now()) {
-                reject('Choose a pilot end date that has not passed.', 'invalid-argument');
-            }
-        }
-
-        const planRef = db.doc(`teacherPlans/${teacherId}`);
-        const auditRef = db.collection('teacherPlanChanges').doc();
-        return db.runTransaction(async tx => {
-            const [configuration, actorDoc, teacherDoc, applicationDoc, planDoc] = await Promise.all([
-                tx.get(settings), tx.get(db.doc(`users/${actorId}`)), tx.get(db.doc(`users/${teacherId}`)),
-                tx.get(db.doc(`teacherApplications/${teacherId}`)), tx.get(planRef)
-            ]);
-            const actor = actorDoc.data(), teacher = teacherDoc.data(), application = applicationDoc.data(), plan = planDoc.data();
-            if (actor?.role !== 'admin' || actor.status !== 'active') reject('An active administrator account is required.', 'permission-denied');
-            if (configuration.data()?.enabled !== true) reject('Teacher plans are unavailable.');
-            if (teacher?.role !== 'teacher') reject('This account is unavailable.');
-            if (endMillis !== null && !isApprovedTeacher(teacher, application, teacher.email)) reject('Approve and activate this teacher before granting pilot access.');
-
-            const previous = plan?.expiresAt ?? null, revision = plan?.revision ?? 0;
-            if ((previous?.toMillis() ?? null) === endMillis) return {revision};
-            if (revision !== expectedRevision) reject('The plan changed. Reload the teacher’s plan before updating it.', 'aborted');
-            const expiresAt = endMillis === null ? null : timestampFromMillis(endMillis);
-            tx.set(planRef, {expiresAt, revision:revision+1, updatedBy:actorId, updatedAt:timestamp()});
-            tx.create(auditRef, {teacherId, actorId, previousExpiresAt:previous, expiresAt, createdAt:timestamp()});
-            return {revision:revision+1};
-        });
     }
 
     return async request => {
         const uid = request.auth?.uid;
         const {action, classId, studentId, requestedAt, section, description, status} = request.data ?? {};
         if (!uid) reject('Sign in to manage your classes.', 'unauthenticated');
-        if (action === 'activateDemoPlus') {
-            if (!hostedTestEnabled || Object.keys(request.data).length !== 1) reject('Demo activation is unavailable.');
-            const ref=db.doc(`teacherSandboxSubscriptions/${uid}`);
-            return db.runTransaction(async tx=>{
-                const [config,profile,application,pilot,snapshot]=await Promise.all([
-                    tx.get(settings),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`teacherApplications/${uid}`)),
-                    tx.get(db.doc(`teacherPlans/${uid}`)),tx.get(ref)
-                ]);
-                if(config.data()?.enabled!==true || config.data()?.publicTestCheckout!==true) reject('Subscriptions are unavailable.');
-                const identity=request.auth.token;
-                if(identity?.email_verified!==true || !isApprovedTeacher(profile.data(),application.data(),identity.email))
-                    reject('An approved teacher account is required.','permission-denied');
-                const previous=snapshot.data(), now=Date.now();
-                if(pilot.data()?.expiresAt?.toMillis()>now) reject('Plus is already active.');
-                if(['demo','xendit'].includes(previous?.provider)&&sandboxAccessUntil(previous,now))
-                    return {periodEnd:previous.periodEnd};
-                const periodEnd=nextMonth(now,new Date(now+8*3600000).getUTCDate());
-                const history=[{source:'demo',status:'paid',kind:'initial',at:now,amount:0},...(previous?.history??[])].slice(0,12);
-                tx.set(ref,{provider:'demo',state:'active',periodStart:now,periodEnd,history,revision:(previous?.revision??0)+1});
-                return {periodEnd};
-            });
-        }
+        if (action === 'activateDemoPlus') reject('Refresh My Plan to use the updated checkout.');
         if (action === 'xenditTestBilling') {
             if (!sandboxEnabled) {
                 if (!hostedTestEnabled) reject('Test checkout is temporarily unavailable.', 'unavailable');
@@ -132,7 +97,6 @@ function teacherPlanHandler({db, HttpsError, timestamp, timestampFromMillis, san
             return xendit(uid,request.auth.token,request.data);
         }
         if (action === 'sandboxBilling' && sandbox && !xendit) return sandbox(uid,request.auth.token,request.data);
-        if (action === 'setPilot') return setPilot(uid, request.data);
         if (action === 'listSubscriptions') return listSubscriptions(uid, request.data);
         if (!validId(classId) || !['create', 'setStatus', 'approve'].includes(action)) reject('Invalid classroom action.', 'invalid-argument');
 

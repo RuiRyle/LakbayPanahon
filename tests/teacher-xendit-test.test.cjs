@@ -76,6 +76,9 @@ test('hosted test checkout grants access only for a successful matching Xendit c
         payment_token_id:'private-token'};
     const paid={attempt_number:2,action_number:1,status:'SUCCEEDED',created:'2026-12-12T10:00:03Z',
         payment_id:'provider-payment-id'};
+    cycles=[{...cycle,attempt_details:[failed]}];
+    await handler(uid,identity,status);
+    assert.equal(subscription().history.filter(entry=>entry.status==='paid').length,1);
     cycles=[{...cycle,attempt_details:[failed,paid,{...paid,status:'PENDING',attempt_number:3}]}];
     await handler(uid,identity,status);
     const history=subscription().history;

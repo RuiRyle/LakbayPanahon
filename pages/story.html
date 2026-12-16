@@ -34,6 +34,7 @@
     <link rel="stylesheet" href="../css/learning-view.css">
     <link rel="stylesheet" href="../css/student-expedition-polish.css">
     <link rel="stylesheet" href="../css/story-scenes.css">
+    <link rel="stylesheet" href="../css/story-field-tasks.css">
 </head>
 
 
@@ -135,7 +136,7 @@
                 </a>
                 <a href="settings.html" class="nav-link settings-nav-link"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2M3 12h2m14 0h2M6 6l1.5 1.5m9 9L18 18M6 18l1.5-1.5m9-9L18 6"/></svg></span><span>Settings</span></a>
 
-            <a href="history-timeline.html" class="nav-link"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 3v18M5 6h14M5 12h10M5 18h14" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><span>Historical Timeline</span></a>
+
 </nav>
 
 
@@ -282,7 +283,7 @@
                     <section class="story-header"><span class="story-expedition-emblem" aria-hidden="true">&#10022;</span>
 
                         <span class="eyebrow">
-                            STORY MISSION
+                            Story mission
                         </span>
 
                         <h1 id="storyMissionTitle">
@@ -293,7 +294,11 @@
                             Chapter
                         </p>
 
-                    </section><div id="missionLearningCompass" class="mission-learning-compass" hidden></div>
+                    </section>
+                    <details class="story-question">
+                        <summary>What’s the big question?</summary>
+                        <div id="missionLearningCompass" class="mission-learning-compass" hidden></div>
+                    </details>
 
 
                     <!-- PROGRESS -->
@@ -311,7 +316,7 @@
 
 
                         <div class="story-meter-lane">
-                            <progress id="storyProgress" class="story-position-meter" aria-labelledby="sceneProgressText" max="1" value="1"></progress>
+                            <div class="scene-track"><progress id="storyProgress" class="story-position-meter" aria-labelledby="sceneProgressText" max="1" value="1"></progress><span id="sceneStops" aria-hidden="true"></span></div>
                             <span class="story-meter-finish" aria-hidden="true">&#10022;</span>
                         </div>
                         <div id="storyCheckpointStatus" class="story-checkpoint-status"></div>
@@ -335,6 +340,7 @@
                         aria-labelledby="sceneTitle"
                     >
                         <header class="lesson-scene-header">
+                            <div id="sceneCelebration" role="status" hidden></div>
                             <h2 id="sceneTitle">Your Journey Begins</h2>
                             <div id="storySceneContext" class="story-scene-context" aria-label="Historical setting" hidden></div>
                         </header>
@@ -428,7 +434,7 @@
 
         <div>
 
-            <h3>Explore the scene</h3>
+            <h3>Explore clues</h3>
 
         </div>
 
@@ -623,6 +629,7 @@
     </div>
 
 
+    <div class="decision-prompt">
     <!-- Situation -->
 
     <div
@@ -633,10 +640,11 @@
 
     <!-- Question -->
 
-    <p
-        id="storyDecisionQuestion"
+    <div id="decisionInstruction">Use the clues to choose one answer.</div>
+    <p id="storyDecisionQuestion"
         class="story-decision-question"
     ></p>
+    </div>
 
 
     <!-- Choices -->
@@ -645,7 +653,7 @@
         id="storyDecisionChoices"
         class="story-decision-choices"
         role="group"
-        aria-label="Historical decision choices"
+        aria-labelledby="storyDecisionQuestion" aria-describedby="storyDecisionSituation decisionInstruction"
     ></div>
 
 
@@ -654,6 +662,7 @@
     <div
         id="storyDecisionFeedback"
         class="story-decision-feedback"
+        aria-atomic="true"
         aria-live="polite"
         hidden
     >
@@ -830,10 +839,10 @@
                             <div>
                                 <span id="lessonFinishMission" class="lesson-finish-mission"></span>
                                 <h2 tabindex="-1">Lesson complete!</h2>
-                                <p>Use the clues from this lesson in your mission quiz.</p>
+                                <p>You explored every scene! Take your time and use the clues you found.</p>
                                 <ol class="mission-stage-markers" role="list" aria-label="Mission steps">
                                     <li aria-current="step">Lesson</li>
-                                    <li>Quiz</li>
+                                    <li>Quiz next</li>
                                     <li>Results</li>
                                 </ol>
                             </div>
@@ -842,18 +851,18 @@
                             <div id="lessonQuizBriefing" class="lesson-quiz-briefing" hidden></div>
                             <p id="lessonQuizRequirements" role="status" aria-live="polite"></p>
                             <div class="lesson-finish-actions">
-                                <button type="button" id="quizButton" class="begin-mission-button">Continue to Mission Quiz</button>
-                                <button id="reviewCompletedLesson" type="button" class="text-button">Revisit lesson</button>
+                                <button type="button" id="quizButton" class="begin-mission-button">Continue to Quiz</button>
                                 <button id="retryLessonQuizInfo" type="button" class="text-button" hidden>Retry quiz details</button>
+                                <button id="reviewCompletedLesson" type="button" class="text-button">Read lesson again</button>
                             </div>
                         </div>
                         <section class="lesson-finish-recap" aria-label="Your lesson recap">
-                            <h3>Review before the quiz</h3>
+                            <h3>Your field notes</h3>
                             <div id="lessonRecap"></div>
                         </section>
-                        <details class="lesson-finish-extras"><summary><span>Explore more</span><small>Optional adventures, at your own pace.</small></summary><div class="finish-extra-activities">
-                            <details id="missionApplication" class="mission-application" hidden><summary>Try a new example with Bayani (optional)</summary><div data-mission-application></div></details>
-                            <details id="missionDiscovery" class="discovery-panel" hidden><summary>Try a History Detective Case (optional)</summary><p>Examine clues, compare then and now, and explain what the evidence supports.</p><div data-discovery-activity></div></details>
+                        <details class="lesson-finish-extras"><summary><span class="note-symbol"><span class="interface-icon interface-icon--search" aria-hidden="true"></span></span><span>Bonus challenges<small>Optional · Play for practice before the quiz.</small></span></summary><div class="finish-extra-activities">
+                            <details id="missionApplication" class="mission-application" hidden><summary>Practice with Bayani</summary><div data-mission-application></div></details>
+                            <details id="missionDiscovery" class="discovery-panel" hidden><summary>Be a history detective</summary><p>Examine clues, compare then and now, and explain what the evidence supports.</p><div data-discovery-activity></div></details>
                         </div></details>
 
                     </section>
@@ -897,7 +906,8 @@
     <script src="../js/adventure-voice.js" defer></script>
     <script src="../js/story-reading-steps.js" defer></script>
     <script src="../js/lesson-image-viewer.js" defer></script>
-    <script src="../js/mission-quest.js?v=20261215-mascot" defer></script>
+    <script src="../js/story-field-tasks.js" defer></script>
+    <script src="../js/mission-quest.js?v=20261216-field" defer></script>
 <script type="module" src="../js/level-rewards.js"></script><script type="module" src="../js/mission-discovery.js"></script><script type="module" src="../js/mission-learning-companion.js"></script><script type="module" src="../js/learning-view.js"></script></body>
 
 </html>

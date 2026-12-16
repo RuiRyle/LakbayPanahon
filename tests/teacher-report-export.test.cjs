@@ -114,3 +114,20 @@ test('class report uses the current corrected name including middle name and suf
  const rows=context.classroomReportRows({className:'History',students:[student],missions:[]});
  assert.equal(rows.at(-1)[0],'Ana María Reyes III');
 });
+
+test('mission XP counts a later perfect score once and keeps bonuses separate from scores',()=>{
+ const missions=[{id:'m',chapterId:'c'}],key={missionId:'m',chapterId:'c'};
+ const report={progress:[{...key,completed:true,xpEarned:60}],attempts:[
+  {...key,score:80,passed:true,response:{passed:true,firstCompletion:true,xpReward:55,xpBreakdown:{base:50,firstTry:5,perfect:0}}},
+  {...key,score:100,passed:true,response:{passed:true,firstCompletion:false,xpReward:5,xpBreakdown:{base:0,firstTry:0,perfect:5}}},
+  {...key,score:100,passed:true}
+ ]};
+ const rows=context.spreadsheetRows(context.learningReportRows({report,missions}));
+ assert.equal(rows[2][5],80);
+ assert.equal(rows[2].at(-3),55);assert.equal(rows[2].at(-1),0);
+ assert.equal(rows[3].at(-1),5);assert.equal(rows[4].at(-1),'');
+ const [header,record]=context.spreadsheetRows(context.classroomReportRows({students:[{name:'Ana',report}],missions}));
+ assert.equal(record[header.indexOf('Mission XP')],60);
+ assert.equal(record[header.indexOf('First try bonuses')],1);
+ assert.equal(record[header.indexOf('Perfect score bonuses')],1);
+});

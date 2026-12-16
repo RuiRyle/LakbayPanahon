@@ -11,7 +11,7 @@ body.lakbay-theme[data-role="student"]:is(.era-detail-page, .chapter-overview-pa
 }
 
 /* Reserve the same gutter on the short briefing and the scrolling lesson. */
-html:has(> :is(body.story-web-page, body.mission-quiz-web).lakbay-theme[data-role="student"]) {
+html:not(.lesson-viewer-open):has(> :is(body.story-web-page, body.mission-quiz-web).lakbay-theme[data-role="student"]) {
     scrollbar-gutter: stable;
 }
 :is(body.story-web-page, body.mission-quiz-web).lakbay-theme[data-role="student"] {
@@ -1133,4 +1133,276 @@ body.mission-quiz-web.lakbay-theme[data-role="student"] #quizResult #quizResultT
             linear-gradient(90deg, #102937f7, #102937ce 70%, #102937ae),
             url("../assets/landing/hero-coastal-dawn-mobile.webp");
     }
+}
+
+/* Carry the island compass through the chapter and story entrance. */
+body[data-role=student] :is(#eraJourney #eraContinue,#missionContent #beginMissionButton:not(:disabled)) {
+ background:linear-gradient(115deg,#ffdc89,#fff0bc 47%,#efb959);color:#132c3d;
+ border:1px solid #ffecae;box-shadow:inset 0 -3px #ce9349,0 3px #80522c,0 5px 18px #efb64e26;
+}
+body[data-role=student] :is(#eraJourney #eraContinue,#missionContent #beginMissionButton:not(:disabled))::before {
+ content:'';display:inline-block;vertical-align:middle;width:21px;height:21px;flex:none;
+ background:currentColor;mask:url('../assets/icons/lucide/compass.svg') center/contain no-repeat;
+}
+#missionContent #beginMissionButton::before {margin-right:8px}
+#missionContent .mission-introduction-card #missionStatusLabel {display:inline-flex;align-items:center;gap:9px;color:#ffe09a}
+#missionContent #missionStatusLabel::before {content:'';width:22px;height:22px;background:url('../assets/brand/lakbay-sun.svg') center/contain no-repeat}
+@media(prefers-reduced-motion:no-preference){
+ body[data-role=student]:not(.lakbay-reduce-motion) :is(#eraContinue,#beginMissionButton)::before {transition:transform .4s ease}
+ body[data-role=student]:not(.lakbay-reduce-motion) :is(#eraContinue,#beginMissionButton):is(:hover,:focus-visible)::before {transform:rotate(45deg)}
+}
+
+/* Mission trail: match the island markers and distinguish the chapter challenge. */
+#missionContent #allMissions {
+ background:#102b3c;border:1px solid #517981;border-radius:18px;overflow:visible;
+}
+#missionContent #allMissions>summary {
+ display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
+ padding:15px 20px;background:linear-gradient(110deg,#1b4749,#133345);
+ border-radius:17px;font-size:1.15rem;color:#fff3d5;
+}
+#missionContent #allMissions>summary::-webkit-details-marker {display:none}
+#missionContent #allMissions>summary .interface-icon {width:25px;height:25px;color:#ffda89}
+#missionContent #allMissions>summary::after {
+ content:'';width:10px;height:10px;margin-left:auto;border:solid #ffda89;
+ border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+#missionContent #allMissions[open]>summary {border-radius:17px 17px 0 0}
+#missionContent #allMissions[open]>summary::after {transform:rotate(225deg)}
+#allMissions #missionPath {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;margin:0}
+#allMissions #missionPath .mission-path-item {
+ display:grid;grid-template-columns:44px minmax(0,1fr);gap:15px;align-items:center;
+ border-radius:15px;border:1px solid #416073;padding:16px;background:#132f43;
+ opacity:1;margin:0;text-align:left;
+}
+#allMissions #missionPath .mission-path-item::before {display:none}
+#allMissions #missionPath .mission-path-node {
+ display:grid;place-items:center;width:42px;height:42px;border-radius:50%;
+ background:#102639;border:1px solid #648293;color:#bdd5e1;box-shadow:inset 0 0 0 4px #ffffff08;
+}
+#allMissions #missionPath .mission-path-content {display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;min-width:0}
+#allMissions #missionPath .mission-path-content>* {margin:0}
+#allMissions #missionPath .mission-path-content>span:first-child {color:#b3d3df;font-size:.8rem;letter-spacing:.06em}
+#allMissions #missionPath .mission-state-chip {order:-1;font-size:.8rem;padding:2px 9px;line-height:1.35}
+#allMissions #missionPath .mission-path-content>span:first-child {order:-2}
+#allMissions #missionPath .mission-path-content strong {flex-basis:100%;font-size:1.06rem;color:#f0f6fa;line-height:1.35;overflow-wrap:anywhere}
+#allMissions #missionPath .mission-path-content small {color:#c0d7e2;font-size:.94rem;line-height:1.4}
+#allMissions #missionPath .current {border-color:#dfb665;background:linear-gradient(110deg,#24544e,#133345);box-shadow:inset 4px 0 #efc26b}
+#allMissions #missionPath .current-chip {background:#143e3b;color:#a9f3d4;border-color:#65ab95}
+#allMissions #missionPath :is(.current,.completed,.chapter-challenge) .mission-path-node {background:linear-gradient(#ffe9aa,#dfad57);color:#162e3b;border-color:#ffe7a3;box-shadow:0 0 0 4px #ecc47421}
+#allMissions #missionPath .chapter-challenge {background:linear-gradient(110deg,#403e32,#183548);border-color:#b8965b}
+#allMissions #missionPath .chapter-challenge .mission-path-node span {background:currentColor;mask:url('../assets/icons/lucide/trophy.svg') center/contain no-repeat;width:22px;height:22px}
+#allMissions #missionPath .chapter-challenge .mission-path-content strong {color:#ffe2a2}
+#allMissions #missionPath [role=button]:is(:hover,:focus-visible) {border-color:#ffd681}
+@media(max-width:600px){
+ #allMissions #missionPath {padding:10px}
+ #allMissions #missionPath .mission-path-item {grid-template-columns:32px minmax(0,1fr);padding:13px 10px;gap:10px}
+ #allMissions #missionPath .mission-path-node {width:32px;height:32px;align-self:start}
+ #allMissions #missionPath .mission-path-content strong {font-size:1rem}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #allMissions>summary::after {transition:transform .22s}
+ body:not(.lakbay-reduce-motion) #allMissions[open] .current .mission-path-node {animation:mission-glow 2.8s ease-in-out infinite}
+}
+@keyframes mission-glow {50%{box-shadow:0 0 0 5px #ecc47438,0 0 17px #ffc75155}}
+
+#missionContent .mission-launch {display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:16px 0 20px}
+#missionContent .mission-launch #beginMissionButton {margin:0;min-height:50px;padding-inline:24px}
+#missionContent #missionReward:not([hidden]) {display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;color:#d7e9ef;font-size:.94rem}
+#missionContent #missionXp {display:inline-flex;align-items:center;gap:6px;color:#ffdf94;background:#102c39;border:1px solid #967f51;border-radius:22px;padding:5px 10px}
+#missionContent #missionXp::before {content:'★';color:#ffd06b}
+#missionContent #missionBriefingDetails {border-top:1px solid #ffffff29;padding-top:10px;margin:0}
+#missionContent #allMissions .trail-toggle {margin-left:auto;color:#b9eadf;font-size:.93rem;font-weight:600}
+#missionContent #allMissions>summary::after {margin-left:0}
+#allMissions[open] .trail-toggle span:first-child,#allMissions:not([open]) .trail-toggle span:last-child {display:none}
+#allMissions #missionPath .mission-path-item[role=button] {padding-right:34px;cursor:pointer}
+#allMissions #missionPath .mission-path-item[role=button]::after {display:block;content:'';position:absolute;inset:50% 15px auto auto;width:9px;height:9px;min-width:0;min-height:0;padding:0;border-radius:0;box-shadow:none;animation:none;border:solid #ffdb88;border-width:2px 2px 0 0;transform:translateY(-50%) rotate(45deg);background:none}
+#allMissions #missionPath .mission-path-item[role=button] small {color:#a9eedb;font-weight:650}
+#allMissions #missionPath .mission-path-item:not(:last-child)::before {content:'';display:block;position:absolute;inset:auto auto -13px 36px;width:2px;height:12px;background:repeating-linear-gradient(#80adac 0 4px,transparent 4px 7px);border:0;transform:none}
+@media(max-width:600px){
+ #missionContent .mission-launch {gap:13px}
+ #missionContent .mission-launch #beginMissionButton {width:100%}
+ #missionContent #allMissions>summary {gap:8px;padding-inline:12px;font-size:1.04rem}
+ #missionContent #allMissions .trail-toggle {font-size:.83rem}
+ #allMissions #missionPath .mission-path-item:not(:last-child)::before {left:25px}
+}
+@media(max-width:360px){
+ #missionContent #allMissions>summary .interface-icon {display:none}
+ #missionContent #missionReward:not([hidden]) {font-size:.85rem}
+}
+
+/* A single landscape behind the chapter title, with one notch per mission. */
+#missionContent .mission-chapter-header[data-expedition-era] {
+ display:grid;grid-template-columns:minmax(0,56%) 1fr;align-items:center;gap:0;
+ background:radial-gradient(ellipse at top left,#205550,transparent 70%),#102b40;
+ border:1px solid #628b86;border-radius:22px;isolation:isolate;box-shadow:0 10px 24px #04142138;
+}
+#missionContent .mission-chapter-header .chapter-header-art {
+ grid-area:1/1/2/-1;position:relative;inset:auto;align-self:stretch;justify-self:end;
+ display:block;width:64%;height:auto;max-height:none;min-height:0;margin:0;z-index:0;
+ mask-image:linear-gradient(90deg,transparent,#000 54%);border:0;border-radius:0;
+}
+#missionContent .chapter-header-art #chapterOverviewArtwork {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%}
+#missionContent .mission-chapter-header .chapter-header-art::after {
+ content:'';position:absolute;inset:0;background:linear-gradient(90deg,#102b40c9,transparent 54%),linear-gradient(0deg,#06192980,transparent 38%);
+}
+#missionContent .chapter-header-art .chapter-art-caption {position:absolute;inset:auto 14px 14px auto;background:#071d31df;padding:5px 11px;border-radius:20px;color:#ffedc5;font-size:.8rem;z-index:1}
+#missionContent .mission-chapter-header .chapter-header-copy {grid-area:1/1;position:relative;z-index:1;min-width:0;padding:clamp(23px,2.45vw,38px);background:none}
+#missionContent .mission-chapter-label {display:flex;align-items:center;gap:10px;color:#ffda89;text-transform:uppercase;letter-spacing:.1em;font-size:.88rem;font-weight:800}
+#missionContent .mission-chapter-label::before {content:'';width:25px;height:25px;background:currentColor;mask:url('../assets/icons/lucide/book-open.svg') center/contain no-repeat}
+#missionContent .mission-chapter-label::after {content:'';height:1px;width:76px;background:linear-gradient(90deg,#ffda8999,transparent)}
+#missionContent #chapterTitle {font-size:clamp(1.8rem,2.8vw,2.8rem);line-height:1.13;letter-spacing:-.018em;margin:13px 0;color:#fff4dd;text-wrap:balance;overflow-wrap:anywhere}
+#missionContent .mission-chapter-header .chapter-about {margin:0;padding:0;background:none;border:0}
+#missionContent .mission-chapter-header .chapter-about summary {display:flex;align-items:center;gap:12px;width:fit-content;min-height:44px;padding:7px 14px;border:1px solid #709690;border-radius:12px;background:#0d2b39aa;color:#def8ee;font-size:.96rem;cursor:pointer}
+#missionContent .chapter-header-copy summary::-webkit-details-marker {display:none}
+#missionContent .chapter-header-copy summary::after {content:'';width:8px;height:8px;border:solid #ffdb89;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#missionContent .chapter-header-copy details[open] summary::after {transform:translateY(2px) rotate(225deg)}
+#missionContent #chapterExpeditionProgress {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 14px;padding:0;border:0;background:none;margin:22px 0 0}
+#missionContent #chapterExpeditionProgress strong {font-size:.97rem;color:#e2f8ef}
+#missionContent #chapterExpeditionProgress::after {content:'';grid-area:1/2/3/3;width:26px;height:26px;background:#ffda89;mask:url('../assets/icons/lucide/trophy.svg') center/contain no-repeat}
+#missionContent #chapterExpeditionProgress progress {grid-area:2/1;width:100%;height:11px;margin:0;mask-image:repeating-linear-gradient(90deg,#000 0 calc(var(--mission-step) - 4px),transparent 0 var(--mission-step))}
+#missionContent #chapterExpeditionProgress progress::-webkit-progress-bar {background:#456574}
+#missionContent #chapterExpeditionProgress progress::-webkit-progress-value {background:linear-gradient(90deg,#e8b561,#ffe5a6)}
+@media(max-width:760px){
+ #missionContent .mission-chapter-header[data-expedition-era] {grid-template-columns:1fr}
+ #missionContent .mission-chapter-header .chapter-header-art {grid-area:1/1;width:100%;height:clamp(118px,31vw,165px);mask-image:linear-gradient(#000 70%,transparent)}
+ #missionContent .mission-chapter-header .chapter-header-art::after {background:none}
+ #missionContent .chapter-header-art .chapter-art-caption {bottom:24%;right:10px}
+ #missionContent .mission-chapter-header .chapter-header-copy {grid-area:2/1;padding:4px 17px 19px}
+ #missionContent #chapterTitle {font-size:1.65rem;margin:9px 0}
+ #missionContent #chapterExpeditionProgress {margin-top:15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #missionContent .chapter-header-copy summary::after {transition:transform .22s}
+ body:not(.lakbay-reduce-motion) #missionContent .chapter-header-art img {animation:mission-pan 1.3s ease-out both}
+}
+@keyframes mission-pan {from{transform:scale(1.04)}to{transform:scale(1)}}
+
+
+/* Mission briefing */
+#missionContent #missionBriefingDetails {padding-top:14px}
+#missionBriefingDetails :is([hidden],#missionIntroduction:empty) {display:none!important}
+#missionContent #missionBriefingDetails summary {
+ display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;min-height:44px;
+ color:#ffe2a5;font-size:1rem;font-weight:700;line-height:1.4;padding:8px 0;margin:0;
+}
+#missionBriefingDetails summary::-webkit-details-marker {display:none}
+#missionContent #missionBriefingDetails summary::after {
+ content:'';width:9px;height:9px;flex:none;margin:0 5px 4px auto;border:solid currentColor;
+ border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+#missionContent #missionBriefingDetails[open]>summary::after,
+#missionContent #missionBriefingDetails details[open]>summary::after {transform:translateY(4px) rotate(225deg)}
+#missionContent #missionBriefingDetails summary:hover {color:#fff4d3}
+#missionContent #missionBriefingDetails summary:focus-visible {outline:3px solid #ffda89;outline-offset:3px}
+#missionBriefingDetails #missionLearningCompass {
+ display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center;gap:5px 14px;
+ margin:10px 0 0;padding:18px;background:linear-gradient(110deg,#194855,#102d42);
+ border:1px solid #578087;border-radius:16px;
+}
+#missionBriefingDetails #missionLearningCompass::before {
+ content:'';grid-area:1/1/3/2;width:100%;aspect-ratio:1;
+ background:url('../assets/brand/bayani-explorer-still.svg') center/contain no-repeat;
+}
+#missionBriefingDetails #missionLearningCompass .learning-guide-kicker {color:#ffd890;letter-spacing:.08em;font-size:.79rem;margin:0}
+#missionBriefingDetails #missionLearningCompass strong {font-size:1.2rem;line-height:1.4;color:#fff4db;margin:0;text-wrap:pretty}
+#missionBriefingDetails #missionLearningCompass p,#missionBriefingDetails #missionIntroduction {
+ grid-column:1/-1;font-size:1rem;line-height:1.6;color:#d7e8ee;margin:8px 0 0;
+}
+#missionBriefingDetails #missionLearningGoal {margin:18px 0 0;padding:0;background:none;border:none;box-shadow:none;display:block}
+#missionBriefingDetails #missionLearningGoal .mission-learning-goal-content>span {font-size:1.05rem;color:#baf1da;letter-spacing:0}
+#missionBriefingDetails #missionLearningObjective ul {list-style:none;margin:7px 0;padding:0}
+#missionBriefingDetails #missionLearningObjective li {position:relative;padding-left:24px;margin:7px 0;line-height:1.55;font-size:1rem;color:#e3eff4}
+#missionBriefingDetails #missionLearningObjective li::before {content:'✦';position:absolute;left:1px;color:#ffd881}
+#missionContent #missionLearningObjective .mission-more-goals {margin:0;padding:0}
+#missionContent #missionLearningObjective .mission-more-goals summary {color:#aeead8;width:fit-content;font-size:.95rem}
+#missionContent #missionBriefingDetails .mission-how-to-play {margin:8px 0 0;border:0;border-top:1px solid #ffffff29;border-radius:0;background:none;padding:6px 0 0}
+#missionBriefingDetails .simple-mission-steps {padding-left:24px;color:#dfedf2;font-size:1rem;line-height:1.6}
+#missionBriefingDetails .simple-mission-steps li::marker {color:#ffd780;font-weight:bold}
+@media(max-width:600px){
+ #missionBriefingDetails #missionLearningCompass {grid-template-columns:46px minmax(0,1fr);gap:8px 10px;padding:14px}
+ #missionBriefingDetails #missionLearningCompass::before {grid-row:1}
+ #missionBriefingDetails #missionLearningCompass strong {grid-column:1/-1;font-size:1.1rem}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #missionBriefingDetails summary::after {transition:transform .2s}
+ body:not(.lakbay-reduce-motion) #missionBriefingDetails[open] #missionLearningCompass {animation:briefing-in .28s ease-out}
+}
+@keyframes briefing-in {from{opacity:0;transform:translateY(5px)}}
+
+#allMissions #missionPath .mission-path-item[role=button] small {
+ display:inline-flex;align-items:center;gap:9px;margin-top:4px;color:#a9eedb;
+}
+#allMissions #missionPath .mission-path-item[role=button] small::before {
+ content:'';width:0;height:0;border:6px solid transparent;border-left:9px solid currentColor;border-right:0;
+}
+#allMissions #missionPath .mission-path-item.current small {color:#ffe099}
+#allMissions #missionPath .mission-path-item[role=button]:focus-visible {outline:3px solid #ffdb88;outline-offset:3px}
+
+/* First-completion feedback stays visible even when the trail is folded. */
+#missionCelebration {grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 15px;margin:0 0 18px;padding:13px 18px;border:1px solid #a79058;border-radius:15px;background:linear-gradient(105deg,#3d4736,#12394a);color:#bcf6e0}
+#missionCelebration strong {font-size:1.1rem;color:#ffe6a5}
+#missionCelebration span:first-child {grid-row:1/3;display:grid;place-items:center;position:relative;width:38px;height:38px;border-radius:50%;background:linear-gradient(#fff2ba,#efb854);color:#143042;font-weight:900;font-size:1.35rem;box-shadow:0 0 0 4px #ffda8526}
+#allMissions #missionPath [role=button]:active {background:#285451}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #missionCelebration span:first-child {animation:mission-stamp .48s ease-out}
+ body:not(.lakbay-reduce-motion) #missionCelebration span:first-child::after {content:'✦';position:absolute;color:#ffdf80;font-size:14px;text-shadow:-23px -14px #ffda75,21px 14px #fff2bf,18px -18px #ffce61,-17px 20px #fff2bf;opacity:0;animation:mission-sparks .9s .2s ease-out}
+ body:not(.lakbay-reduce-motion) #missionCelebration span:last-child {animation:mission-unlock .48s .36s ease-out both}
+ body:not(.lakbay-reduce-motion) #allMissions #missionPath [role=button] {transition:transform .17s,border-color .17s,background-color .17s}
+ @media(hover:hover){body:not(.lakbay-reduce-motion) #allMissions #missionPath [role=button]:hover {transform:translateY(-3px);border-color:#ffda89}}
+ body:not(.lakbay-reduce-motion) #allMissions #missionPath [role=button]:active {transform:scale(.985)}
+}
+@keyframes mission-stamp {0%{transform:scale(.55) rotate(-20deg)}65%{transform:scale(1.14)}}
+@keyframes mission-sparks {0%{transform:scale(.5)}35%{opacity:1}100%{transform:scale(1.55);opacity:0}}
+@keyframes mission-unlock {from{opacity:0;transform:translateY(6px)}}
+
+/* Keep the opening story activity within reach. */
+#storyContent .story-question:not(:has(#missionLearningCompass[hidden])) {display:block;margin:10px 0}
+#storyContent .story-question:has(#missionLearningCompass[hidden]) {display:none}
+#storyContent .story-question summary {cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-weight:700;color:#ffe1a0;min-height:46px}
+#storyContent .story-question summary::before {content:'';width:38px;height:40px;background:url('../assets/brand/bayani-explorer-still.svg') center/contain no-repeat}
+#storyContent .story-question summary::after {content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#storyContent .story-question[open] summary::after {transform:rotate(225deg)}
+#storyContent .lesson-trail-toolbar {margin:10px 0;padding:0}
+#storyContent .lesson-trail-toolbar .story-progress {
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ grid-column:1/-1;gap:6px 14px;padding:14px clamp(14px,2vw,24px);
+}
+#storyContent .story-progress .story-progress-info {grid-area:1/1;min-width:0;margin:0;padding:0}
+#storyContent #sceneProgressText {font-size:clamp(1.15rem,2vw,1.4rem);line-height:1.3}
+#storyContent .story-progress #storyCheckpointStatus {grid-area:1/2;width:auto;max-width:42vw;margin:0;padding:0;text-align:right;overflow-wrap:anywhere}
+#storyContent .story-progress .story-meter-lane {grid-area:2/1/3/-1;width:100%;max-width:none;min-width:0;gap:12px;margin:0}
+#storyContent #storyProgress {height:20px;max-height:none;flex:1 1 auto;min-width:0;border-color:#799baa}
+#storyContent .story-meter-finish {flex-basis:36px;height:36px;font-size:1.25rem}
+@media(max-width:480px){
+ #storyContent .story-progress #storyCheckpointStatus {max-width:36vw}
+ #storyContent .story-progress #storyCheckpointStatus:has(button:not([hidden])) {grid-area:3/1/4/-1;max-width:none;text-align:left}
+ #storyContent .story-progress .story-meter-lane {gap:8px}
+}
+#storyContent #storyReadingCard .lesson-scene-header {padding:clamp(16px,2vw,24px)}
+#storyContent #storyReadingCard .lesson-resume-note {border:0;padding:0;background:none;color:#acf0d4;margin:0 0 6px}
+#storyContent #sceneTitle {font-size:clamp(1.5rem,2.5vw,2rem);margin:0 0 8px;line-height:1.2}
+
+/* Reading card and page controls */
+
+#storyReadingCard #storyVisual {height:auto;max-height:none;align-self:start;overflow:hidden;border-radius:16px;border:1px solid #6b8b90;background:#102c3d}
+#storyReadingCard #storyVisual .story-artwork-frame {position:relative;min-height:0;height:auto;max-height:none;margin:0;overflow:hidden}
+#storyReadingCard #storyVisual #storySceneImage:not([hidden]) {display:block;position:relative;inset:auto;height:auto;width:100%;max-height:none;object-fit:contain;margin:0}
+#storyReadingCard #storyVisual #storyVisualCaption:not([hidden]) {display:block;position:static;inset:auto;margin:0;padding:12px 15px;line-height:1.5;font-size:.92rem;color:#d6e6e9;background:#102c3d}
+#storyReadingCard .lesson-scene-header .lesson-scene-step {display:flex;align-items:center;gap:16px;margin:12px 0 0;padding:0}
+#storyReadingCard .lesson-scene-step .lesson-step-count {margin:0;width:auto;flex:none;font-size:1rem;color:#ffe2a0}
+#storyReadingCard .lesson-scene-step .lesson-scene-step-progress {flex:1;min-width:0;height:9px;margin:0}
+#storyReadingCard .story-reading-content {border-left:0}
+#storyReadingCard #storyText {background:linear-gradient(120deg,#fff0cd,#f4dcae);color:#30251b;border:1px solid #d2ad6f;border-radius:15px;line-height:1.75}
+#storyReadingCard .story-beat-toolbar {gap:10px;flex-wrap:wrap;align-items:stretch}
+#storyReadingCard .story-beat-toolbar button {min-height:46px;border-radius:12px}
+#storyReadingCard :is(.lesson-island-hint,.lesson-goal-details) {border:1px solid #476c7c;background:#112d40;border-radius:12px;margin-block:10px;padding:0}
+#storyReadingCard :is(.lesson-island-hint,.lesson-goal-details) summary {cursor:pointer;padding:12px 16px;line-height:1.5;min-height:46px;color:#ffdf98;font-weight:700}
+#storyReadingCard :is(.lesson-island-hint,.lesson-goal-details)>:not(summary) {margin:0 16px 15px;line-height:1.6}
+#storyReadingCard .lesson-scene-footer .lesson-flow button {min-height:48px;border-radius:13px;font-size:1rem;padding:10px 18px;white-space:normal}
+#storyReadingCard .lesson-flow .begin-mission-button:not(:disabled)::after {content:'›';font-size:1.35em;line-height:1;margin-left:10px}
+#storyReadingCard .lesson-flow button:focus-visible,#storyReadingCard summary:focus-visible {outline:3px solid #ffda88;outline-offset:3px}
+@media(max-width:600px){
+ #storyReadingCard .lesson-scene-footer .lesson-flow {display:flex;flex-wrap:wrap;gap:10px}
+ #storyReadingCard .lesson-scene-footer .lesson-flow button:not([hidden]) {flex:1 1 110px;min-width:0;width:auto;padding-inline:10px}
 }

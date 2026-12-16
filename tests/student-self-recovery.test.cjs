@@ -201,3 +201,13 @@ test('email signup fails cleanly when delivery is disabled', async () => {
     assert.equal(app.latestMail(), undefined);
     assert.equal((await app.call(app.account)).recoveryQuestion, 'food');
 });
+
+test('registration policy blocks new students without affecting teacher-only pauses',async()=>{
+ const f=fixture();
+ f.docs.set('learningSettings/registration',{student:false,teacher:true});
+ await assert.rejects(f.call(f.account),/registration is temporarily paused/);
+ assert(![...f.docs.keys()].some(key=>key.startsWith('users/')));
+ f.docs.set('learningSettings/registration',{student:true,teacher:false});
+ await f.call(f.account);
+ assert([...f.docs.keys()].some(key=>key.startsWith('users/')));
+});

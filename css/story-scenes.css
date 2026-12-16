@@ -645,3 +645,266 @@ body.story-web-page.simple-lesson.lakbay-theme .lesson-expedition
     color: #ffe2a4;
     font-weight: 650;
 }
+
+/* Story journey: chapter artwork, scene position and reading controls. */
+body.story-web-page.simple-lesson.lakbay-theme[data-role=student] #storyContent .story-header {
+ position:relative;isolation:isolate;overflow:hidden;border-radius:20px;
+ background:linear-gradient(108deg,#1c4949,#102c40 67%);border:1px solid #638b82;
+ padding:clamp(17px,2.2vw,26px) clamp(18px,3vw,32px);margin-bottom:12px;
+}
+#storyContent .story-header::before {
+ content:'';position:absolute;inset:0 0 0 36%;z-index:-1;pointer-events:none;
+ background:linear-gradient(90deg,#153841 0%,#102b40c9 32%,#102b4022 86%),url('../assets/landing/journey-finale.webp') center 47%/cover;
+ mask-image:linear-gradient(90deg,transparent,#000 42%);
+}
+#storyContent .story-header .eyebrow {display:flex;align-items:center;gap:8px;color:#ffdb90;letter-spacing:.09em;font-size:.8rem;font-weight:800}
+#storyContent .story-header .eyebrow::before {content:'';width:21px;height:21px;background:currentColor;mask:url('../assets/icons/lucide/book-open.svg') center/contain no-repeat}
+#storyContent .story-header .story-expedition-emblem {display:none}
+body.story-web-page.simple-lesson.lakbay-theme[data-role=student] #storyContent .story-header #storyMissionTitle {
+ color:#fff3d8;max-width:70%;line-height:1.2;text-wrap:balance;overflow-wrap:anywhere;margin:8px 0;
+}
+#storyContent .story-header #storyChapterTitle {color:#d0ece6;margin:0;max-width:70%;font-size:.97rem}
+#storyContent .story-question summary {width:fit-content;max-width:100%;padding:3px 10px;border-radius:14px}
+#storyContent .story-question summary:hover {background:#244752}
+#storyContent .scene-track {position:relative;flex:1;min-width:0}
+#storyContent #storyProgress {display:block;width:100%;height:20px;margin:0}
+#sceneStops {position:absolute;inset:0;display:flex;align-items:center;pointer-events:none}
+#sceneStops span {display:grid;place-items:center;flex:1;position:relative;color:#153142;font-weight:900;font-size:14px;line-height:1}
+#sceneStops span:not(.passed)::before {content:'';width:7px;height:7px;border-radius:50%;background:#7195a4}
+#sceneStops .here::before {width:12px;height:12px;background:#123a42;box-shadow:0 0 0 2px #fff1c7,0 0 10px #ffe3a1}
+#storyReadingCard .lesson-scene-header {background:linear-gradient(115deg,#1d4848,#142f43);border-bottom:1px solid #547476}
+#storyReadingCard .lesson-scene-step .lesson-step-count {font-size:.96rem;color:#c7ebdf}
+#storyReadingCard .lesson-scene-step .lesson-scene-step-progress {height:7px;max-width:280px}
+#storyReadingCard #storyText {
+ background:linear-gradient(115deg,#fff5dc,#f5dfb6);border:1px solid #d9ba81;
+ box-shadow:inset 4px 0 #ddb264,0 4px 12px #05182730;
+ padding:clamp(17px,2.25vw,27px);font-size:clamp(1.05rem,1.5vw,1.15rem);line-height:1.75;overflow-wrap:anywhere;
+}
+#storyReadingCard #storyText p {color:#30271a;line-height:inherit;font-size:inherit}
+#storyReadingCard .lesson-goal:not(.lesson-shelved):not([hidden]) {padding:0;border:0;background:transparent}
+#storyReadingCard .lesson-goal-details li {margin-block:7px}
+#storyReadingCard .lesson-locator-prompt:not([hidden]) {padding:12px 16px;border-radius:13px;background:#214449;color:#ffe4a4;border:1px solid #638776;line-height:1.5}
+#storyReadingCard .lesson-locator-pin:not([hidden]):not(.is-found) {outline:2px dashed #8b5708;outline-offset:2px}
+#storyReadingCard .lesson-locator-pin:focus-visible {outline:4px solid #073493;outline-offset:3px}
+#storyReadingCard #storyVisual .lesson-image-open:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:9px;margin:0 12px 12px;width:calc(100% - 24px);min-height:44px;border-radius:12px;border:1px solid #6f9f9d;background:#1d444b;color:#fff0ca;font-weight:700}
+#storyReadingCard .lesson-image-open::before {content:'⤢';font-size:1.4rem}
+#storyReadingCard .lesson-scene-footer .mission-bayani:not([hidden]) {display:flex;align-items:center;gap:12px;background:#163e46;border:1px solid #52847c;border-radius:16px;padding:10px 15px;min-width:0}
+#storyReadingCard .lesson-scene-footer .mission-bayani img {width:56px;height:auto;flex:none}
+#storyReadingCard #missionBayaniTip {line-height:1.5;margin:0;color:#e4f8ed}
+#storyReadingCard .lesson-scene-footer .lesson-flow {align-items:center;justify-content:space-between}
+#storyReadingCard .lesson-next-hint:not([hidden]) {color:#bde6da;font-weight:650;font-size:.95rem;line-height:1.4}
+#storyReadingCard .lesson-flow .text-button:not([hidden]) {border:1px solid #68899b;background:#142e40;color:#edf8ff}
+#storyReadingCard .lesson-flow .text-button:not([hidden])::before {content:'‹';margin-right:8px;font-size:1.2em}
+#storyReadingCard .lesson-flow button:enabled:hover,#storyReadingCard #storyVisual .lesson-image-open:enabled:hover {filter:brightness(1.1)}
+#storyReadingCard :is(#storyClueHuntFeedback,#storyDecisionFeedback,#quickCheckFeedback):is(.correct,.incorrect):not([hidden]) {
+ border:1px solid var(--answer-color);border-inline-start-width:5px;border-radius:15px;
+ padding:16px 18px;line-height:1.6;color:#f1faf6;overflow-wrap:anywhere;
+}
+#storyReadingCard :is(#storyClueHuntFeedback,#storyDecisionFeedback,#quickCheckFeedback).correct {--answer-color:#87e3b7;background:#113f38}
+#storyReadingCard :is(#storyClueHuntFeedback,#storyDecisionFeedback,#quickCheckFeedback).incorrect {--answer-color:#ffcb80;background:#433224}
+#storyReadingCard :is(#storyClueHuntFeedback,#storyDecisionFeedback,#quickCheckFeedback) :is(p,strong,h4) {color:inherit}
+#storyReadingCard :is(#storyDecisionFeedbackTitle,#quickCheckFeedbackTitle) {color:var(--answer-color);font-weight:800}
+#sceneCelebration:not([hidden]) {display:flex;align-items:center;gap:10px;color:#ffe19e;font-weight:800;margin-bottom:10px}
+#sceneCelebration::before {content:'✓';display:grid;place-items:center;width:28px;height:28px;background:linear-gradient(#fff1b0,#f2b951);color:#12323d;border-radius:50%}
+@media(min-width:900px){
+ #storyContent #storyReadingCard.lesson-field-desk:has(> .story-visual:not([data-artwork-state="symbolic"])) {grid-template-columns:minmax(0,43fr) minmax(0,57fr)}
+}
+@media(max-width:640px){
+ #storyContent .story-header::before {inset:0;opacity:.44}
+ body.story-web-page.simple-lesson.lakbay-theme[data-role=student] #storyContent .story-header #storyMissionTitle,#storyContent .story-header #storyChapterTitle {max-width:100%;text-shadow:0 1px 4px #081b29}
+ #storyReadingCard .lesson-next-hint:not([hidden]) {order:-1;flex-basis:100%}
+ #storyReadingCard .lesson-scene-footer {padding:12px}
+ #storyReadingCard .lesson-scene-footer .lesson-flow {width:100%}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #sceneStops .here::before {animation:story-beacon 2.6s ease-in-out infinite}
+ body:not(.lakbay-reduce-motion) #sceneCelebration:not([hidden])::before {animation:scene-earned .85s ease-out}
+ body:not(.lakbay-reduce-motion) #storyReadingCard .mission-bayani:not([hidden]) img {animation:guide-greeting .55s ease-out}
+ body:not(.lakbay-reduce-motion) #storyReadingCard .lesson-flow button:enabled:active {transform:translateY(2px)}
+}
+@keyframes story-beacon {50%{box-shadow:0 0 0 3px #fff6ca,0 0 13px 3px #ffcd64}}
+@keyframes scene-earned {0%{transform:scale(.5) rotate(-25deg)}45%{transform:scale(1.12);box-shadow:0 0 0 7px #f2bb5640}100%{transform:scale(1)}}
+@keyframes guide-greeting {40%{transform:translateY(-4px) rotate(-5deg)}}
+@media(forced-colors:active){#sceneStops {display:none}}
+
+/* Explore clues: a compact list with one unfolded field note. */
+#storyReadingCard #storyExplore {min-width:0;padding:0;border:none;background:none;box-shadow:none}
+#storyExplore .story-learning-heading {display:flex;gap:12px;align-items:center;margin:0 0 10px}
+#storyExplore .story-learning-heading h3 {font-size:clamp(1.35rem,2.3vw,1.7rem);color:#fff1d0;margin:0}
+#storyExplore #storyExploreIntroduction {font-size:1rem;line-height:1.55;margin:0 0 14px;color:#dfedf3}
+#storyExplore #storyClueProgress {display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;padding:0;margin:0 0 16px;background:none;color:#ffdc94;font-size:.95rem}
+#storyExplore #storyClueProgress.is-complete {color:#abebce}
+#storyClueProgress .clue-track {display:flex;flex:1;gap:5px;min-width:0}
+#storyClueProgress .clue-track span {flex:1;height:9px;border-radius:5px;background:#406073}
+#storyClueProgress .clue-track .found {background:linear-gradient(#ffebad,#ecb85d)}
+#storyClueProgress.is-complete .found {background:#86dabb}
+#storyExplore #storyExploreChoices {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#storyExploreChoices .clue-entry {min-width:0;scroll-margin-top:5.5rem;border:1px solid #547789;border-radius:16px;background:linear-gradient(118deg,#1c4050,#102a40)}
+#storyExploreChoices .clue-entry:has(.explored) {border-color:#609d90}
+#storyExploreChoices .clue-entry:has([aria-expanded=true]) {border-color:#e4bd76;box-shadow:0 5px 16px #05162338}
+#storyExploreChoices .clue-entry .story-explore-choice {
+ display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:13px;
+ width:100%;height:auto;min-height:88px;margin:0;padding:15px;white-space:normal;overflow-wrap:anywhere;
+ text-align:left;border:0;border-radius:15px;background:transparent;box-shadow:none;transform:none;color:#f1f7fa;
+}
+#storyExploreChoices .clue-entry button::after,#storyExploreChoices .clue-entry button::before {display:none}
+#storyExploreChoices .clue-entry button:hover {background:#39717740}
+#storyExploreChoices .clue-entry :is(button,summary):focus-visible {outline:3px solid #ffe297;outline-offset:3px}
+#storyExploreChoices .clue-entry .story-explore-choice-icon {display:grid;place-items:center;position:relative;inline-size:54px;block-size:54px;padding:0;overflow:visible;background:#102a38;border:1px solid #688c91;color:#ffd785;border-radius:14px}
+#storyExploreChoices .story-explore-choice-icon img {width:100%;height:100%;object-fit:cover;border-radius:13px}
+#storyExploreChoices .explored .story-explore-choice-icon::after {content:'✓';position:absolute;right:-5px;bottom:-5px;display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#a7ebd0;color:#123733;border:2px solid #153847;font-weight:900}
+#storyExploreChoices .clue-entry .story-explore-choice-content {display:grid;gap:4px;min-width:0}
+#storyExploreChoices .story-explore-choice-content .clue-number {color:#ffda88;font-size:.78rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+#storyExploreChoices .story-explore-choice-content strong {color:#f2f9ff;font-size:1.1rem;line-height:1.3}
+#storyExploreChoices .story-explore-choice-content span:not(.clue-number) {color:#c6dfe8;font-size:.94rem;line-height:1.45;font-weight:500}
+#storyExploreChoices .clue-entry .lesson-clue-state {display:inline-flex;align-items:center;gap:9px;color:#ffe09c;font-size:.9rem;white-space:nowrap;font-weight:700}
+#storyExploreChoices .explored .lesson-clue-state {color:#acebd7}
+#storyExploreChoices .lesson-clue-state::after {content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#storyExploreChoices [aria-expanded=true] .lesson-clue-state::after {transform:translateY(2px) rotate(225deg)}
+#storyExploreChoices .story-explore-result[hidden] {display:none}
+#storyExploreChoices .story-explore-result:not([hidden]) {display:block;margin:0 7px 7px;border:0;border-radius:10px;background:linear-gradient(115deg,#fff4d8,#f5e2bc);padding:clamp(15px,2vw,22px);box-shadow:none;overflow-wrap:anywhere}
+#storyExploreChoices .evidence-note-label {display:inline-block;font-size:1.05rem;line-height:1.5;padding-bottom:2px}
+#storyExploreChoices .story-explore-result p {margin:9px 0 0;font-size:1.04rem;line-height:1.65}
+#storyExploreChoices .evidence-reflection {margin:14px 0 0;border:0;border-top:1px solid #c6aa76;padding:5px 0 0;background:none}
+#storyExploreChoices .evidence-reflection summary {cursor:pointer;padding:10px 0;font-weight:750;font-size:.96rem;line-height:1.5}
+#storyExploreChoices .evidence-reflection p {margin:0;font-size:.97rem}
+@media(max-width:1080px){
+ #storyExploreChoices .clue-entry .story-explore-choice {grid-template-columns:46px minmax(0,1fr);gap:7px 12px;padding:13px}
+ #storyExploreChoices .clue-entry .story-explore-choice-icon {inline-size:46px;block-size:46px;align-self:start}
+ #storyExploreChoices .clue-entry .lesson-clue-state {grid-column:2}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #storyExploreChoices .clue-entry button {transition:background-color .18s}
+ body:not(.lakbay-reduce-motion) #storyExploreChoices .story-explore-result:not([hidden]) {animation:clue-unfold .23s ease-out}
+ body:not(.lakbay-reduce-motion) #storyExploreChoices .lesson-clue-state::after {transition:transform .22s}
+}
+@keyframes clue-unfold {from{opacity:0;transform:translateY(-5px)}}
+
+/* Historical decisions: separate the evidence, prompt and answer states. */
+#storyReadingCard #storyDecision {min-width:0;padding:0;border:0;box-shadow:none;background:transparent}
+#storyDecision .story-learning-heading {display:flex;align-items:center;gap:12px;margin:0 0 16px}
+#storyDecision .story-learning-heading h3 {margin:0;color:#fff0cd;font-size:clamp(1.28rem,2.2vw,1.62rem);line-height:1.25;text-wrap:balance}
+#storyDecision .story-learning-icon {display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:14px;color:#ffdb87;border:1px solid #8c855c;background:#283f40}
+#storyDecision .decision-prompt {
+ margin:0 0 16px;overflow:hidden;border:1px solid #789493;border-radius:16px;
+ background:#173c49;box-shadow:0 4px 12px #061c2938;
+ text-align:start;overflow-wrap:anywhere;
+}
+#storyDecision #storyDecisionSituation:not([hidden]) {
+ display:block;margin:0;padding:18px 21px;border:0;border-radius:0;
+ background:#fff1cf;color:#272218;text-shadow:none;box-shadow:none;
+ font:inherit;font-size:clamp(1.1rem,1.6vw,1.2rem);font-weight:500;line-height:1.7;
+ letter-spacing:normal;white-space:pre-line;text-wrap:pretty;
+}
+#storyDecision #storyDecisionSituation::before {
+ content:'The situation';display:block;margin-bottom:7px;font-size:.92rem;
+ font-weight:800;line-height:1.4;color:#704618;letter-spacing:.02em;
+}
+#storyDecision #storyDecisionQuestion {
+ display:block;margin:0;padding:0 21px 20px;max-inline-size:none;
+ color:#fffaf0;background:#153b48;font-size:clamp(1.17rem,1.85vw,1.34rem);
+ font-weight:700;line-height:1.5;text-wrap:pretty;letter-spacing:normal;
+}
+#storyDecision #decisionInstruction {
+ display:block;background:#153b48;padding:16px 21px 6px;
+ color:#a7efd9;font-size:.94rem;font-weight:600;line-height:1.45;
+}
+#storyDecision #storyDecisionChoices {display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin:0}
+#storyDecisionChoices .story-decision-choice {
+ display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:14px;
+ width:100%;margin:0;padding:14px 16px;min-height:68px;height:auto;border:1px solid #51778a;
+ border-radius:15px;background:linear-gradient(110deg,#1b4052,#122e43);color:#edf6fa;
+ box-shadow:0 3px 0 #081e2d;text-align:left;white-space:normal;font:inherit;line-height:1.5;
+}
+#storyDecisionChoices .story-decision-choice::before,#storyDecisionChoices .story-decision-choice::after {display:none}
+#storyDecisionChoices .decision-answer {font-size:1.02rem;font-weight:600;line-height:1.5;overflow-wrap:anywhere;color:inherit}
+#storyDecisionChoices .decision-letter {
+ display:grid;place-items:center;aspect-ratio:1;background:#102b3a;border:1px solid #79999e;
+ border-radius:50%;box-shadow:inset 0 0 0 3px #ffffff0a;font-size:1.05rem;font-weight:800;
+}
+#storyDecisionChoices .decision-letter::before {content:attr(data-letter);color:#ffdf9a}
+#storyDecisionChoices button:enabled {cursor:pointer}
+#storyDecisionChoices button:enabled:hover {border-color:#ffda8a}
+#storyDecisionChoices button:focus-visible {outline:3px solid #ffda89;outline-offset:3px}
+#storyDecisionChoices button:disabled:not(.correct) {color:#b3cbd8;background:#122b3d;border-color:#3c5969;cursor:default;opacity:1}
+#storyDecisionChoices button.correct {border-color:#82dbb4;background:#19473f;color:#ecfff4;opacity:1}
+#storyDecisionChoices button.incorrect {border-color:#ffc47d;background:#483728;color:#fff2da}
+#storyDecisionChoices .correct .decision-letter {background:#9aebc3;border-color:#c7ffdb}
+#storyDecisionChoices .correct .decision-letter::before {content:'✓';color:#12382e}
+#storyDecisionChoices .incorrect .decision-letter {background:#ffcf8a;border-color:#ffe1b6}
+#storyDecisionChoices .incorrect .decision-letter::before {content:'↻';color:#513515;font-size:1.35rem}
+#storyReadingCard #storyDecision #storyDecisionFeedback:not([hidden]) {margin:16px 0 0;padding:16px 18px;scroll-margin-block:16px}
+#storyReadingCard #storyDecisionFeedback #storyDecisionFeedbackTitle {display:block;font-size:1.07rem;line-height:1.4;color:var(--answer-color)}
+#storyDecisionFeedback #storyDecisionExplanation {margin:6px 0 0;font-size:1rem;line-height:1.6}
+@media(max-width:540px){
+ #storyDecisionChoices .story-decision-choice {grid-template-columns:32px minmax(0,1fr);padding:13px 12px;gap:11px}
+ #storyDecisionChoices .decision-letter {align-self:start}
+ #storyDecision #storyDecisionSituation:not([hidden]) {padding:15px 16px}
+ #storyDecision #storyDecisionQuestion,#storyDecision #decisionInstruction {padding-inline:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #storyDecisionChoices button {transition:transform .16s,border-color .16s}
+ body:not(.lakbay-reduce-motion) #storyDecisionChoices button:enabled:active {transform:scale(.985)}
+ body:not(.lakbay-reduce-motion) #storyDecisionChoices .correct .decision-letter {animation:scene-earned .65s ease-out}
+}
+
+/* Read the main idea and its example together, then explore optional help. */
+#storyReadingCard #lessonUnderstanding {
+ min-width:0;overflow-wrap:anywhere;
+}
+#lessonUnderstanding .lesson-idea-overview {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0 0 14px;
+ border:1px solid #77928b;border-radius:18px;overflow:hidden;
+ background:linear-gradient(125deg,#214e50,#133548 72%);box-shadow:0 5px 14px #04172630;
+}
+#storyReadingCard #lessonUnderstanding .lesson-idea-overview .lesson-explanation {
+ margin:0;padding:clamp(17px,2.2vw,25px);border:0;border-radius:0;
+ background:transparent;box-shadow:none;
+}
+#storyReadingCard #lessonUnderstanding .lesson-idea-overview .lesson-example {
+ background:linear-gradient(115deg,#fff3d7,#f4deb6);border-top:1px solid #f3cb81;
+}
+#storyReadingCard #lessonUnderstanding .lesson-explanation h3 {
+ display:flex;align-items:center;gap:11px;margin:0 0 12px;line-height:1.25;
+ font-size:clamp(1.2rem,2vw,1.48rem);color:#ffe19d;text-wrap:balance;
+}
+#storyReadingCard #lessonUnderstanding .lesson-explanation h3::before {width:27px;height:27px}
+#storyReadingCard #lessonUnderstanding .lesson-explanation p {
+ margin:0;max-width:64ch;white-space:pre-line;font-size:1.06rem;line-height:1.7;color:#e7f3f4;
+}
+#storyReadingCard #lessonUnderstanding .lesson-example h3 {font-size:1.12rem}
+#storyReadingCard #lessonUnderstanding .lesson-example h3::before {width:23px;height:23px}
+#storyReadingCard #lessonUnderstanding .lesson-example p {font-size:1.02rem}
+#storyReadingCard #lessonUnderstanding > :is(.lesson-review,.lesson-bayani-help) {
+ margin:12px 0 0;padding:0;border:1px solid #527787;border-radius:15px;background:#112e42;
+}
+#storyReadingCard #lessonUnderstanding > details > summary {
+ display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;min-height:52px;
+ padding:11px 16px;color:#ffdfa0;font-size:1.03rem;font-weight:750;line-height:1.4;border-radius:14px;
+}
+#lessonUnderstanding > details > summary::-webkit-details-marker {display:none}
+#storyReadingCard #lessonUnderstanding > details > summary:hover {background:#24515b}
+#storyReadingCard #lessonUnderstanding > details > summary::after {
+ content:'';flex:none;margin:0 4px 4px auto;width:9px;height:9px;border:solid currentColor;
+ border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+#storyReadingCard #lessonUnderstanding > details[open] > summary::after {transform:translateY(4px) rotate(225deg)}
+#lessonUnderstanding .bayani-help-label small {display:block;margin-top:2px;color:#c2dbe3;font-size:.9rem;line-height:1.45;font-weight:500}
+#storyReadingCard #lessonUnderstanding .lesson-glossary {background:#0d2638;padding:16px;border-block:1px solid #436777}
+#lessonUnderstanding .lesson-glossary h3 {color:#f6e5b9;font-size:1.03rem;margin:0 0 12px}
+#lessonUnderstanding .lesson-glossary dl {margin:0}
+#lessonUnderstanding .lesson-glossary dt {color:#acead7;font-size:1rem;margin:0 0 4px}
+#lessonUnderstanding .lesson-glossary dd {margin:0;color:#e3eff6;line-height:1.6}
+#lessonUnderstanding .lesson-glossary dl>div+div {margin-top:12px;padding-top:12px;border-color:#34546a}
+#lessonUnderstanding .lesson-bayani-clue {padding:16px;margin:0;border:0;background:none}
+#lessonUnderstanding .lesson-bayani-clue h3 {font-size:1rem;color:#ffdd94;margin:0 0 6px}
+#lessonUnderstanding .lesson-bayani-clue p {margin:0;color:#e3f2f7;line-height:1.6}
+#lessonUnderstanding .lesson-review > :not(summary):not([hidden]) {margin:10px 14px 14px}
+@media(max-width:480px){
+ #storyReadingCard #lessonUnderstanding > details > summary {padding:11px 12px;gap:9px}
+ #storyReadingCard #lessonUnderstanding .lesson-explanation p {font-size:1rem;line-height:1.6}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #lessonUnderstanding > details > summary::after {transition:transform .22s ease}
+ body:not(.lakbay-reduce-motion) #lessonUnderstanding > details > summary {transition:background-color .18s}
+}

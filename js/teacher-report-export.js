@@ -1,7 +1,7 @@
 export const learningEvidenceGuide = Object.freeze([
  {label:'Participation and rewards',meaning:'XP and levels recognize game participation and achievements. They do not measure understanding.',next:'Use learning records to decide what to discuss.'},
  {label:'Mission completion',meaning:'A saved completion records that the mission goal was reached. It is not a mastery percentage.',next:'Check the related quiz evidence and ask the student to explain an idea.'},
- {label:'Quiz practice',meaning:'A dated attempt shows saved performance on that attempt. Scores are browser-graded practice evidence; questions may differ.',next:'Review the flagged topic and the actual lesson before choosing support.'},
+ {label:'Quiz practice',meaning:'A dated attempt shows saved performance on that attempt. Practice questions can vary between attempts.',next:'Review the flagged topic and the actual lesson before choosing support.'},
  {label:'Student explanation',meaning:'A shared explanation is available for teacher review. Submission alone does not establish that the reasoning is correct.',next:'Check the historical claim, supporting clue and connection between them.'},
  {label:'Teacher guidance',meaning:'A sent response records support provided. It does not establish that the student understood or improved.',next:'Check the student response and look for subsequent practice or explanation evidence.'},
  {label:'Retention and application',meaning:'Current completion and immediate retry results do not establish lasting learning or transfer to another example.',next:'Use a later check and a new example during learning evaluation. No retention score is inferred here.'}
@@ -20,6 +20,36 @@ function catalogMissionKeys(missions){return new Set(missions.map(mission=>missi
 function savedMissionCompletions(progress,missionKeys){
     return progress.filter(record=>record.completed===true&&missionKeys.has(missionKey(record.chapterId,record.missionId)));
 }
+// Progress stores cumulative mission XP. Attempt receipts explain the awards
+// and must never be added to that total a second time.
+const xpNumber = n => Number.isSafeInteger(n) && n >= 0;
+export function quizReward(attempt) {
+    const receipt=attempt.response, parts=receipt?.xpBreakdown;
+    if(attempt.passed!==true || !xpNumber(receipt?.xpReward) || receipt.passed!==true) return null;
+    if(!parts) return {total:receipt.xpReward};
+    const {base,firstTry,perfect}=parts;
+    if(![base,firstTry,perfect].every(xpNumber) || base+firstTry+perfect!==receipt.xpReward ||
+       ((base || firstTry) && !receipt.firstCompletion) || (perfect && attempt.score!==100)) return null;
+    return {total:receipt.xpReward,base,firstTry,perfect};
+}
+export function missionRewardSummary(report,missions){
+    const keys=catalogMissionKeys(missions);
+    const earned=new Map();
+    for(const p of savedMissionCompletions(report.progress,keys)){
+        const key=missionKey(p.chapterId,p.missionId);
+        earned.set(key,earned.has(key) && earned.get(key)!==p.xpEarned ? null : p.xpEarned);
+    }
+    const values=[...earned.values()];
+    const total=keys.size && values.every(xpNumber) ? values.reduce((sum,n)=>sum+n,0) : null;
+    const first=new Set(),perfect=new Set();
+    for(const a of report.attempts||[]){
+        const key=missionKey(a.chapterId,a.missionId),reward=quizReward(a);
+        if(!earned.has(key) || !reward)continue;
+        if(reward.firstTry)first.add(key);
+        if(reward.perfect)perfect.add(key);
+    }
+    return {total,first:first.size,perfect:perfect.size};
+}
 export function missionProgressSummary(progress,missions,now=Date.now()){
     const missionKeys=catalogMissionKeys(missions);
     const completed=savedMissionCompletions(progress,missionKeys);
@@ -35,9 +65,12 @@ export function learningReportRows({studentName,className,report,missions,genera
     const timestamp=value=>{const ms=reportTime(value);return ms===null?'Unavailable':new Date(ms).toISOString();};
     const title=id=>missions.find(m=>m.id===id)?.title||missions.find(m=>m.id===id)?.name||id||'Unknown mission';
     const topic=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[-_]+/g,' ');
-    const rows=[['LakbayPanahon student learning report'],['Student',studentName],['Class',className],['Generated (UTC)',generatedAt.toISOString()],['Scope','Saved mission progress and browser-graded quiz attempts; not a verified exam or measure of ability. Completion is not mastery; XP is not a learning score. Explanations, guidance, retention and transfer are not assessed by this export. Private teacher notes and student-visible feedback are excluded.'],[],['Record type','Mission','Completed','Score (%)','Saved result','Recorded time (UTC)','Topics to revisit']];
-    for(const record of report.progress)rows.push(['Mission progress',title(record.missionId),record.completed===true?'Yes':'Not yet completed',reportScore(record.bestScore),'Best saved mission score',timestamp(record.completedAt),'']);
-    for(const attempt of [...report.attempts].sort((a,b)=>(reportTime(b.completedAt)||0)-(reportTime(a.completedAt)||0)))rows.push(['Quiz attempt',title(attempt.missionId),'',reportScore(attempt.score),attempt.passed===true?'Passed':attempt.passed===false?'Review suggested':'Unavailable',timestamp(attempt.completedAt),Array.isArray(attempt.topicsForReview)?attempt.topicsForReview.map(topic).join('; '):'']);
+    const rows=[['LakbayPanahon student learning report'],['Student',studentName],['Class',className],['Generated (UTC)',generatedAt.toISOString()],['Scope','Saved mission progress and quiz attempts. These are practice records. Completion is not mastery; XP is not a learning score. Explanations, guidance, retention and transfer are not assessed by this export. Private teacher notes and student-visible feedback are excluded.'],[],['Record type','Mission','Completed','Score (%)','Saved result','Recorded time (UTC)','Topics to revisit','XP earned','First try bonus (XP)','Perfect score bonus (XP)']];
+    for(const record of report.progress)rows.push(['Mission progress',title(record.missionId),record.completed===true?'Yes':'Not yet completed',reportScore(record.bestScore),'Best saved mission score',timestamp(record.completedAt),'','','','']);
+    for(const attempt of [...report.attempts].sort((a,b)=>(reportTime(b.completedAt)||0)-(reportTime(a.completedAt)||0))) {
+        const reward=quizReward(attempt);
+        rows.push(['Quiz attempt',title(attempt.missionId),'',reportScore(attempt.score),attempt.passed===true?'Passed':attempt.passed===false?'Review suggested':'Unavailable',timestamp(attempt.completedAt),Array.isArray(attempt.topicsForReview)?attempt.topicsForReview.map(topic).join('; '):'',reward?.total??'',reward?.firstTry??'',reward?.perfect??'']);
+    }
     if(!report.progress.length&&!report.attempts.length)rows.push(['No saved learning records available']);
     return rows;
 }
@@ -54,22 +87,22 @@ export function spreadsheetRows(rows){
     const className=rows[classroom?1:2][1];
     const data=rows.slice(7);
     if(!classroom){
-        const header=['Student','Class','Mission','Record type','Completed','Practice score (%)','Result','Topics to revisit','Recorded (PHT)','Exported (PHT)'];
-        return [header,...data.map(([type,mission,completed,score,result,time,topics])=>[
-            rows[1][1],className,mission,type,completed,typeof score==='number'?score:'',result,topics,philippineTime(time),generated
+        const header=['Student','Class','Mission','Record type','Completed','Practice score (%)','Result','Topics to revisit','Recorded (PHT)','Exported (PHT)','XP earned on attempt','First try bonus (XP)','Perfect score bonus (XP)'];
+        return [header,...data.map(([type,mission,completed,score,result,time,topics,xp,first,perfect])=>[
+            rows[1][1],className,mission,type,completed,typeof score==='number'?score:'',result,topics,philippineTime(time),generated,xp??'',first??'',perfect??''
         ])];
     }
     const activities=rows[6].includes('Class activities assigned');
     const header=['Student','Class','Record availability'];
     if(activities)header.push('Assigned','Completed','Overdue','Due later','No deadline','Due before joining','Unable to check','Activity records','Latest completed activity','Activity completed (PHT)');
-    header.push('Missions completed','Missions available','Mission completion (%)','Latest practice quiz (%)','Quiz result','Quiz taken (PHT)','Exported (PHT)');
+    header.push('Missions completed','Missions available','Mission completion (%)','Latest practice quiz (%)','Quiz result','Quiz taken (PHT)','Mission XP','First try bonuses','Perfect score bonuses','Exported (PHT)');
     data.sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en-PH',{numeric:true,sensitivity:'base'}));
     return [header,...data.map(row=>{
         const [student,availability,done,total,score,result,time]=row;
         const values=[student,className,availability];
         if(activities)values.push(...row.slice(8,15),row[7],row[15],philippineTime(row[16]));
         const percent=Number.isFinite(done)&&total>0?Math.round(done*1000/total)/10:'';
-        return [...values,done,total,percent,typeof score==='number'?score:'',result,philippineTime(time),generated];
+        return [...values,done,total,percent,typeof score==='number'?score:'',result,philippineTime(time),...row.slice(-3),generated];
     })];
 }
 export function learningReportCSV(rows) {
@@ -125,6 +158,7 @@ function renderStudentPrint(doc,rows,completion){
         th { background:#e7efeb; color:#204c42; font-size:9pt; border-block:1px solid #7e9b90; }
         td:first-child { font-weight:bold; }
         .score { text-align:right; font-variant-numeric:tabular-nums; }
+        .reward { display:block; margin-top:2pt; color:#36556a; font-size:8.5pt; font-weight:normal; }
         .passed { color:#205d46; font-weight:bold; }
         .review { color:#844414; font-weight:bold; }
         p { margin:5px 0; }
@@ -165,13 +199,18 @@ function renderStudentPrint(doc,rows,completion){
             const tr=add(body,'tr');
             values(item).forEach((text,i)=>{
                 const cls=columns[i][0].includes('score')?'score':text==='Passed'?'passed':text==='Review suggested'?'review':'';
-                add(tr,'td',text,cls);
+                const cell=add(tr,'td',text,cls);
+                if(item[0]==='Quiz attempt' && i===2 && item[7]>0){
+                    add(cell,'span',item[7]+' XP total','reward');
+                    if(item[8])add(cell,'span','First try +'+item[8],'reward');
+                    if(item[9])add(cell,'span','Perfect score +'+item[9],'reward');
+                }
             });
         }
     }
     section('Mission progress',[['Mission',37],['Completed',20],['Best score',16],['Completed (PHT)',27]],progress,
         r=>[r[1],r[2],score(r[3]),r[2]==='Yes'?date(r[5]):'—'],'No mission progress recorded yet.');
-    section('Quiz attempts',[['Mission',23],['Quiz score',14],['Result',18],['Taken (PHT)',21],['Topics to revisit',24]],quizzes,
+    section('Quiz attempts',[['Mission',23],['Quiz score',12],['Result and XP',22],['Taken (PHT)',21],['Topics to revisit',22]],quizzes,
         r=>[r[1],score(r[3]),r[4],date(r[5]),r[6]||'—'],'No quiz attempts recorded yet.');
     const notes=add(doc.body,'div',null,'notes');
     add(notes,'h2','Teacher observations and next steps');
@@ -197,10 +236,12 @@ export function classroomReportRows({className,students,missions,generatedAt=new
         rows[6].push('Class activity records','Class activities assigned','Class activities completed','Overdue class activities','Class activities due later','Class activities without a deadline','Class activities due before joining','Class activities unable to check','Latest class completion','Latest class completion time (UTC)');
     }
     const missionKeys=catalogMissionKeys(missions);
+    rows[6].push('Mission XP','First try bonuses','Perfect score bonuses');
     for(const student of students){
         if(!student.report){
             const row=[student.name,'Unavailable','','','','',''];
             if(includesClassActivities)appendClassActivityColumns(row,null,assignedActivities);
+            row.push('','','');
             rows.push(row);
             continue;
         }
@@ -210,6 +251,8 @@ export function classroomReportRows({className,students,missions,generatedAt=new
         const latest=attempts[0],ambiguous=latest&&attempts[1]?.completedAt.toMillis()===latest.completedAt.toMillis();
         const row=[name,'Available',completed,missionKeys.size,latest&&!ambiguous&&Number.isFinite(latest.score)&&latest.score>=0&&latest.score<=100?latest.score:'Unavailable',!latest?'No dated quiz attempt':ambiguous?'Latest attempt unclear':latest.passed===true?'Passed':latest.passed===false?'Review suggested':'Unavailable',latest&&!ambiguous?new Date(latest.completedAt.toMillis()).toISOString():'Unavailable'];
         if(includesClassActivities)appendClassActivityColumns(row,report.classActivities,assignedActivities);
+        const rewards=missionRewardSummary(report,missions);
+        row.push(rewards.total??'',rewards.first,rewards.perfect);
         rows.push(row);
     }
     return rows;

@@ -6,7 +6,9 @@ export function resolveStudentJourney({userId, chapters, eras = [], missions, ch
     if (!ready.length) return {kind:"unavailable"};
     const owned = rows => rows.filter(row => row.userId === userId);
     const completedChapters = new Set(owned(chapterProgress).filter(row=>row.completed===true).map(row=>row.chapterId));
-    const completedMissions = new Set(owned(missionProgress).filter(row=>row.completed===true).map(row=>row.missionId));
+    const chaptersByMission = new Map(missions.map(row=>[row.id,row.chapterId]));
+    const completedMissions = new Set(owned(missionProgress).filter(row=>row.completed===true &&
+        (row.chapterId==null || row.chapterId===chaptersByMission.get(row.missionId))).map(row=>row.missionId));
     const history = owned(attempts).slice().sort((a,b)=>timestamp(b)-timestamp(a)||String(b.id||"").localeCompare(String(a.id||"")));
     const eraOrder = new Map(ordered(eras).map((era,index)=>[era.id,index]));
     const groups = new Map();

@@ -27,7 +27,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  const accessNames={pending:'Pending',active:'Active',inactive:'Inactive'};
  const decisionNames={approved:profile.status==='pending'?'Approve and activate':'Approve application',needs_changes:'Request changes',declined:'Decline application'};
  const identity=add('section','');identity.className='qualification-applicant-card';
- const avatar=add('span',(application.legalName||profile.firstName||'T').trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase(),identity);avatar.className='qualification-applicant-avatar';avatar.setAttribute('aria-hidden','true');if(document.body.dataset.adminView==='applications'){avatar.textContent='';const personIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');personIcon.setAttribute('viewBox','0 0 48 48');personIcon.setAttribute('aria-hidden','true');personIcon.innerHTML='<circle cx="24" cy="15" r="8"/><path d="M9 40v-4c0-8 7-12 15-12s15 4 15 12v4Z"/>';avatar.append(personIcon);}
+ const avatar=add('span',(application.legalName||profile.firstName||'T').trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase(),identity);avatar.className='qualification-applicant-avatar';avatar.setAttribute('aria-hidden','true');if(!focusedReview&&document.body.dataset.adminView==='applications'){avatar.textContent='';const personIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');personIcon.setAttribute('viewBox','0 0 48 48');personIcon.setAttribute('aria-hidden','true');personIcon.innerHTML='<circle cx="24" cy="15" r="8"/><path d="M9 40v-4c0-8 7-12 15-12s15 4 15 12v4Z"/>';avatar.append(personIcon);}
  const person=add('div','',identity);person.className='qualification-applicant-identity';
  const emailLabel=matchingVerifiedEmail?'Verified sign-in email':signInEmail?'Sign-in email':application.email?'Application email':'Email';
  add('span',emailLabel,person).className='qualification-email-label';
@@ -38,16 +38,29 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  const nameLabel=reviewedName?(application.status==='approved'?'Approved name':'Name on application'):'Account name';
  const name=add('p',nameLabel+' · '+(reviewedName||accountName||'Name unavailable'),person);
  name.className='qualification-reviewed-name';
+ if(focusedReview){
+  emailHeading.textContent=reviewedName||accountName||'Name unavailable';
+  name.textContent=primaryEmail||'Email unavailable';
+  person.querySelector('.qualification-email-label').textContent=APPLICANT_LABELS[application.applicantType]||nameLabel;
+  const badge=add('span',matchingVerifiedEmail?'Email verified':emailVerified?'Check email':'Email unverified',name);
+  badge.className='review-email-state';badge.dataset.verified=String(matchingVerifiedEmail);
+ }
  const type=add('p',APPLICANT_LABELS[application.applicantType]||'Applicant teacher',person);
  let submitted=hasApplication?'Submission time unavailable':'Application not submitted yet';try{if(application.updatedAt?.toDate)submitted='Application updated: '+new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'}).format(application.updatedAt.toDate())+' (PH)';}catch{}
  const updated=add('p',submitted,person);
  if(document.body.dataset.adminView==='applications'){
   const paths=['M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2','M2 8l10-5 10 5-10 5z M6 10v7q6 4 12 0v-7','M5 5h14v16H5z M8 2v6 M16 2v6 M5 10h14'];
+  if(focusedReview)paths[0]='M3 5h18v14H3z M3 6l9 7 9-7';
   [name,type,updated].forEach((row,index)=>{const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML='<path d="'+paths[index]+'"/>';row.prepend(icon);});
  }
  if(signInEmail&&application.email&&application.email!==signInEmail){
   add('p','Application email · '+application.email,person);
   add('p','The application email differs from the sign-in email.',person).className='teacher-note';
+ }
+ if(focusedReview){
+  const meta=add('div','',person);meta.className='review-person-meta';meta.append(updated);type.remove();
+  const words=(reviewedName||accountName||'T').trim().split(/\s+/);
+  avatar.textContent=[words[0],words.length>1?words.at(-1):''].map(word=>Array.from(word)[0]).join('').toUpperCase();
  }
  const workflow=add('section','');workflow.className='qualification-approval-flow';workflow.setAttribute('aria-label','Approval and classroom access');
  add('h4','Review progress',workflow).className='qualification-outcome-title';
@@ -59,15 +72,15 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   return status;
  };
  const verified=application.status==='approved'&&emailVerified&&Number.isInteger(application.revision)&&application.revision>0&&application.revision===profile.teacherVerifiedRevision;
- const qualificationStage=stage('1. Review qualifications',application.status==='submitted'&&!emailVerified?'Waiting for email verification':statusNames[application.status]||'Status unavailable','qualification-review-badge');
+ const qualificationStage=stage('Application',application.status==='submitted'&&!emailVerified?'Waiting for email verification':statusNames[application.status]||'Status unavailable','qualification-review-badge');
  const accessLabel=profile.status==='active'&&!verified?'Check current access':profile.status==='pending'?(verified?'Ready to activate':'Waiting for approval'):accessNames[profile.status]||'Status unavailable';
- const accessStage=stage('2. Grant classroom access',accessLabel,'qualification-access-stage');
+ const accessStage=stage('Classroom access',accessLabel,'qualification-access-stage');
  const showAccess=(label,state)=>{accessStage.textContent=label;workflow.dataset.accessOutcome=state;};
  showAccess(accessLabel,profile.status==='active'&&verified?'active':profile.status==='pending'&&verified?'attention':'pending');
  const next=add('div','',workflow);next.className='qualification-approval-next';
  const nextStep=add('p','',next);nextStep.className='qualification-next-step';
  if(application.status==='submitted')nextStep.textContent=emailVerified
-  ? 'Review the details and record your decision below.'
+  ? (profile.status==='pending'?'Approval gives this teacher classroom access.':'Review the details and record your decision below.')
   : 'You can review the details now. Refresh after the teacher verifies their email to unlock approval.';
  else if(application.status==='needs_changes')nextStep.textContent='Wait for the teacher to revise and resubmit before reviewing again.';
  else if(application.status==='declined')nextStep.textContent='The teacher may submit a revised application for another review.';
@@ -78,6 +91,9 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   else if(profile.status==='pending')nextStep.textContent='The application is approved. Activate classroom access to let this teacher use the dashboard.';
   else nextStep.textContent='Check the current account status before changing access.';
  }else nextStep.textContent='Wait for the teacher to submit their qualifications.';
+ if(focusedReview){
+  const banner=add('div','');banner.className='review-profile';banner.append(identity,workflow);
+ }
  const layout=add('div','');layout.className='qualification-information-grid';const main=add('div','',layout);main.className='qualification-information-main';const side=add('aside','',layout);side.className='qualification-information-side';side.setAttribute('aria-label','Application summary and history');
  if(verified&&showNameCorrection){
   const request=await loadTeacherNameCorrection(profile.id).catch(()=>undefined);
@@ -130,9 +146,15 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   }
  }
  const general=application.applicantType==='general_teacher';
- const factsPanel=add('section','',main);factsPanel.className='qualification-facts-panel';add('h4','Qualification details',factsPanel);
+ const factsPanel=add('section','',main);factsPanel.className='qualification-facts-panel';add('h4',focusedReview?'Application details':'Qualification details',factsPanel);
  const details=add('dl','',factsPanel);details.className='qualification-facts';
- for(const [label,key]of [['Institution','institution'],['Location','locality'],['Teaching role','roleTitle'],['Institution website (applicant supplied)','officialWebsite'],['Work email (applicant supplied)','workEmail'],['PRC registration number','prcNumber'],['Endorsing supervisor','sponsorName'],['Supervisor contact (applicant supplied)','sponsorContact'],['Teaching statement','statement']])if(application[key]){const item=add('div','',details);add('dt',label,item);add('dd',application[key],item);}
+ for(const [label,key]of [['Institution','institution'],['Location','locality'],['Teaching role','roleTitle'],['Institution website (applicant supplied)','officialWebsite'],['Work email (applicant supplied)','workEmail'],['PRC registration number','prcNumber'],['Endorsing supervisor','sponsorName'],['Supervisor contact (applicant supplied)','sponsorContact'],['Teaching statement','statement']])if(application[key]){const item=add('div','',details);if(focusedReview&&key==='statement')item.className='review-statement';add('dt',label,item);add('dd',application[key],item);}
+ if(focusedReview){
+  for(const [label,value] of [['Registered name',accountName],['Submission',application.revision===1?'First submission':application.revision?'Submission '+application.revision:'']]){
+   if(!value)continue;
+   const item=add('div','',details);add('dt',label,item);add('dd',value,item);details.prepend(item);
+  }
+ }
  if(!details.childElementCount&&general)add('p','No note from the applicant.',factsPanel);
  if(!details.childElementCount&&!general){for(const label of ['Institution','Location','Teaching role','Teaching statement']){const item=add('div','',details);add('dt',label,item);add('dd','Not provided',item);}}
  const summary=add('section','',side);summary.className='qualification-summary-panel';add('h4','Application summary',summary);
@@ -151,19 +173,37 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
    let removed=false;
    try{await readTeacherEvidence(profile.id,application);removed=true;}catch{}
    if(!root.isConnected||auth.currentUser!==user)return;
+   if(focusedReview)add('p','Document expired. Request a recent copy if needed.',documents).className='teacher-note';
    notice.textContent=removed?'Expired evidence was removed. Request updated evidence if needed.':'This evidence has expired. Request updated evidence if needed.';
   }
-  else{const documentRow=add('div','',documents);documentRow.className='qualification-document-row';const filename=add('p',application.evidenceName||'Private evidence attachment',documentRow);filename.className='qualification-document-name';const view=add('button','View Private Evidence',documentRow);view.type='button';view.addEventListener('click',async()=>{view.disabled=true;try{await showTeacherEvidence(profile.id,application);}catch(e){if(root.isConnected)notice.textContent=e.message;}finally{view.disabled=false;}});}
+  else{const documentRow=add('div','',documents);documentRow.className='qualification-document-row';const filename=add('p',application.evidenceName||'Private evidence attachment',documentRow);filename.className='qualification-document-name';if(focusedReview){
+   const fileIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   fileIcon.setAttribute('viewBox','0 0 40 48');
+   fileIcon.setAttribute('aria-hidden','true');
+   fileIcon.innerHTML='<path d="M5 2h19l11 11v29a4 4 0 0 1-4 4H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="#ffdf96"/><path d="M24 2v11h11" fill="#cf9945"/><path d="M10 21h17m-17 6h17m-17 6h10" stroke="#785325" stroke-width="2.6" stroke-linecap="round"/>';
+   documentRow.prepend(fileIcon);
+   const upload=application.evidenceUploadedAt?.toDate?.();
+   add('small',upload?'Uploaded '+upload.toLocaleDateString('en-PH',{dateStyle:'medium',timeZone:'Asia/Manila'}):'Private attachment',documentRow);
+  }
+  const view=add('button',focusedReview?'View document':'View Private Evidence',documentRow);view.type='button';view.addEventListener('click',async()=>{view.disabled=true;
+  const caption=view.textContent;
+  view.textContent='Opening…';
+  const error=documentRow.querySelector('[role=alert]')||add('p','',documentRow);
+  error.setAttribute('role','alert');error.textContent='';
+  try{await showTeacherEvidence(profile.id,application);}catch(e){if(root.isConnected)error.textContent=e.message;}finally{view.textContent=caption;view.disabled=false;}});}
  }
  else add('p','No supporting document attached. Request one if you need it.',documents).className='teacher-note';
  if(!hasApplication){if(!focusedReview)add('p','The teacher must complete and submit Teacher Application after signing in. Qualification approval is unavailable until a submission is received.').className='qualification-submission-guidance';return;}
  const evidenceHelp=focusedReview?documents:root;
  if(application.applicantType==='licensed_teacher'){const link=add('a','Open official PRC verification',evidenceHelp);link.href='https://verification.prc.gov.ph/Verification';link.target='_blank';link.rel='noopener noreferrer';link.className='qualification-source-link';}
- add('p',general?'Review proof of the teaching role and confirm their identity. Ask for more information if you cannot verify the role.':'Use an independently obtained institutional contact. A school email, an uploaded ID or a PRC record alone does not prove the applicant owns those credentials. Do not record unnecessary sensitive information.',evidenceHelp).className='teacher-note';
+ add('p',general?'Check that the name matches the applicant and the document confirms their teaching role.':'Use an independently obtained institutional contact. A school email, an uploaded ID or a PRC record alone does not prove the applicant owns those credentials. Do not record unnecessary sensitive information.',evidenceHelp).className='teacher-note';
  if(application.status!=='submitted')return;
  if(application.applicantType==='school_teacher')add('p','For school affiliation, verify identity and current institutional affiliation. This review does not establish professional licensure.',evidenceHelp).className='teacher-note';
- const decisionHeading=focusedReview?add('h2','Record a decision'):null;
- if(decisionHeading)decisionHeading.className='qualification-decision-heading';
+ const decisionHeading=focusedReview?add('h2','Review decision'):null;
+ if(decisionHeading){
+  decisionHeading.className='qualification-decision-heading';
+  add('span','Choose an option to review before confirming.',decisionHeading);
+ }
  const form=add('form','');form.className='qualification-review-form';
  form.innerHTML='<label>Decision<select name="decision"><option value="needs_changes">Request more information</option><option value="approved">Approve & Activate</option><option value="declined">Decline application</option></select></label><label class="application-check"><input type="checkbox" name="identity">I checked that the applicant owns the claimed identity.</label><label class="application-check"><input type="checkbox" name="affiliation">I independently confirmed the current institutional affiliation.</label><label class="application-check"><input type="checkbox" name="prc">Licensed route: I checked the PRC record and current credential details.</label><label class="application-check"><input type="checkbox" name="endorsement">Student-teacher/facilitator route: I confirmed the supervisor/organization endorsement.</label><label>Institution verification reference (admin only)<textarea name="affiliationReference" maxlength="500" placeholder="Record the independent contact method and result."></textarea></label><label>PRC or endorsement reference (only for those routes)<textarea name="credentialReference" maxlength="500" placeholder="Record the checked source/result, without unnecessary personal details."></textarea></label><label>Reason / next steps shown to the applicant<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button type="submit">Review &amp; confirm decision</button>';
  form.elements.decision.querySelector('option[value="approved"]').disabled=!emailVerified;
@@ -195,7 +235,20 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  const effects={approved:approvalEffect,needs_changes:'Send your reason so the teacher can revise and resubmit.'+accessEffect,declined:'Send your reason and mark the application declined.'+accessEffect};
  const syncDecision=()=>{
   const value=form.elements.decision.value;
+  if(focusedReview){
+   const area=form.querySelector('.qualification-verification-details');
+   area.hidden=!value;
+   area.open=Boolean(value);
+   form.dataset.choice=value;
+   form.elements.reason.required=Boolean(value);
+   for(const button of choices.children)button.setAttribute('aria-pressed',String(button.dataset.decision===value));
+   if(!value)return;
+  }
   decisionEffect.textContent=effects[value];
+  if(focusedReview){
+   form.elements.reason.placeholder=value==='needs_changes'?'Explain what is missing and what the teacher should submit.':value==='declined'?'Explain why this application cannot be approved.':'Summarize what you verified.';
+   form.querySelector('button[type=submit]').textContent=value==='approved'?'Review approval':value==='declined'?'Review decline':'Review change request';
+  }
   for(const button of choices.children)button.setAttribute('aria-pressed',String(button.dataset.decision===value));
   const summary=form.querySelector('.qualification-verification-details > summary');
   const approving=value==='approved';
@@ -203,7 +256,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   form.elements.reason.closest('label').hidden=simpleApproval;
   form.elements.reason.required=!simpleApproval;
   guidance.hidden=simpleApproval;
-  if(summary)summary.textContent=decisionNames[value]+(focusedReview&&!approving?' – reason':' – checks and reason');
+  if(summary)summary.textContent=approving?'Verification checks':'Message to the applicant';
   if(optionalChecks){
    if(approving){decisionGroup.before(verificationGroup);optionalChecks.remove();}
    else{decisionGroup.after(optionalChecks);optionalChecks.append(verificationGroup);}
@@ -213,6 +266,16 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  };
  for(const [value,label]of Object.entries(decisionNames)){
   const choice=add('button',label,choices);choice.type='button';choice.dataset.decision=value;
+  if(focusedReview){
+   const hints={approved:profile.status==='inactive'?'Access stays suspended':profile.status==='pending'?'Give classroom access':'Confirm qualifications',needs_changes:'Ask for a revised submission',declined:'Give a reason for declining'};
+   const hint=value==='approved'&&!emailVerified?'Waiting for email verification':hints[value];
+   choice.replaceChildren();
+   const symbols={approved:'M5 12l4 4L19 6',needs_changes:'M4 20l5-1L20 8l-4-4L5 15z M13 7l4 4',declined:'M6 6l12 12M6 18L18 6'};
+   const symbol=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   symbol.setAttribute('viewBox','0 0 24 24');symbol.setAttribute('aria-hidden','true');
+   symbol.innerHTML='<path d="'+symbols[value]+'"/>';choice.append(symbol);
+   add('strong',label,choice);add('span',hint,choice);
+  }
   choice.disabled=value==='approved'&&!emailVerified;
   choice.addEventListener('click',()=>{
    form.elements.decision.value=value;
@@ -224,8 +287,21 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   });
  }
  if(document.body.dataset.adminView==='applications'){
+  if(focusedReview){
+   form.elements.decision.selectedIndex=-1;
+   const reason=form.elements.reason;
+   reason.closest('label').firstChild.textContent='Message to the teacher';
+   const length=add('span','',guidance);length.className='review-length';
+   const count=()=>{length.textContent=reason.value.length+' / 500';};
+   reason.addEventListener('input',count);count();
+   reason.setAttribute('aria-describedby','qualificationDecisionEffect reviewMessageGuide');
+   guidance.id='reviewMessageGuide';
+   guidance.firstChild.textContent='The teacher will see this message.';
+   for(const button of choices.children)button.setAttribute('aria-controls','reviewDecisionFields');
+  }
+  choices.setAttribute('role','group');choices.setAttribute('aria-label','Choose a decision');
   form.prepend(choices);root.insertBefore(form,(decisionHeading||layout).nextSibling);
-  const verification=document.createElement('details');verification.className='qualification-verification-details';const summary=document.createElement('summary');summary.textContent='Verification checks & decision reason';verification.append(summary);
+  const verification=document.createElement('details');verification.className='qualification-verification-details';verification.id='reviewDecisionFields';const summary=document.createElement('summary');summary.textContent='Verification checks & decision reason';verification.append(summary);
   for(const child of [...form.children])if(child!==choices)verification.append(child);form.append(verification);
   form.addEventListener('invalid',()=>{verification.open=true;},true);
 
@@ -266,7 +342,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   finally{saving=false;if(active()){recovery.disabled=false;lock();}}
  });
  form.addEventListener('submit',async event=>{
-  event.preventDefault();if(saving||saved||uncertain||stale)return;
+  event.preventDefault();if(saving||saved||uncertain||stale||!form.elements.decision.value)return;
   const values=Object.fromEntries(new FormData(form));for(const key of ['identity','affiliation','prc','endorsement'])values[key]=form.elements[key].checked;
   if(general&&values.decision==='approved')values.affiliation=values.identity;
   try{values.reason=reviewFields(application,values).reason;}catch(error){feedback.textContent=error.message;feedback.focus();return;}

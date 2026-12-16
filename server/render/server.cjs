@@ -40,14 +40,14 @@ function createApp({express,config,callables={},studentAccessConfig}){
    siteKey:config.enabled?await studentAccessConfig():null,
    testCheckoutEnabled:config.teacherTestCheckout===true,
    embeddedTestCheckout:config.teacherTestCheckout===true,
-   simulatedPlusAvailable:config.teacherTestCheckout===true,
-   demoPlusEnabled:config.teacherTestCheckout===true,
    publicTestCheckoutSupported:config.teacherTestCheckout===true
   });
  });
  const routes=config.studentAccessEnabled?[...Object.keys(names),studentAccessName]:Object.keys(names);
  if(config.approvalMail)routes.push(approvalMailName);
  if(callables[teacherPlanName])routes.push(teacherPlanName);
+ if(callables.adminStudentOverview)routes.push('adminStudentOverview');
+ if(callables.deleteInactiveAccount)routes.push('deleteInactiveAccount');
  if(callables[teacherEmailName])routes.push(teacherEmailName);
  app.use((req,res,next)=>{
   if(!routes.includes(req.path.slice(1)))return res.status(404).json({error:{status:'NOT_FOUND'}});
@@ -77,6 +77,8 @@ function productionCallables(config,env){
  const {teacherPlanHandler}=require('../../functions/teacher-plan-callable');
  const {teacherEmailSyncHandler}=require('../../functions/teacher-email-sync');
  const {getAuth}=serviceRequire('firebase-admin/auth');
+ callables.adminStudentOverview=protectedCall(require('../../functions/admin-student-overview').studentOverviewHandler({db,HttpsError}));
+ callables.deleteInactiveAccount=protectedCall(require('../../functions/delete-inactive-account').deleteInactiveAccountHandler({db,auth:getAuth(),HttpsError,timestamp}));
  callables[teacherEmailName]=protectedCall(teacherEmailSyncHandler({db,auth:getAuth(),HttpsError}));
  callables[teacherPlanName]=protectedCall(teacherPlanHandler({
   db,HttpsError,timestamp,timestampFromMillis:Timestamp.fromMillis,

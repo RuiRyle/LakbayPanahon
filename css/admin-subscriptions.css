@@ -1,104 +1,375 @@
-.admin-subscriptions {
-    display: grid;
-    gap: 16px;
-    min-width: 0;
+﻿body[data-admin-page=subscriptions] .teacher-intro {
+    background:linear-gradient(100deg,#113844 12%,#102e40ed 47%,#102d4040),url('../assets/landing/hero-coastal-dawn.webp') center 54%/cover!important;
+    padding:clamp(22px,2.4vw,34px) clamp(22px,3vw,42px)!important;border:1px solid #537477;border-radius:22px;
 }
 
-.admin-subscription-toolbar,
-.admin-subscription-card > header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px 20px;
+#adminSubscriptions {
+    --line:#385b6d;--mute:#bad2df;--gold:#ffdc95;display:grid;gap:16px;min-width:0;
+    container:billing/inline-size;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;color:#f2f8fa;
+}
+#adminSubscriptions [hidden] {display:none!important}
+#adminSubscriptions :is(h2,h3,p,dl,dd) {margin:0}
+#adminSubscriptions .billing-top {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#adminSubscriptions .billing-top label {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#adminSubscriptions :is(label,.billing-note,.bill-head,small,.bill-date) {font-size:.9rem;color:var(--mute);line-height:1.5}
+#adminSubscriptions :is(select,input,button) {margin:0;min-width:0;min-height:44px;border-radius:11px;font:inherit;font-weight:600;text-transform:none;letter-spacing:normal}
+#adminSubscriptions :is(select,input) {background-color:#0b2335;border:1px solid #507285;color:#f2f8fa;padding:10px 14px;width:100%;font-size:1rem}
+#adminSubscriptions .billing-top select {width:auto}
+#adminSubscriptions .subscription-overview {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#adminSubscriptions .billing-overview-title {padding-top:8px;gap:14px}
+#adminSubscriptions #adminSubscriptionsTitle {
+    font:700 clamp(1.32rem,2.3cqi,1.75rem)/1.25 var(--workspace-serif,Georgia,serif);
+    color:#f4f7fa;letter-spacing:-.018em;
+}
+#adminSubscriptions .billing-overview-title label {font-weight:600;color:#c5dce8;gap:10px}
+#adminSubscriptions .period-picker {position:relative;display:flex;align-items:center;gap:12px;max-width:100%;z-index:3}
+#adminSubscriptions .period-picker label {cursor:pointer}
+#adminSubscriptions .period-trigger {
+    display:flex;align-items:center;gap:11px;background:linear-gradient(120deg,#1b4151,#142f43);color:#f3f8fa;
+    min-height:48px;min-width:13rem;padding:10px 15px;border:1px solid #547789;box-shadow:inset 0 1px #ffffff0c;cursor:pointer;
+}
+#adminSubscriptions .period-trigger svg {width:21px;height:21px;stroke:var(--gold);stroke-width:1.8;fill:none;stroke-linecap:round;flex:none}
+#adminSubscriptions .period-trigger::after {content:'';width:8px;height:8px;border:solid var(--gold);border-width:0 2px 2px 0;margin:-4px 2px 0 auto;transform:rotate(45deg)}
+#adminSubscriptions .period-trigger:is(:hover,[aria-expanded=true]) {border-color:#f0ce88;background:#214758;transform:none}
+#adminSubscriptions .period-trigger[aria-expanded=true]::after {transform:rotate(225deg);margin-top:4px}
+#adminSubscriptions .period-menu {
+    position:absolute;top:calc(100% + 8px);right:0;box-sizing:border-box;width:min(20rem,100cqi);padding:7px;
+    border-radius:17px;border:1px solid #547887;background:#102c3e;box-shadow:0 18px 42px #04121fb3;
+    max-height:75dvh;overflow:auto;scroll-margin:12px;
+}
+#adminSubscriptions .period-option {
+    display:grid;grid-template-columns:minmax(0,1fr) 20px;gap:3px 8px;width:100%;padding:12px 14px;background:transparent;
+    border:1px solid transparent;color:#edf5fa;box-shadow:none;text-align:left;cursor:pointer;transform:none;
+}
+#adminSubscriptions .period-option small {grid-column:1;color:#b7cedb;font-size:.86rem;line-height:1.4}
+#adminSubscriptions .period-option[aria-pressed=true] {background:linear-gradient(110deg,#304d4b,#1a4148);border-color:#657d69;color:var(--gold)}
+#adminSubscriptions .period-option[aria-pressed=true]::after {content:'';grid-area:1/2/3/3;align-self:center;width:13px;height:7px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg)}
+#adminSubscriptions .period-option:hover {background-color:#22485b;border-color:#7594a1}
+#adminSubscriptions .period-option:focus-visible {outline-offset:-2px;outline-width:2px}
+#adminSubscriptions .period-zone {margin:5px 12px 0;border-top:1px solid #38586a;padding:10px 0 4px;font-size:.8rem}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #adminSubscriptions .period-menu:not([hidden]) {animation:billingReveal .17s ease-out}
+ body:not(.lakbay-reduce-motion) #adminSubscriptions .period-trigger::after {transition:transform .18s ease}
+}
+#adminSubscriptions .subscription-overview>div {
+    --accent:#96e3cf;position:relative;isolation:isolate;overflow:hidden;
+    padding:clamp(16px,1.6cqi,22px);display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(40px,auto) auto auto;align-items:center;gap:6px;
+    border-radius:18px;border:1px solid color-mix(in srgb,var(--accent) 34%,#173448);
+    background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 13%,#102b3e),#102b3e 80%);
+    box-shadow:inset 0 1px #ffffff0a,0 6px 12px #04152220;
+}
+#adminSubscriptions .subscription-overview>div::after {
+    content:'';position:absolute;z-index:-1;bottom:-100px;right:-90px;width:206px;height:206px;border-radius:50%;
+    background:repeating-radial-gradient(circle,transparent 0 10px,var(--accent) 11px,transparent 12px 15px);opacity:.095;
+}
+#adminSubscriptions .subscription-overview>div:nth-child(2){--accent:#a6d8ff}
+#adminSubscriptions .subscription-overview>div:nth-child(3){--accent:#ffb39c}
+#adminSubscriptions .subscription-overview>div:last-child{--accent:var(--gold)}
+#adminSubscriptions .subscription-overview svg {
+    grid-column:2;grid-row:1;width:40px;height:40px;box-sizing:border-box;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+    padding:8px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:12px;
+    background:color-mix(in srgb,var(--accent) 10%,#10293c);
+}
+#adminSubscriptions .subscription-overview span {font-size:1rem;line-height:1.25;font-weight:700;color:#edf7fc}
+#adminSubscriptions .subscription-overview strong {
+    grid-column:1;grid-row:2;color:var(--accent);font-size:clamp(1.8rem,3.1cqi,2.55rem);
+    line-height:1.15;letter-spacing:-.025em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+}
+#adminSubscriptions .subscription-overview>div:last-child strong {font-size:clamp(1.5rem,2.55cqi,2.25rem)}
+#adminSubscriptions .subscription-overview small {grid-column:1/-1;color:#bed4df;font-size:.84rem}
+#adminSubscriptions .subscription-overview>div:last-child strong {grid-column:1/-1}
+#adminSubscriptions .subscription-overview>div:last-child svg {grid-row:1}
+#adminSubscriptions .subscription-overview>div:last-child .long-value {font-size:clamp(1rem,1.85cqi,1.7rem)}
+@container billing (max-width:70rem){
+ #adminSubscriptions .subscription-overview span {font-size:.94rem}
+}
+@container billing (max-width:36rem){
+    #adminSubscriptions .subscription-overview>div {grid-template-columns:1fr;grid-template-rows:auto 1fr auto auto;align-items:start;gap:7px}
+    #adminSubscriptions .subscription-overview span {min-height:2.5em;font-size:.93rem}
+    #adminSubscriptions .subscription-overview strong {grid-row:3;margin-top:0}
+    #adminSubscriptions .subscription-overview svg {grid-column:1;width:32px;height:32px;padding:6px}
+    #adminSubscriptions .subscription-overview>div:last-child strong {font-size:clamp(1.1rem,4.4cqi,1.5rem)}
+    #adminSubscriptions .period-picker {width:100%;justify-content:space-between}
+    #adminSubscriptions .period-trigger {min-width:0;flex:1;max-width:15rem;font-size:.94rem;gap:8px;padding:10px 12px}
+}
+#adminSubscriptions .billing-workspace {
+    --inset:clamp(14px,2cqi,26px);background:linear-gradient(135deg,#183b49,#102b40 60%);border:1px solid #456879;
+    border-radius:20px;padding:0 var(--inset) var(--inset);min-width:0;box-shadow:0 8px 22px #04172424;
+}
+#adminSubscriptions .billing-tabs {display:flex;gap:clamp(14px,3cqi,36px);border-bottom:1px solid #426274}
+#adminSubscriptions .billing-tabs button,#adminSubscriptions #billingExport {display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:700}
+#adminSubscriptions .billing-tabs button {position:relative;background:none;color:#c2d8e2;border:0;box-shadow:none;padding:18px 4px;width:auto;font-size:1.06rem;transform:none}
+#adminSubscriptions .billing-workspace svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#adminSubscriptions .billing-tabs button[aria-pressed=true] {color:var(--gold)}
+#adminSubscriptions .billing-tabs button:hover {color:#fff1cf}
+#adminSubscriptions .billing-tabs button::after {content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:4px;background:var(--gold);transform:scaleX(0)}
+#adminSubscriptions .billing-tabs button[aria-pressed=true]::after {transform:scaleX(1)}
+#adminSubscriptions #billingExport {background:linear-gradient(110deg,#ffe5ab,#efc478);color:#10293b;border:0;min-height:48px}
+#adminSubscriptions .billing-controls {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:end;margin:20px 0 14px}
+#adminSubscriptions .billing-controls :is(input,select) {min-height:48px;font-weight:500;background-color:#0c2537}
+#adminSubscriptions #billingSearch {
+    padding-left:43px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23a6ccdc' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15l6 6'/%3E%3C/svg%3E");
+    background-position:14px center;background-size:20px;background-repeat:no-repeat;
+}
+#adminSubscriptions #billingSearch::placeholder {color:#a7c1d0}
+#adminSubscriptions .billing-controls select {
+    cursor:pointer;appearance:none;padding:10px 38px 10px 15px;border-color:#507285;
+    background:#0c2537 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffda92' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center/19px;
+}
+#adminSubscriptions .billing-controls select.has-filter {border-color:#8bd6bf;color:#b9f5df}
+#adminSubscriptions .billing-controls option {color:#eff8ff;background:#102b40}
+#adminSubscriptions .billing-result-tools {display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
+#adminSubscriptions .billing-result-tools .billing-note {margin:0}
+#adminSubscriptions #billingClear {background:none;border:0;padding:0 4px;box-shadow:none;color:var(--gold);font-size:.9rem;min-height:38px;width:auto}
+#adminSubscriptions #billingClear:hover {text-decoration:underline;text-underline-offset:4px}
+#adminSubscriptions .billing-result-tools #billingExport {margin-left:auto;font-size:.9rem;min-height:40px;width:auto;padding:8px 14px}
+@media(forced-colors:active){#adminSubscriptions .billing-controls select {appearance:auto}}
+#adminSubscriptions .billing-controls :is(input,select):hover {border-color:#86b9c9}
+#adminSubscriptions .billing-controls label {display:grid;gap:6px;min-width:0;font-weight:600}
+#adminSubscriptions .billing-note {margin:0 0 4px}
+#adminSubscriptions .admin-subscription-results {display:grid;gap:9px;margin-top:12px}
+#adminSubscriptions .bill-grid {display:grid;grid-template-columns:minmax(0,2.25fr) .8fr 1.15fr 1.15fr 1.25fr 22px;align-items:center;gap:12px;padding:12px 16px;text-align:left}
+#adminSubscriptions .bill-head {font-weight:700;padding-block:8px;color:#cbe3ec}
+#adminSubscriptions button.bill-row {width:100%;background:linear-gradient(115deg,#1a3d50,#132f43);color:#ecf6fa;border:1px solid #37586c;box-shadow:none;min-height:80px;line-height:1.4}
+#adminSubscriptions button.bill-row:hover {background:#20485a;border-color:#7ec2bd;transform:translateY(-1px)}
+#adminSubscriptions .bill-row::after {content:'';width:8px;height:8px;border:solid var(--gold);border-width:2px 2px 0 0;transform:rotate(45deg)}
+#adminSubscriptions :is(button,input,select,a):focus-visible {outline:3px solid var(--gold);outline-offset:2px}
+#adminSubscriptions .bill-identity {display:flex;align-items:center;gap:12px;min-width:0;overflow-wrap:anywhere}
+#adminSubscriptions .bill-avatar {flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;color:var(--gold);background:linear-gradient(135deg,#315657,#0a2537);border:1px solid #bcab76;font-weight:750}
+#adminSubscriptions :is(small,.bill-date) {display:block;font-weight:400;overflow-wrap:anywhere}
+#adminSubscriptions .bill-cell small {display:none}
+#adminSubscriptions .bill-cell {min-width:0;overflow-wrap:anywhere}
+#adminSubscriptions .bill-badge {display:inline-block;padding:5px 10px;background:#36434a;color:var(--gold);border-radius:16px;font-size:.87rem;font-weight:700}
+#adminSubscriptions .bill-badge:is([data-tone=active],[data-tone=paid]) {color:#abefd5;background:#15483f}
+#adminSubscriptions .bill-badge:is([data-tone=failed],[data-tone=initial_failed],[data-tone=past_due]) {color:#ffc6b7;background:#50343b}
+#adminSubscriptions .bill-badge[data-tone=expired] {color:#ccdeeb;background:#29485d}
+#adminSubscriptions .teacher-actions {display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+#adminSubscriptions .bill-empty {display:grid;justify-items:center;text-align:center;border:1px dashed #466b7c;padding:32px 16px;border-radius:16px;background:radial-gradient(ellipse at top,#214651,#0d273b 78%)}
+#adminSubscriptions .bill-empty p {color:var(--mute);margin-top:8px}
+#adminSubscriptions[aria-busy=true] .subscription-overview::before {content:'';grid-column:1/-1;background:linear-gradient(110deg,#16354a,#214659,#16354a);height:140px;border-radius:18px}
+#billingDetails {inset:0 0 0 auto;margin:0;width:min(100%,500px);height:100dvh;max-height:none;max-width:100%;padding:0;background:#0e283a;color:#eff9ff;border:0;border-left:1px solid #507689;overflow:auto;overscroll-behavior:contain}
+#billingDetails::backdrop {background:#02111bc4;backdrop-filter:blur(4px)}
+#billingDetails .billing-drawer {display:grid;gap:16px;padding:0 clamp(16px,4vw,28px) 32px;overflow-wrap:anywhere}
+#billingDetails .billing-drawer>.billing-top {position:sticky;top:0;background:#0e283a;padding:16px 0;border-bottom:1px solid var(--line);font-size:1.1rem}
+#billingDetails #billingTeacher {font-size:1.3rem}
+#billingDetails a {color:var(--gold);width:fit-content}
+#billingDetails :is(dl,.bill-entry) {background:#153548;padding:16px;border-radius:14px;border:1px solid var(--line)}
+#adminSubscriptions #billingDetails dl {padding:4px 18px}
+#billingDetails dl>div {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;padding:13px 0;align-items:center;border-bottom:1px solid #365567}
+#billingDetails dl>div:last-child {border-bottom:0;color:var(--gold)}
+#billingDetails .billing-profile {display:grid;gap:12px;background:linear-gradient(115deg,#1e484e,#153246);border:1px solid #426476;border-radius:16px;padding:18px}
+#billingDetails .billing-profile a {margin-left:54px;font-size:.94rem;text-underline-offset:4px}
+#billingDetails #billingDetailTitle {font:700 1.38rem/1.3 var(--workspace-serif,Georgia,serif);color:#fff4de}
+#adminSubscriptions #billingDetails .billing-drawer>.billing-top {z-index:1;flex-wrap:nowrap}
+#adminSubscriptions #billingDetails .billing-top button {width:auto;flex:none;padding:8px 16px}
+#adminSubscriptions #billingDetails h3 {font-size:1.14rem;line-height:1.35;color:#e7f3f6}
+#adminSubscriptions:has(#billingDetails[open]) {isolation:isolate}
+body:has(#billingDetails[open]) {overflow:hidden}
+#billingDetails dt {color:var(--mute)}
+#billingDetails dd {text-align:right;font-weight:650}
+#billingDetails .bill-entry.chosen {border-color:var(--gold)}
+#billingDetails .bill-entry small {margin-top:6px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #billingDetails[open] {animation:billSlide .23s ease-out}
+ body:not(.lakbay-reduce-motion) #adminSubscriptions .bill-row {transition:background .18s,border-color .18s,transform .18s}
+}
+@keyframes billSlide {from{transform:translateX(32px);opacity:0}}
+@container billing (max-width:58rem){
+ #adminSubscriptions .subscription-overview {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #adminSubscriptions .bill-head {display:none}
+ #adminSubscriptions .bill-row {grid-template-columns:repeat(2,minmax(0,1fr));position:relative}
+ #adminSubscriptions .bill-identity {grid-column:1/-1;padding-right:20px}
+ #adminSubscriptions .bill-row::after {position:absolute;top:28px;right:20px}
+ #adminSubscriptions .bill-cell small {display:block;margin-bottom:4px}
+ #adminSubscriptions .billing-controls {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #adminSubscriptions .billing-controls label:first-child {grid-column:1/-1}
+}
+@container billing (max-width:32rem){
+ #adminSubscriptions .billing-controls {grid-template-columns:minmax(0,1fr)}
+ #adminSubscriptions .billing-tabs button {padding:16px 0;font-size:.9rem;gap:6px;flex:1}
+ #adminSubscriptions .subscription-overview {gap:8px}
+ #adminSubscriptions .subscription-overview>div {padding:12px}
+ #adminSubscriptions .bill-row {font-size:.93rem;padding:12px}
 }
 
-.admin-subscription-toolbar h2,
-.admin-subscription-card h3,
-.admin-subscription-card header p,
-.admin-subscriptions > [role="status"] {
-    margin: 0;
+body[data-admin-page=subscriptions] #admin-main .teacher-intro {
+    display:grid;justify-items:start;gap:10px;
+    background:linear-gradient(95deg,#102c40 3%,#143c46ed 37%,#112f4199 63%,#13273818),url('../assets/landing/hero-coastal-dawn.webp') center 54%/cover!important;
+    border-color:#647971;box-shadow:inset 0 1px #ffdf9526,0 8px 24px #04142424;
+}
+#admin-main .teacher-intro .billing-brand {
+    display:flex;align-items:center;gap:9px;color:#ffda8d;font-size:.94rem;font-weight:700;letter-spacing:.035em;
+}
+.billing-brand svg {width:23px;height:23px;stroke:currentColor;stroke-width:1.7;fill:#ffdc951a;stroke-linejoin:round;stroke-linecap:round}
+.billing-brand::after {content:'';width:52px;height:1px;background:linear-gradient(90deg,#e9bc6b,transparent)}
+body[data-admin-page=subscriptions] #admin-main #adminViewHeading {margin:0;font:700 clamp(1.85rem,3vw,2.8rem)/1.14 var(--workspace-serif,Georgia,serif);color:#fff6e6;letter-spacing:-.025em}
+body[data-admin-page=subscriptions] #admin-main #adminViewDescription {margin:0;max-width:52ch;line-height:1.55;color:#e0edf3;text-shadow:0 1px 4px #081e2d}
+@media(max-width:700px){
+    body[data-admin-page=subscriptions] #admin-main .teacher-intro {background:linear-gradient(90deg,#102c40f5,#102c40a6),url('../assets/landing/hero-coastal-dawn.webp') center/cover!important}
 }
 
-.admin-subscription-source {
-    display: grid;
-    gap: 6px;
-    width: min(100%, 18rem);
+#adminSubscriptions .bill-empty strong {font:700 1.32rem/1.35 var(--workspace-serif,Georgia,serif);color:#f6f5ed}
+#adminSubscriptions .bill-empty p {max-width:46ch;line-height:1.55}
+#adminSubscriptions .bill-symbol {display:grid;place-items:center;width:54px;height:54px;background:#254652;color:var(--gold);border:1px solid #877c5e;border-radius:17px;margin-bottom:16px;box-shadow:0 0 0 6px #ffda8d09}
+#adminSubscriptions .bill-symbol svg {width:28px;height:28px}
+#adminSubscriptions .bill-empty button {margin-top:16px}
+#adminSubscriptions .bill-plus {color:var(--gold);font-weight:750}
+#adminSubscriptions .bill-badge::before {content:'';display:inline-block;vertical-align:middle;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:7px}
+#adminSubscriptions .bill-row:hover::after {translate:3px 0}
+#adminSubscriptions .bill-row .bill-identity strong {font-size:1.03rem;line-height:1.35}
+#adminSubscriptions .bill-row .bill-identity small {margin-top:3px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #adminSubscriptions :is(.bill-row,.billing-tabs button)::after {transition:transform .2s ease,translate .18s ease}
+}
+@container billing (max-width:58rem){
+ #adminSubscriptions .bill-row .bill-identity {padding-bottom:12px;border-bottom:1px solid var(--line)}
+}
+@container billing (max-width:20rem){
+ #adminSubscriptions .period-picker {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+ #adminSubscriptions .period-trigger {max-width:none;width:100%}
+}
+@container billing (max-width:25rem){
+ #adminSubscriptions .billing-tabs button svg {display:none}
+ #adminSubscriptions .billing-tabs {gap:10px}
+ #adminSubscriptions .bill-badge {padding:4px 7px}
+}
+#adminSubscriptions .billing-controls #billingSearch,
+#adminSubscriptions .billing-controls #billingFilter,
+#adminSubscriptions .billing-controls #billingSort {
+    box-sizing:border-box;height:3.1rem;min-height:48px;margin:0;line-height:1.3;
+}
+#adminSubscriptions .billing-controls label {align-content:end;line-height:1.5}
+
+/* Payment activity */
+#adminSubscriptions .payment-list .bill-row {padding-block:17px;border-radius:14px;min-width:0}
+#adminSubscriptions .payment-list .bill-row[data-result=failed] {background:linear-gradient(105deg,#253c4c,#182f40)}
+#adminSubscriptions .payment-list .bill-row:hover {background:#21475a}
+#adminSubscriptions .payment-list .bill-date {margin-top:3px;font-size:.87rem}
+#adminSubscriptions .payment-kind>span {display:inline-flex;gap:7px;align-items:center;color:#d6e9f3;font-size:.94rem}
+#adminSubscriptions .payment-kind svg {color:#99d6d1;width:18px;height:18px}
+#adminSubscriptions .payment-amount strong {font-size:1.08rem;font-variant-numeric:tabular-nums;color:#fff2d6}
+#adminSubscriptions .payment-list .bill-badge,#billingDetails .bill-entry .bill-badge {
+    display:inline-flex;align-items:center;gap:7px;border:1px solid #498273;line-height:1.35;padding:6px 10px;
+}
+#adminSubscriptions .payment-list [data-tone=failed],#billingDetails .bill-entry [data-tone=failed] {border-color:#925f56}
+#adminSubscriptions :is(.payment-list,.bill-entry) .bill-badge::before {
+    content:'✓';background:none;width:auto;height:auto;margin:0;font-size:1rem;line-height:1;
+}
+#adminSubscriptions :is(.payment-list,.bill-entry) [data-tone=failed]::before {content:'×';font-size:1.16rem}
+#billingDetails .bill-entry.chosen {background:linear-gradient(120deg,#214854,#142e40);padding:20px}
+#billingDetails .receipt-value {display:block;font-size:2rem;color:#ffda91;margin:14px 0 6px}
+@container billing (min-width:58.01rem){
+    #adminSubscriptions .payment-list .bill-grid {grid-template-columns:minmax(0,2fr) 1.1fr 1.28fr 1fr 1.1fr 14px;gap:14px}
+    #adminSubscriptions .payment-list .bill-head {background:#0d2637;border-radius:10px;padding-block:12px}
+    #adminSubscriptions .payment-list .bill-grid>:nth-child(4) {text-align:right;padding-right:6px}
+    #adminSubscriptions .payment-list .bill-grid>:nth-child(5) {text-align:center}
+}
+@container billing (max-width:58rem){
+    #adminSubscriptions .payment-list .bill-row {gap:14px;align-items:start}
+    #adminSubscriptions .payment-list .payment-amount,#adminSubscriptions .payment-list .payment-result {border-top:1px solid #39576a;padding-top:11px}
+}
+@container billing (max-width:25rem){
+    #adminSubscriptions .payment-kind svg {display:none}
+    #adminSubscriptions .payment-list .bill-badge {padding:5px 6px;gap:4px;font-size:.8rem}
+    #adminSubscriptions .payment-list .bill-row {column-gap:8px}
 }
 
-.admin-subscription-results,
-.admin-subscription-card {
-    display: grid;
-    gap: 12px;
+#adminSubscriptions .billing-workspace .bill-head {padding-block:11px;background:#0d2637;border-radius:10px;font-size:.87rem;line-height:1.4}
+#adminSubscriptions .bill-row .bill-identity small {font-size:.85rem;color:#bdd2dc}
+#adminSubscriptions .bill-row .bill-identity {gap:11px}
+#adminSubscriptions .billing-workspace .bill-row {border-radius:14px}
+#adminSubscriptions .billing-workspace .bill-row::after {justify-self:center}
+#adminSubscriptions .billing-workspace .teacher-actions {border-top:1px solid var(--line);padding-top:16px}
+#adminSubscriptions .teacher-actions button {width:auto;padding:10px 18px}
+#adminSubscriptions .billing-result-tools:has([role=status]:empty):has(#billingExport[hidden]) {display:none}
+#adminSubscriptions .billing-workspace .bill-empty {padding:clamp(28px,4cqi,50px) 18px}
+#adminSubscriptions .billing-workspace .bill-empty p {color:#c6dae3}
+#adminSubscriptions .billing-workspace .bill-empty strong {font-size:1.4rem}
+#adminSubscriptions .billing-workspace .bill-symbol {background:linear-gradient(145deg,#315958,#173749)}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #adminSubscriptions .billing-workspace {animation:billingReveal .32s ease-out}
+ body:not(.lakbay-reduce-motion) #adminSubscriptions .bill-row:hover .bill-avatar {transform:scale(1.05);border-color:var(--gold)}
+ body:not(.lakbay-reduce-motion) #adminSubscriptions .bill-avatar {transition:transform .18s,border-color .18s}
+}
+@keyframes billingReveal {from{opacity:0;transform:translateY(7px)}}
+@container billing (max-width:36rem){
+ #adminSubscriptions .billing-controls {gap:12px}
+ #adminSubscriptions .subscription-overview>div {grid-template-rows:auto 1fr auto auto}
+ #adminSubscriptions .subscription-overview>div:last-child strong {grid-row:3}
+ #adminSubscriptions .billing-result-tools #billingExport {margin-left:0}
 }
 
-.admin-subscription-results:empty { display: none; }
-
-.admin-subscription-card {
-    padding: clamp(14px, 2vw, 20px);
-    border: 1px solid #355477;
-    border-radius: 12px;
-    background: #10263e;
-    overflow-wrap: anywhere;
+/* Populated subscription and payment records */
+#adminSubscriptions .bill-identity[data-palette="1"] .bill-avatar {background:linear-gradient(145deg,#295267,#173447);color:#c5e8ff;border-color:#6599b8}
+#adminSubscriptions .bill-identity[data-palette="2"] .bill-avatar {background:linear-gradient(145deg,#28594f,#143b3e);color:#b9f0d9;border-color:#69a995}
+#adminSubscriptions .bill-identity[data-palette="3"] .bill-avatar {background:linear-gradient(145deg,#4b465f,#26354c);color:#e4d9ff;border-color:#958eb7}
+#adminSubscriptions .bill-row .bill-avatar {box-shadow:inset 0 1px #ffffff1a,0 2px 6px #07172444}
+#adminSubscriptions .bill-row .bill-plus {display:inline-flex;align-items:center;gap:5px}
+#adminSubscriptions .bill-plus::before {content:'';width:17px;height:17px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffda8d' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 4 4-6 4 6 5-4-2 12H5zM6 21h12'/%3E%3C/svg%3E")}
+#adminSubscriptions .bill-free {color:#c0d3de}
+#adminSubscriptions .latest-result[data-outcome=paid] {color:#a2e7cf}
+#adminSubscriptions .latest-result[data-outcome=failed] {color:#ffbaa9}
+#adminSubscriptions .bill-date.near-end {color:#ffdc95}
+#adminSubscriptions .bill-row .bill-date {font-size:.82rem;margin-top:3px}
+#adminSubscriptions .bill-row .bill-badge {line-height:1.35}
+#adminSubscriptions .billing-workspace .bill-row::after {
+ width:29px;height:29px;box-sizing:border-box;border:1px solid #497081;border-radius:50%;transform:none;
+ background:#112d40 center/15px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffda8d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 4 6 6-6 6'/%3E%3C/svg%3E");
+}
+#adminSubscriptions .billing-workspace .bill-row:is(:hover,:focus-visible)::after {border-color:#ecc87e;background-color:#294852}
+@container billing (max-width:58rem){
+ #adminSubscriptions .billing-workspace .bill-row::after {right:14px;top:20px}
+ #adminSubscriptions .bill-row .bill-identity {padding-right:36px}
+}
+@container billing (min-width:58.01rem){
+ #adminSubscriptions .admin-subscription-results:not(.payment-list) .bill-grid {grid-template-columns:minmax(0,2.2fr) .66fr 1.24fr 1.04fr 1.18fr 30px}
+ #adminSubscriptions .payment-list .bill-grid {grid-template-columns:minmax(0,2fr) 1.1fr 1.28fr 1fr 1.1fr 30px}
 }
 
-.admin-subscription-card header p { color: #b5c8da; }
-.admin-subscription-card > a { justify-self: start; }
-
-.admin-subscription-badge {
-    padding: 4px 12px;
-    border: 1px solid #6c8298;
-    border-radius: 999px;
-    color: #dce9f3;
-    font-size: .82rem;
-    font-weight: 700;
+#adminSubscriptions .subscription-overview>div:last-child {
+    background:linear-gradient(120deg,#394339,#1f3940 56%,#162f40);
+    border-color:#887954;
 }
+#adminSubscriptions .subscription-overview>div:last-child svg {background:#493f2c;color:var(--gold)}
+#adminSubscriptions .subscription-overview>div:last-child strong {color:#ffe1a1;font-weight:750}
 
-.admin-subscription-badge:is([data-state="active"], [data-state="ending"]) {
-    border-color: #6fa795;
-    background: #174239;
-    color: #c4efdc;
+/* Overview cards enter once per data refresh, independently of list filters. */
+@keyframes billingCardIn {
+    from {opacity:.15;translate:0 16px;scale:.97}
+    72% {opacity:1;translate:0 -2px;scale:1}
+    to {opacity:1;translate:0 0}
 }
-
-.admin-subscription-badge:is([data-state="past_due"], [data-state="initial_failed"]) {
-    border-color: #c2887d;
-    background: #462a32;
-    color: #ffe0d9;
+@keyframes billingIconIn {
+    from {scale:.7;rotate:-12deg}
+    65% {scale:1.12;rotate:4deg}
+    to {scale:1;rotate:0deg}
 }
-
-.admin-subscription-summary {
-    display: grid;
-    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
-    gap: 5px 12px;
-    margin: 0;
+@keyframes billingLight {from{translate:-140% 0}to{translate:140% 0}}
+@media(prefers-reduced-motion:no-preference){
+    body.admin-workspace.authenticated:not(.workspace-loading,.lakbay-reduce-motion) #admin-main #adminSubscriptions .subscription-overview > div {
+        --delay:calc(var(--step,0) * 80ms);animation:billingCardIn .48s var(--admin-motion,ease-out) var(--delay) backwards;
+        transition:transform .23s ease,box-shadow .23s ease,border-color .23s ease;
+    }
+    #adminSubscriptions .subscription-overview > div:nth-child(2){--step:1}
+    #adminSubscriptions .subscription-overview > div:nth-child(3){--step:2}
+    #adminSubscriptions .subscription-overview > div:nth-child(4){--step:3}
+    body.authenticated:not(.workspace-loading,.lakbay-reduce-motion) #adminSubscriptions .subscription-overview svg {
+        animation:billingIconIn .46s ease-out calc(var(--delay) + 100ms) backwards;
+        transition:transform .23s ease;
+    }
+    body.authenticated:not(.workspace-loading,.lakbay-reduce-motion) #adminSubscriptions .subscription-overview > div::before {
+        content:'';position:absolute;inset:0;pointer-events:none;
+        background:linear-gradient(110deg,transparent 30%,#ffffff12,transparent 70%);
+        animation:billingLight .85s ease-out calc(var(--delay) + 60ms) both;
+    }
+    #adminSubscriptions .subscription-overview strong[data-counting]{position:relative;color:transparent!important}
+    #adminSubscriptions .subscription-overview strong[data-counting]::before {
+        content:attr(data-counting) / "";color:var(--accent);position:absolute;inset:0;pointer-events:none;
+    }
 }
-
-.admin-subscription-summary dt { color: #b5c8da; }
-.admin-subscription-summary dd { margin: 0; }
-
-.admin-subscription-history {
-    border-top: 1px solid #355477;
-    padding-top: 10px;
-}
-
-.admin-subscription-history summary {
-    width: fit-content;
-    padding-block: 6px;
-    cursor: pointer;
-    color: #ead298;
-}
-
-.admin-subscription-history ul { margin: 0; padding: 0; list-style: none; }
-.admin-subscription-history li {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 3px 12px;
-    padding-block: 8px;
-    border-bottom: 1px solid #355477;
-    font-size: .9rem;
-}
-
-@media (max-width: 580px) {
-    .admin-subscription-summary { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
-    .admin-subscription-history li { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media(prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
+    body:not(.lakbay-reduce-motion) #adminSubscriptions .subscription-overview > div:hover {
+        transform:translateY(-4px);border-color:var(--accent);box-shadow:0 9px 18px #03152355;
+    }
+    body:not(.lakbay-reduce-motion) #adminSubscriptions .subscription-overview > div:hover svg {transform:scale(1.09) rotate(-5deg)}
 }

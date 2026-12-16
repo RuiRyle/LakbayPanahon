@@ -1266,3 +1266,101 @@ body.lakbay-theme.practice-web-page[data-role="student"] #practiceFeedback .prac
 body.lakbay-theme.practice-web-page[data-role="student"] #practiceFeedback.correct {
     background: linear-gradient(145deg, #1b4643, #12323e 85%);
 }
+
+/* Adaptive Practice navigation and related routes share one panel. */
+body.lakbay-theme .practice-page > .learning-navigation.lp-breadcrumb {
+    display:grid;
+    gap:0;
+    box-sizing:border-box;
+    margin:0 0 18px;
+    padding:0;
+    border:1px solid #436778;
+    border-radius:16px;
+    background:linear-gradient(120deg,#193a49,#112b3d);
+}
+body.lakbay-theme .practice-page .learning-navigation.lp-breadcrumb ol {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:0 8px;
+    margin:0;
+    padding:7px 16px;
+}
+body.lakbay-theme .practice-page .learning-navigation li > a {
+    display:inline-flex;
+    align-items:center;
+    color:#dbeaf1;
+    text-decoration:none;
+}
+body.lakbay-theme .practice-page .learning-navigation li > a:hover {
+    color:#ffe09c;
+    text-decoration:underline;
+}
+body.lakbay-theme .practice-page .learning-navigation li + li::before {color:#adc7d2}
+body.lakbay-theme .practice-page .learning-navigation [aria-current="page"] {color:#ffe1a1}
+body.lakbay-theme.practice-web-page[data-role="student"] .practice-page #practiceChoices {
+    max-inline-size:none;
+    margin:0;
+    padding:12px 16px;
+    border-top:1px solid #456473;
+}
+body.lakbay-theme.practice-web-page[data-role="student"] .practice-route-actions {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px 12px;
+}
+body.lakbay-theme.practice-web-page[data-role="student"] #practiceChoices a {
+    gap:8px;
+    margin:0;
+    padding:8px 12px;
+    color:#dff7f1;
+    background:#204443;
+    border:1px solid #5f8e85;
+    border-radius:10px;
+    text-decoration:none;
+}
+body.lakbay-theme.practice-web-page[data-role="student"] #practiceChoices #practiceRetryLink {
+    background:transparent;
+    border-color:transparent;
+    color:#dbeaf1;
+}
+body.lakbay-theme.practice-web-page[data-role="student"] #practiceChoices a:hover {
+    background:#285262;
+    border-color:#7aa39c;
+}
+.practice-page .learning-classroom-return {justify-self:start;padding:0 16px}
+body.lakbay-theme.practice-web-page[data-role="student"] .practice-restart:not([hidden]) {
+    display:flex;
+    width:fit-content;
+    min-height:44px;
+    margin:0 0 10px;
+    padding:8px 0;
+    border:0;
+    box-shadow:none;
+    background:transparent;
+    color:#c9dfe8;
+    text-decoration:underline;
+    text-underline-offset:4px;
+}
+body.lakbay-theme.practice-web-page[data-role="student"] .practice-restart:hover {color:#ffe3a5}
+@media(max-width:480px) {
+    body.lakbay-theme.practice-web-page[data-role="student"] #practiceChoices a {width:100%}
+}
+
+body.lakbay-theme .practice-page .learning-navigation.lp-breadcrumb .practice-navigation-heading {
+    margin:0;
+    padding:15px 16px 0;
+    color:#fff0cd;
+    font:750 clamp(1.2rem,3vw,1.42rem)/1.3 var(--lp-font-ui,sans-serif);
+}
+body.lakbay-theme .practice-page .learning-navigation.lp-breadcrumb ol {
+    padding-block:0;
+}
+body.lakbay-theme .practice-page .learning-navigation.lp-breadcrumb li > a {
+    font-size:.92rem;
+}
+body.lakbay-theme.practice-web-page[data-role="student"] #practiceChoices a {
+    min-height:46px;
+    font-size:1rem;
+    font-weight:700;
+}

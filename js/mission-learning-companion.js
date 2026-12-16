@@ -5,6 +5,8 @@ import {renderMissionQuestion,mountMissionApplication} from './mission-learning-
 const questionHost = document.getElementById('missionLearningCompass');
 const application = document.getElementById('missionApplication');
 if (questionHost) {
+    const introduction = document.getElementById('missionIntroduction');
+    const normalize = text => text.trim().replace(/\s+/g, ' ');
     const params = new URLSearchParams(location.search);
     let generation = 0, dispose = null, suspended = false;
     function clear() {
@@ -13,6 +15,7 @@ if (questionHost) {
         dispose = null;
         questionHost.replaceChildren();
         questionHost.hidden = true;
+        if (introduction) introduction.hidden = false;
         if (application) {
             application.open = false;
             application.hidden = true;
@@ -28,6 +31,11 @@ if (questionHost) {
         const request = generation;
         questionHost.hidden = false;
         renderMissionQuestion(questionHost, guide);
+        if (introduction) {
+            const intro = normalize(mission.introduction || mission.description || '');
+            introduction.hidden = [guide.question, guide.why, guide.question + ' ' + guide.why]
+                .some(text => normalize(text) === intro);
+        }
         const host = application?.querySelector('[data-mission-application]');
         if (host) {
             application.hidden = false;

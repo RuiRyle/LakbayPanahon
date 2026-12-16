@@ -12,7 +12,7 @@ function fixture(){
   browserLocalPersistence:{},browserSessionPersistence:{kind:'session'},setPersistence:async()=>{calls.push('persistence');if(state.persistenceFailure)throw Error('Storage blocked');},
   createUserWithEmailAndPassword:async(_,email)=>{calls.push('create');const user={uid:'teacher',email};auth.currentUser=user;return{user};},
   doc:(_,name,id)=>name+'/'+id,serverTimestamp:()=>123,
-  getDocFromServer:async ref=>{if(state.readGate)await state.readGate;return{exists:()=>profiles.has(ref),data:()=>profiles.get(ref)};},
+  getDocFromServer:async ref=>{if(state.readGate&&ref.startsWith('users/'))await state.readGate;return{exists:()=>profiles.has(ref),data:()=>profiles.get(ref)};},
   setDoc:async(ref,data)=>{calls.push('save');if(state.failSave)throw Object.assign(Error('Offline'),{code:'unavailable'});profiles.set(ref,data);if(state.lostAck)throw Object.assign(Error('Lost acknowledgement'),{code:'unavailable'});}
  });vm.runInContext(names,context);vm.runInContext(source,context);
  return{auth,state,profiles,calls,elements,button,submit:()=>form.submit(),message:()=>elements.get('teacherRegisterMessage').textContent};
@@ -90,4 +90,9 @@ test('registration resumes a signed-in identity without an application profile',
 test('blocked persistence creates no teacher identity and permits retry',async()=>{
  const f=fixture();f.state.persistenceFailure=true;await f.submit();assert.equal(f.calls.includes('create'),false);assert.equal(f.profiles.size,0);assert.equal(f.button.disabled,false);
  f.state.persistenceFailure=false;await f.submit();assert.equal(f.calls.filter(c=>c==='create').length,1);
+});
+
+test('paused registration stops teacher signup before identity creation',async()=>{
+ const f=fixture();f.profiles.set('learningSettings/registration',{teacher:false,student:true});
+ await f.submit();assert(!f.calls.includes('create'));assert.match(f.message(),/paused/);
 });

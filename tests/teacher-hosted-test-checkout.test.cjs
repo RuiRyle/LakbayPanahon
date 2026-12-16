@@ -79,37 +79,12 @@ test('a confirmed public demo unlocks Plus only during the active Xendit period'
     }
     assert.equal(publicPlan.sandbox.state,'active');
     assert.equal(context.planSummary(true,null,demo,'designated').classLimit,5);
-    assert.equal(context.planSummary(true,null,{...demo,provider:'demo'},'demo').classLimit,5);
-    assert.equal(context.planSummary(true,null,{...demo,provider:'demo'},'public').classLimit,1);
+    // Existing demo periods remain usable until expiry.
+    assert.equal(context.planSummary(true,null,{...demo,provider:'demo'},'public').classLimit,5);
+    assert.equal(context.planSummary(true,null,{...demo,provider:'demo',periodEnd:0},'public').classLimit,1);
 });
 
-test('fictional checkout grants one period without card data or a provider request',async()=>{
-    const email='teacher@example.test';
-    const config={enabled:true,publicTestCheckout:true};
-    const profile={role:'teacher',status:'active',teacherVerifiedRevision:1};
-    const records=new Map([
-        ['learningSettings/teacherPlans',config],['users/t',profile],
-        ['teacherApplications/t',{email,emailVerified:true,status:'approved',revision:1}],
-        ['teacherSandboxSubscriptions/t',{provider:'xendit',revision:1,state:'initial_failed',sessionId:'old'}]
-    ]);
-    const db={doc:path=>path,runTransaction:work=>work({
-        get:async path=>({data:()=>records.get(path)}),set:(path,data)=>records.set(path,data)
-    })};
-    const handler=teacherPlanHandler({db,HttpsError,hostedTestEnabled:true});
-    const request={auth:{uid:'t',token:{email,email_verified:true}},data:{action:'activateDemoPlus'}};
-    await assert.rejects(handler({...request,data:{...request.data,card:'fictional'}}),{code:'failed-precondition'});
-    config.publicTestCheckout=false;
-    await assert.rejects(handler(request),{code:'failed-precondition'});
-    config.publicTestCheckout=true;
-    profile.status='pending';
-    await assert.rejects(handler(request),{code:'permission-denied'});
-    profile.status='active';
-    const result=await handler(request);
-    assert.deepEqual(await handler(request),result);
-    const record=records.get('teacherSandboxSubscriptions/t');
-    assert.equal(record.provider,'demo');
-    assert.equal(record.sessionId,undefined);
-    assert.equal(record.history.length,1);
-    assert.equal(record.history[0].amount,0);
-    assert.ok(result.periodEnd>Date.now()+27*86400000);
+test('old clients cannot activate Plus without a payment',async()=>{
+    const handler=teacherPlanHandler({db:{doc:path=>path},HttpsError,hostedTestEnabled:true,xenditTestKey:'xnd_development_example'});
+    await assert.rejects(handler({auth:{uid:'t'},data:{action:'activateDemoPlus'}}),{code:'failed-precondition'});
 });

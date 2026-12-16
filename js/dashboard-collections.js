@@ -39,7 +39,7 @@ export function renderDashboardCollection(host,catalog,ownership,userId,definiti
         tile.append(icon,name,state);host.append(tile);
     }
     if(!earned.length){const note=document.createElement('span');note.className='hq-collection-note';note.textContent=owned.size?'Some earned items are unavailable here. Open Collections to check.':'Your earned '+definition.label+'s will appear here as you learn.';host.append(note);}
-    if(!rows.length&&!owned.size)host.textContent='This collection is being prepared.';
+    if(!rows.length&&!owned.size)host.textContent=definition.catalog==='badges'?'Your chapter badges will appear here.':'Look here for artifacts you find on missions.';
     return owned;
 }
 

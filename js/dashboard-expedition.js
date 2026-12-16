@@ -27,6 +27,11 @@ export function renderDashboardExpedition(state, eras = [], loadMissionScenes, i
     for(const control of details.querySelectorAll('a,button')){
         control.classList.add('lp-button', control.matches('.journey-action-button') ? 'lp-button-primary' : 'lp-button-secondary');
     }
+    const track = details.querySelector('.journey-progress-track');
+    if (track && state.totalMissions > 0 && state.totalMissions <= 12) {
+        track.style.setProperty('--missions', state.totalMissions);
+        track.classList.add('home-mission-steps');
+    }
     const era = eras.find(item => item.id === state.chapter?.eraId);
     const savedIndex = state.draft?.state?.index;
     if (state.kind === 'mission' && state.draft?.kind === 'quiz' && Number.isInteger(savedIndex) && savedIndex >= 0) {
@@ -38,9 +43,18 @@ export function renderDashboardExpedition(state, eras = [], loadMissionScenes, i
         details.querySelector('.journey-chapter-label')?.after(period);
     }
     const action = details.querySelector('a.journey-action-button');
+    const intro = details.querySelector(':scope > p:not([class])');
+    if (state.kind === 'mission' && intro && intro.textContent === state.mission?.introduction) {
+        const preview = document.createElement('details');
+        preview.className = 'home-lesson-preview';
+        const summary = document.createElement('summary');
+        summary.textContent = 'What will I learn?';
+        preview.append(summary, intro);
+        details.append(preview);
+    }
     // Keep explicit resume, assessment and recovery labels for those existing flows.
     if (action && state.kind === 'mission' && !state.draft && state.attempt?.passed !== false) {
-        action.textContent = state.started ? 'Resume Lesson' : 'Start Lesson';
+        action.textContent = state.started ? 'Start Mission' : 'Start My First Mission';
     }
 }
 

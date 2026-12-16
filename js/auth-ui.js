@@ -41,7 +41,7 @@ import {
 import {
     doc,
     setDoc,
-    getDocFromServer,
+    getDocFromServer, onSnapshot,
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
 
@@ -262,6 +262,9 @@ function initializeAuthUI() {
                     if (auth.currentUser !== signedInUser) {
                         throw Object.assign(Error("Your session changed. Sign in again before finishing your student profile."), {code:"registration/session-changed"});
                     }
+                    if(!canResume&&!createdStudent&&(await getDocFromServer(doc(db,'learningSettings','registration'))).data()?.student===false){
+                        showMessage(message,'Student registration is temporarily paused.','error');return;
+                    }
                     const user = createdStudent || (canResume ? signedInUser : (await createUserWithEmailAndPassword(auth,email,password)).user);
                     createdStudent=user;
                     const current = () => {
@@ -477,6 +480,14 @@ function initializeAuthUI() {
                 if (auth.currentUser?.uid !== signedInUser?.uid) {
                     throw Object.assign(Error("Your session changed. Sign in again before submitting."), {code: "registration/session-changed"});
                 }
+                if (!canResume && !createdTeacher) {
+                    const policy=(await getDocFromServer(doc(db,'learningSettings','registration'))).data();
+                    if(auth.currentUser?.uid!==signedInUser?.uid)throw Object.assign(Error('Your session changed.'),{code:'registration/session-changed'});
+                    if(policy?.teacher===false){
+                        showMessage(message,policy.message||'Teacher registration is temporarily paused. Please try again later.', 'error');
+                        return;
+                    }
+                }
                 const user = createdTeacher || (canResume ? signedInUser : (await createUserWithEmailAndPassword(auth, email, password)).user);
                 createdTeacher = user;
                 passwordField.disabled = true;
@@ -544,6 +555,32 @@ function initializeAuthUI() {
         }
     }
 
+    const warning=document.getElementById('registrationNotice');
+    if(warning&&(studentForm||teacherForm)){
+        const role=studentForm?'student':'teacher';
+        const form=studentForm||teacherForm;
+        const target=document.getElementById('teacherSetupAccount')||form;
+
+        {
+            onSnapshot(doc(db,'learningSettings','registration'),snap=>{
+                const policy=snap.data();
+                const paused=policy?.[role]===false;
+                warning.hidden=!paused;
+                if(paused){
+                    warning.textContent='New '+role+' registration is temporarily paused. '+(policy.message||'Please try again later.')+' ';
+                    const link=document.createElement('a');
+                    link.href='login.html';link.textContent='Log in to an existing account';
+                    warning.append(link);
+                }
+                form.dataset.registrationPaused=String(paused);
+            },()=>{});
+        }
+        form.addEventListener('submit',event=>{
+            if(form.dataset.registrationPaused==='true'&&!target.hidden&&!auth.currentUser){
+                event.preventDefault();event.stopImmediatePropagation();warning.scrollIntoView({block:'center'});
+            }
+        },true);
+    }
     const loginForm = document.getElementById("loginForm");
     if (loginForm) showMaintenanceLogin();
     else watchMaintenance(enabled => {

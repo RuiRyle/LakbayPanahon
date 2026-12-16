@@ -1,3 +1,4 @@
+import {mountDeadlineCalendar} from './lakbay-calendar.js';
 import {appAlert,appConfirm} from './app-dialog.js?v=20261215-class-limit';
 import { reloadPage } from './route-navigation.js';
 import { chapterArtworkFor } from './chapter-artwork.js';
@@ -11,9 +12,9 @@ import {syncTeacherSignInEmail} from './teacher-email-client.js';
 import {assignmentDueInput, assignmentProgressState, publishedDetails, assignmentDueMillis,publicationVersion,reviewLearningStages,reviewInterventionSummary,gradeFiveClassName,gradeFiveSectionFromName,gradeFiveSectionLimit} from './teacher-class-policy.js';
 import {followupQuizEvidence,quizSupportSignals,quizSupportLabel,quizEvidenceByMission,mostRecentDatedEvidence,quizReviewTopics} from './teacher-support-policy.js?v=20261215-report-flow';
 import {summarizeQuizTopics} from './teacher-quiz-insights.js';
-import {learningEvidenceGuide,learningReportRows,classroomReportRows,classReportScope,missionProgressSummary,downloadLearningReport,printLearningReport} from './teacher-report-export.js?v=20261215-report-flow';
+import {quizReward,missionRewardSummary,learningEvidenceGuide,learningReportRows,classroomReportRows,classReportScope,missionProgressSummary,downloadLearningReport,printLearningReport} from './teacher-report-export.js?v=20261216-rewards';
 import {approvedTeacherName,teacherNameCorrectionDetails} from './teacher-application-policy.js?v=20261214-teacher-suffix';
-import {loadTeacherAccountSettings,saveTeacherAccountAvatar,requestTeacherNameCorrection,newTeacherPublicationId,loadTeacherDashboard,loadTeacherClasses, newTeacherClassId, createTeacherClass, editTeacherClass, setTeacherClassStatus, rotateTeacherCode, loadTeacherClass,loadTeacherClassRoster,loadTeacherStudentBatch,loadTeacherMissionProgressBatch, loadTeacherStudent, loadTeacherRosterNames, loadTeacherSharedAppearances, loadTeacherMissions, loadTeacherActivityProgressContext, loadTeacherAssignmentProgress, watchTeacherAssignmentProgress, saveTeacherPublication,createTeacherReviews,loadTeacherReadiness, loadTeacherFeedback, sendTeacherFeedback, loadTeacherSupportNotes, saveTeacherSupportNote, removeTeacherClassMember, loadTeacherJoinRequests, reviewTeacherJoinRequest} from './teacher-class-client.js?v=20261215-classroom-tool-checks';
+import {loadTeacherAccountSettings,saveTeacherAccountAvatar,requestTeacherNameCorrection,newTeacherPublicationId,loadTeacherDashboard,loadTeacherClasses, newTeacherClassId, createTeacherClass, editTeacherClass, setTeacherClassStatus, rotateTeacherCode, loadTeacherClass,loadTeacherClassRoster,loadTeacherStudentBatch,loadTeacherMissionProgressBatch, loadTeacherStudent, loadTeacherRosterNames, loadTeacherSharedAppearances, loadTeacherMissions, loadTeacherActivityProgressContext, loadTeacherAssignmentProgress, watchTeacherAssignmentProgress, saveTeacherPublication,createTeacherReviews,loadTeacherReadiness, loadTeacherFeedback, sendTeacherFeedback, loadTeacherSupportNotes, saveTeacherSupportNote, removeTeacherClassMember, loadTeacherJoinRequests, watchTeacherJoinRequests, reviewTeacherJoinRequest} from './teacher-class-client.js?v=sidebar-counts-1';
 
 async function showTeacherStudentPortraits(classId, portraits) {
     if (!classId || !portraits.length) return;
@@ -234,7 +235,16 @@ planLink.className = 'teacher-plan-link';
 planLink.dataset.teacherTab = 'plan';
 planLink.href = myPlanURL;
 planLink.hidden = true;
+const planBadge=node('span',null,planLink,'teacher-sidebar-plan');
+planBadge.hidden=true;
 let teacherPlan = null;
+function updateSidebarPlan(){
+    planBadge.hidden=!teacherPlan?.enabled;
+    if(planBadge.hidden){planBadge.textContent='';return;}
+    const plus=hasPremiumTools();
+    planBadge.dataset.plan=plus?'plus':'free';
+    planBadge.textContent=plus?'Plus':'Free';
+}
 let stopTeacherPlanWatch, planNoticeTimer;
 let planRequestInProgress = false;
 function hasPremiumTools(plan=teacherPlan) {
@@ -360,6 +370,13 @@ if (joinInbox) {
     document.querySelector('.teacher-intro').after(joinInbox);
 }
 let joinCounts = new Map();
+const joinWatches=new Map();
+function resetJoinCounts(activeClasses=[]){
+    for(const stop of joinWatches.values())stop();
+    joinWatches.clear();
+    joinCounts=new Map(activeClasses.map(c=>[c.id,null]));
+    updateJoinBadge();
+}
 const teacherMenuToggle=$('teacherMenuToggle');
 const teacherMenuIcon=teacherMenuToggle.textContent;
 const teacherMenuBackdrop=node('div',null,null,'teacher-menu-backdrop');
@@ -1210,6 +1227,7 @@ function renderDashboardPlanNotice(){
     else writePlanNotice(dashboardPlanNotice,notice,true);
 }
 function syncPlanControls(){
+    updateSidebarPlan();
     renderDashboardPlanNotice();
     if(!workspaceReady)return;
     if(routeName==='classes')applyArchiveState();
@@ -1217,9 +1235,10 @@ function syncPlanControls(){
     if(routeName==='settings'&&location.hash==='#teacher-plan'&&!planRequestInProgress)void renderMyPlan();
 }
 function schedulePlanNotice(){
+    updateSidebarPlan();
     clearTimeout(planNoticeTimer);
     const now=Date.now(), remaining=(teacherPlan?.expiresAt??0)-now;
-    if(remaining<=0||!['overview','settings','classes','students'].includes(routeName))return;
+    if(remaining<=0)return;
     const untilChange=remaining>planNoticeWindow?remaining-planNoticeWindow:remaining;
     planNoticeTimer=setTimeout(()=>{
         syncPlanControls();
@@ -1451,7 +1470,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
                     const current=await client.loadTeacherPlan();
                     expectedRevision=current.sandbox.revision;
                     if(current.sandboxPremium){
-                        teacherPlan=current;
+                        teacherPlan=current; schedulePlanNotice();
                         return current;
                     }
                     if(['free','expired'].includes(sandbox.sandboxBillingState(current.sandbox))){
@@ -1464,10 +1483,9 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
             catch(error){if(error.code!=='functions/aborted')throw error;}
             const latest=await client.loadTeacherPlan();
             if(generation!==epoch||!summary.isConnected)return;
-            teacherPlan=latest;
+            teacherPlan=latest; schedulePlanNotice();
             if(!deferRender){
                 void renderMyPlan(generation,'sandbox');
-                schedulePlanNotice();
             }
             return latest;
         } finally {if(generation===epoch)planRequestInProgress=false;}
@@ -1540,17 +1558,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
         node('h4',title,copy);
         node('p',description,copy);
     }
-    if(teacherPlan.hostedTest==='demo'){
-        if(!premium)cardCheckout(premiumActions,'Subscribe to Plus',async()=>{
-            await billingClient.teacherPlanRequest({action:'activateDemoPlus'});
-            const latest=await billingClient.loadTeacherPlan({checkoutTimeout:60000});
-            if(generation!==epoch||!summary.isConnected)return;
-            teacherPlan=latest;
-            return latest;
-        },billingView.renderDemoPaymentDetails,()=>{
-            if(generation===epoch&&summary.isConnected)syncPlanControls();
-        });
-    }else if(xendit){
+    if(xendit){
         const order=billing.provider==='xendit'?billing:null;
         const state=order?.state??'free';
         const details={
@@ -1591,7 +1599,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
                 }
                 const latest=await billingClient.loadTeacherPlan({checkoutTimeout:60000});
                 if(generation!==epoch||!summary.isConnected)return;
-                teacherPlan=latest;
+                teacherPlan=latest; schedulePlanNotice();
                 return latest;
             },embeddedCardForm(()=>request('startEmbedded')),()=>{
                 if(generation===epoch&&summary.isConnected)syncPlanControls();
@@ -2092,8 +2100,6 @@ const rosterProgress = new Map();
 const rosterCompletionDate = new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Manila'});
 const classroomDeadlineTime = new Intl.DateTimeFormat('en-PH', {hour:'numeric', minute:'2-digit', hour12:true, timeZone:'Asia/Manila'});
 const classroomDeadlineDate = new Intl.DateTimeFormat('en-PH', {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'});
-const classroomDeadlineDay = new Intl.DateTimeFormat('sv-SE', {year:'numeric', month:'2-digit', day:'2-digit', timeZone:'Asia/Manila'});
-const classroomDeadlineMonth = new Intl.DateTimeFormat('en-PH', {month:'long', timeZone:'UTC'});
 const assignmentRecipientLabel=node('label','Receiving class',null),assignmentRecipient=node('select',null,assignmentRecipientLabel);
 assignmentRecipient.id='assignmentRecipient';assignmentRecipient.name='recipientClassId';$('assignmentForm').prepend(assignmentRecipientLabel);
 const assignmentRecipientHelp=node('p','Prepare the mission and instructions, then choose a receiving class before saving.',null,'teacher-note');assignmentRecipientLabel.after(assignmentRecipientHelp);
@@ -3071,6 +3077,8 @@ function renderClassSnapshot(reportRows,students,assigned,canExport,download){
             continue;
         }
         node('strong',total?`${completed} of ${total} missions`:'No missions available',platform);
+        const missionXp=rows[index][reportRows[6].indexOf('Mission XP')];
+        if(missionXp>0)node('span',missionXp.toLocaleString('en-PH')+' mission XP',platform,'snapshot-row-note snapshot-mission-xp');
         if(Number.isFinite(score)){
             node('span',`Latest quiz: ${score}%`+(result==='Unavailable'?'':' · '+result),platform,'snapshot-row-note');
         }else{
@@ -4397,35 +4405,9 @@ function activityFieldHeader(card, label, path) {
     copy.append(label);
     return copy;
 }
-function setClassroomDeadlineDays(month, day) {
-    const select = $('activityDueDay');
-    const lastDay = month ? new Date(Date.UTC(2000, Number(month), 0)).getUTCDate() : 31;
-    select.replaceChildren();
-    node('option', 'Select day', select).value = '';
-    for (let number = 1; number <= lastDay; number++) {
-        node('option', String(number), select).value = String(number).padStart(2, '0');
-    }
-    select.value = Number(day) <= lastDay ? day : '';
-}
-function restoreClassroomDeadline(value) {
-    const [, month = '', day = ''] = value.split('-');
-    $('activityDueMonth').value = month;
-    setClassroomDeadlineDays(month, day);
-    $('activityDueMonth').required = Boolean(day);
-    $('activityDueDay').required = Boolean(month);
-}
-function nextClassroomDeadline(month, day) {
-    const today = classroomDeadlineDay.format();
-    let year = Number(today.slice(0, 4));
-    for (;;) {
-        const candidate = `${year}-${month}-${day}`;
-        const date = new Date(`${candidate}T00:00:00Z`);
-        // February 29 can skip several years before it occurs again.
-        if (candidate >= today && date.getUTCDate() === Number(day)) return candidate;
-        year++;
-    }
-}
+let syncDeadlineCalendar;
 function renderAssignmentPreview() {
+    syncDeadlineCalendar?.();
     assignmentPreview.replaceChildren();
     const form = $('assignmentForm'), mission = missions.find(item => item.id === $('assignmentMission').value);
     const published = form.elements.namedItem('status').value === 'published';
@@ -4477,11 +4459,9 @@ function renderAssignmentPreview() {
         const deadline = $('classGoalDeadline');
         deadline.dataset.scheduled = String(Number.isFinite(dueDay));
         const status = $('classGoalDeadlineStatus');
-        const month = $('activityDueMonth').value, day = $('activityDueDay').value;
-        const label = Number.isFinite(dueDay) ? `${dueLabel} · 11:59 PM Philippine time`
-            : month ? 'Select a day to set the deadline.' : day ? 'Select a month to set the deadline.' : 'No deadline set';
+        const label = due ? 'Due at 11:59 PM Philippine time' : 'No deadline set';
         if (status.textContent !== label) status.textContent = label;
-        $('clearClassGoalDeadline').hidden = !month && !day;
+        $('clearClassGoalDeadline').hidden = !due;
     }
     form.querySelector('[type="submit"]').textContent = classroomHome
         ? liveEdit ? 'Save changes' : personal ? 'Publish review' : 'Publish class goal'
@@ -4863,16 +4843,23 @@ function setupClassDirectory(){
     const panel = node('section', null, null, 'directory-create-panel');
     panel.id = 'classroomCreatePanel';
     panel.hidden = true;
-    node('h3', 'New Grade 5 class', panel).id = 'classroomCreateTitle';
+    const heading=node('div',null,panel,'new-class-heading');
+    heading.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M2 11l10-8 10 8M9 21v-7h6v7M12 8v3M10.5 9.5h3"/></svg>';
+    node('h3','Create a Grade 5 class',heading).id='classroomCreateTitle';
     panel.setAttribute('aria-labelledby', 'classroomCreateTitle');
     const form = $('createClassForm');
     form.querySelectorAll('.create-class-intro, .create-class-helper, .create-class-close').forEach(element => element.remove());
     const grade=$('createClassGrade');
     grade.hidden=true;
-    newSectionInput.setAttribute('aria-describedby','classroomCreateTitle');
+    const entry=node('div',null,form,'new-class-entry');
+    const field=newSectionInput.closest('label');
+    entry.append(field);
+    newSectionInput.placeholder='e.g. Sampaguita';
+    node('p','Enter just the section name. We’ll add Grade 5 for you.',entry,'new-class-help').id='sectionNameHelp';
+    newSectionInput.setAttribute('aria-describedby','sectionNameHelp createClassError');
     const submit = form.querySelector('button[type="submit"]');
     submit.textContent = 'Create class';
-    const actions = node('div', null, form, 'directory-create-actions');
+    const actions = node('div', null, entry, 'directory-create-actions');
     button('Cancel', actions, () => {
         form.reset();
         rememberEdits(['createClassForm']);
@@ -4885,20 +4872,29 @@ function setupClassDirectory(){
     const error = node('p', '', form, 'directory-create-error');
     error.id = 'createClassError';
     error.setAttribute('role', 'alert');
-    form.insertBefore(error, actions);
-    const preview = node('p', '', form, 'directory-create-preview');
-    preview.hidden = true;
-    form.insertBefore(preview, error);
-    form.addEventListener('reset', () => { preview.hidden = true; preview.textContent = ''; });
-    form.addEventListener('input', () => {
-        error.textContent = '';
-        try {
-            preview.textContent = 'Class name: ' + gradeFiveClassName(newSectionInput.value);
-            preview.hidden = false;
-        } catch {
-            preview.hidden = true;
-            preview.textContent = '';
+    entry.insertBefore(error,actions);
+    const preview=node('div',null,form,'new-class-preview');
+    node('span','Class name',preview);
+    const name=node('strong','Grade 5',preview);
+    node('p','After creating your class, you can invite students with a class code.',preview);
+    function updateClassName(){
+        const section=newSectionInput.value.trim();
+        error.textContent='';
+        newSectionInput.removeAttribute('aria-invalid');
+        name.textContent='Grade 5';
+        if(!section)return;
+        try{
+            name.textContent=gradeFiveClassName(section);
+        }catch{
+            error.textContent='Remove the grade level. For example, enter “Sampaguita”.';
+            newSectionInput.setAttribute('aria-invalid','true');
         }
+    }
+    form.addEventListener('input',updateClassName);
+    form.addEventListener('reset',()=>queueMicrotask(updateClassName));
+    newSectionInput.addEventListener('invalid',()=>{
+        error.textContent='Enter a section name to create your class.';
+        newSectionInput.setAttribute('aria-invalid','true');
     });
     panel.append(form);
     classCreation.replaceWith(panel);
@@ -4923,6 +4919,7 @@ function setupClassDirectory(){
         }
         panel.hidden = false;
         create.setAttribute('aria-expanded', 'true');
+        updateClassName();
         $('newClassName').focus();
     }, false);
     create.id = 'directoryCreateClassroom';
@@ -5044,8 +5041,7 @@ async function refresh(classId = lessonLibraryPage?null:selected || (routeName =
     classes = next.sort((a, b) => a.name.localeCompare(b.name));
     classListLoaded = true;
     const activeClasses = classes.filter(classroom => classroom.status === 'active');
-    joinCounts = new Map(activeClasses.map(classroom => [classroom.id, null]));
-    updateJoinBadge();
+    resetJoinCounts(activeClasses);
     if (joinInbox) {
         await tab('classes');
         renderJoinInbox(activeClasses,classes);
@@ -5109,28 +5105,29 @@ async function refresh(classId = lessonLibraryPage?null:selected || (routeName =
         }
     }
 }
-function loadJoinBadgeCounts(excludedClassId = null) {
-    const counts = joinCounts;
-    for (const classId of counts.keys()) {
-        if (classId === excludedClassId) continue;
-        void loadTeacherJoinRequests(classId).then(requests => {
-            if (counts !== joinCounts) return;
-            counts.set(classId, requests.length);
-            updateJoinBadge();
-        }).catch(() => {
-            if (counts !== joinCounts) return;
-            counts.set(classId, undefined);
-            updateJoinBadge();
-        });
-    }
+function watchJoinClass(classId,onUpdate){
+    const counts=joinCounts;
+    if(!counts.has(classId))return;
+    joinWatches.get(classId)?.();
+    const stop=watchTeacherJoinRequests(classId,requests=>{
+        if(counts!==joinCounts||joinWatches.get(classId)!==stop)return;
+        counts.set(classId,requests?.length);
+        updateJoinBadge();
+        onUpdate?.(requests);
+    });
+    joinWatches.set(classId,stop);
+}
+function loadJoinBadgeCounts(excludedClassId=null){
+    for(const id of joinCounts.keys())if(id!==excludedClassId)watchJoinClass(id);
 }
 function updateJoinBadge() {
     const counts = [...joinCounts.values()];
     const total = counts.reduce((sum, count) => sum + (count ?? 0), 0);
-    joinRequestsBadge.hidden = !total || counts.some(count => count == null);
-    joinRequestsBadge.textContent = String(total);
+    const partial=counts.some(count=>count==null);
+    joinRequestsBadge.hidden = !total;
+    joinRequestsBadge.textContent = String(total)+(partial?'+':'');
     if (joinRequestsBadge.hidden) joinRequestsLink.removeAttribute('aria-label');
-    else joinRequestsLink.setAttribute('aria-label', `Join Requests, ${total} pending ${total === 1 ? 'request' : 'requests'}`);
+    else joinRequestsLink.setAttribute('aria-label', `Join Requests, ${partial?'at least ':''}${total} pending ${total === 1 ? 'request' : 'requests'}`);
     const dashboardStatus = $('dashboardJoinStatus');
     if (dashboardStatus) {
         dashboardStatus.textContent = counts.includes(null) ? 'Checking for requests…'
@@ -5524,6 +5521,22 @@ function renderJoinRequests(classrooms,parent,joinedCount,historyClasses=classro
     const historyRetry=button('Retry loading decisions',historyContent,()=>loadHistory(true));
     historyRetry.hidden=true;
     const byClass=new Map();
+    const queuedUpdates=new Map();
+    function watchInbox(){
+        for(const classroom of classrooms)watchJoinClass(classroom.id,requests=>{
+            if(!isCurrent())return;
+            if(working){queuedUpdates.set(classroom.id,requests);return;}
+            const focused=rows.contains(document.activeElement)?document.activeElement:null;
+            const focusedId=focused?.closest('li')?.dataset.requestId;
+            byClass.set(classroom.id,requests);
+            renderRows();
+            if(focusedId){
+                const index=[...rows.children].findIndex(row=>row.dataset.requestId===focusedId);
+                if(index>=0)focusRow(index,focused.dataset.decision);
+                else heading.focus({preventScroll:true});
+            }
+        });
+    }
     let working=false,loaded=false;
     let historyRequest=0;
     const displayName=request=>(typeof request.displayName==='string'&&request.displayName.trim())||'Student '+request.userId.slice(-8);
@@ -5597,7 +5610,7 @@ function renderJoinRequests(classrooms,parent,joinedCount,historyClasses=classro
             }catch{
                 if(!isCurrent())return;
                 byClass.set(classroom.id,null);
-                if(joinCounts.has(classroom.id))joinCounts.set(classroom.id,null);
+                if(joinCounts.has(classroom.id))joinCounts.set(classroom.id,undefined);
             }
         }));
         if(isCurrent())updateJoinBadge();
@@ -5610,7 +5623,9 @@ function renderJoinRequests(classrooms,parent,joinedCount,historyClasses=classro
         count.textContent='Checking…';
         await loadClasses(classrooms);
         if(!isCurrent())return;
+        queuedUpdates.clear();
         loaded=true;
+        watchInbox();
         renderRows();
         setWorking(false);
         if(focused)(retry.hidden?heading:retry).focus({preventScroll:true});
@@ -5634,9 +5649,11 @@ function renderJoinRequests(classrooms,parent,joinedCount,historyClasses=classro
             await reviewTeacherJoinRequest(classroom.id,request,decision);
             if(!isCurrent())return;
             reviewed=true;
-            const pending=byClass.get(classroom.id).filter(item=>item.id!==request.id);
+            const latestRequests=queuedUpdates.has(classroom.id)?queuedUpdates.get(classroom.id):byClass.get(classroom.id);
+            queuedUpdates.delete(classroom.id);
+            const pending=latestRequests?.filter(item=>item.id!==request.id||item.requestedAt?.isEqual?.(request.requestedAt)===false)??null;
             byClass.set(classroom.id,pending);
-            if(joinCounts.has(classroom.id))joinCounts.set(classroom.id,pending.length);
+            if(joinCounts.has(classroom.id))joinCounts.set(classroom.id,pending?.length);
             updateJoinBadge();
             void loadHistory();
             feedback.dataset.state='success';
@@ -5657,6 +5674,7 @@ function renderJoinRequests(classrooms,parent,joinedCount,historyClasses=classro
         }catch(error){
             if(!isCurrent())return;
             const limit=classroomPlanLimitMessage(error);
+            queuedUpdates.delete(classroom.id);
             await loadClasses([classroom]);
             if(!isCurrent())return;
             feedback.dataset.state='attention';
@@ -5676,6 +5694,8 @@ function renderJoinRequests(classrooms,parent,joinedCount,historyClasses=classro
             if(reviewed)void loadHistory();
         }finally{
             if(isCurrent()){
+                for(const [id,requests] of queuedUpdates)byClass.set(id,requests);
+                queuedUpdates.clear();
                 renderRows();
                 setWorking(false);
                 focusRow(index,reviewed?'approved':decision);
@@ -5709,6 +5729,7 @@ function renderJoinRequests(classrooms,parent,joinedCount,historyClasses=classro
             :scoped.length&&query?'No students match this search.':classId?'No pending requests for this class.':'No pending requests.';
         for(const [index,{classroom,request}] of matches.entries()){
             const row=node('li',null,rows,'join-request-card');
+            row.dataset.requestId=request.id;
             const name=displayName(request);
             const person=node('div',null,row,'join-request-person');
             const initial=name.split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toLocaleUpperCase();
@@ -6114,6 +6135,9 @@ function renderMembershipActions(parent, roster, member, studentName) {
     remove.classList.add('teacher-remove-member');
     remove.setAttribute('aria-label', 'Remove ' + studentName + ' from this class');
 }
+function rosterMissionSummary(progress){
+    return {...missionProgressSummary(progress,missions),xp:missionRewardSummary({progress},missions).total};
+}
 async function fillRosterProgress(rows){
     const classDetail=detail;
     const missing=rows.map(row=>row.dataset.userId).filter(id=>!rosterProgress.has(id));
@@ -6121,7 +6145,7 @@ async function fillRosterProgress(rows){
         const batch=loadTeacherMissionProgressBatch(classDetail.classroom.id,missing).catch(()=>[]);
         missing.forEach((id,index)=>rosterProgress.set(id,batch.then(results=>{
             const result=results[index];
-            return result?.status==='fulfilled'?missionProgressSummary(result.value,missions):null;
+            return result?.status==='fulfilled'?rosterMissionSummary(result.value):null;
         })));
     }
     const results=await Promise.all(rows.map(row=>rosterProgress.get(row.dataset.userId)));
@@ -6143,6 +6167,7 @@ async function fillRosterProgress(rows){
         const bar=node('progress',null,completion,'roster-progress-bar');
         bar.max=summary.total;
         bar.value=summary.completed;
+        if(summary.xp>0)node('span',summary.xp.toLocaleString('en-PH')+' XP',ratio,'roster-mission-xp');
         bar.setAttribute('aria-hidden','true');
         if(summary.lastCompletion){
             const stamp=new Date(summary.lastCompletion);
@@ -6241,7 +6266,7 @@ function renderRoster() {
                 names.set(member.userId,name);
                 if(showProgress){
                     if(report.profile)rosterAvatarIds.set(member.userId,report.profile.avatarId||null);
-                    rosterProgress.set(member.userId,Promise.resolve(missionProgressSummary(report.progress,missions)));
+                    rosterProgress.set(member.userId,Promise.resolve(rosterMissionSummary(report.progress)));
                 }
                 await renderReport(name,report);
             });
@@ -6328,7 +6353,25 @@ function table(parent, caption, headings, rows) {
     rows.forEach(values => { const row = node('tr', null, body); values.forEach(value => node('td', String(value), row)); });
     return wrap;
 }
-function reportRecordTable(parent,caption,headings,rows){
+const rewardIcons={
+    xp:'M12 2l3 6.3 7 1-5 4.9 1.2 7L12 18l-6.2 3.2 1.2-7-5-4.9 7-1Z',
+    first:'M14 2 4 14h7l-1 8 10-12h-7Z',
+    perfect:'M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2v2q0 5 5 5m11-7h4v2q0 5-5 5m-5 3v6m-5 0h10'
+};
+function rewardLabel(parent,kind,text){
+    const label=node('span',text,parent,'reward-'+kind);
+    addAccountIcon(label,rewardIcons[kind]);
+    return label;
+}
+function renderAttemptReward(parent,attempt){
+    const reward=quizReward(attempt);
+    if(!reward?.total)return;
+    const line=node('span',null,parent,'teacher-attempt-xp');
+    rewardLabel(line,'xp','+'+reward.total+' XP total');
+    if(reward.firstTry)rewardLabel(line,'first','First try +'+reward.firstTry);
+    if(reward.perfect)rewardLabel(line,'perfect','Perfect score +'+reward.perfect);
+}
+function reportRecordTable(parent,caption,headings,rows,quizAttempts){
     const pageSize=10;
     const body=node('div',null,parent,'report-record-table');
     let page=0;
@@ -6348,6 +6391,7 @@ function reportRecordTable(parent,caption,headings,rows){
             const label=node('span',headings[cell.cellIndex],null,'report-record-cell-label');
             label.setAttribute('aria-hidden','true');
             cell.replaceChildren(label,value);
+            if(quizAttempts && cell.cellIndex===0)renderAttemptReward(value,quizAttempts[offset+cell.parentElement.sectionRowIndex]);
         }
         if(status)status.textContent=(offset+1)+'–'+Math.min(offset+pageSize,rows.length)+' of '+rows.length+' records';
     };
@@ -6600,6 +6644,7 @@ function renderStudentLearningJourney(root,name,report,snapshot,support,signals)
                     track.setAttribute('aria-hidden','true');
                     if(validReportScore(attempt.score))node('span',null,track).style.width=attempt.score+'%';
                     node('strong',validReportScore(attempt.score)?attempt.score+'%':'Unavailable',row);
+                    renderAttemptReward(row,attempt);
                 }
             }
             if(root.querySelector('#teacherFeedbackForm'))button('Plan guidance →',card,async ()=>(await guide(mission.id))).classList.add('learning-guide-action');
@@ -6613,6 +6658,20 @@ function renderStudentLearningJourney(root,name,report,snapshot,support,signals)
     for(const [key,label]of [['evidence','With records'],['completed','Completed'],['review','Flagged by quizzes'],['all','All missions']]){const control=button(label,filters,()=>{filter=key;page=0;render();});controls.set(key,control);}
     snapshot.after(journey);
     renderStudentEncounter(snapshot,catalog,checkpoints,signals,report.storyCheckpoints,showMission);
+    const rewards=missionRewardSummary(report,catalog);
+    if(rewards.total || rewards.first || rewards.perfect){
+        const strip=node('section',null,null,'teacher-mission-rewards');
+        strip.setAttribute('aria-label','Mission rewards');
+        if(rewards.total!==null)rewardLabel(strip,'xp',rewards.total.toLocaleString('en-PH')+' mission XP');
+        for(const [key,label] of [['first','First try'],['perfect','Perfect score']]){
+            const count=rewards[key];
+            if(!count)continue;
+            const metric=rewardLabel(strip,key,label+' '+(count===1?'bonus':'bonuses'));
+            node('strong',count,metric);
+        }
+        node('small','Mission XP includes bonuses. Quiz scores are shown separately.',strip);
+        snapshot.after(strip);
+    }
     const checkin=node('details',null,null,'learning-checkin');node('summary','Topics to discuss',checkin);support.before(checkin);checkin.append(support);
     journey.before(checkin);
     render();
@@ -6752,7 +6811,7 @@ async function renderReport(name, report, returnURL=null) {
         validReportScore(a.score)?a.score+'%':'Unavailable',
         a.passed===true?'Passed':a.passed===false?'Review and retry':'Unavailable',
         topics(a)
-    ]));
+    ]),attempts);
     else node('p','No quiz attempts are saved yet.',quizHistory,'report-record-note');
     const completionHistory=reportRecordPanel(recordList,'Completed missions','Current catalog · '+completed.length+' completed','teacher-report-history');
     completionHistory.open=!attempts.length&&completed.length>0;
@@ -7171,6 +7230,16 @@ if(hasAssignmentBoard){
     submitSummary.id='assignmentSubmitSummary';
     submitSummary.setAttribute('aria-label','Activity before saving');
     submitActions.before(submitSummary);
+    if(!classroomHome){
+        const dateInput=$('assignmentForm').elements.namedItem('dueDate');
+        const controls=node('div',null,null,'activity-date-controls');
+        due.before(controls);
+        node('span','Due date (optional)',controls);
+        controls.append(dateInput);
+        syncDeadlineCalendar=mountDeadlineCalendar(dateInput,controls);
+        controls.append($('assignmentDueHelp'));
+        due.remove();
+    }
     if (classroomHome) {
         const form = $('assignmentForm');
         const missionLabel = $('assignmentMission').closest('label');
@@ -7259,7 +7328,7 @@ if(hasAssignmentBoard){
         const deadlineCopy = activityFieldHeader(deadline, deadlineHeading, 'M4 6h16v14H4zM4 10h16M8 4v4m8-4v4');
         node('strong', 'Due date', deadlineHeading).id = 'activityDeadlineTitle';
         node('small', 'Optional', deadlineHeading, 'activity-field-requirement');
-        help.textContent = 'Choose a month and day. We’ll use the next matching date.';
+        help.textContent = 'A deadline does not lock the lesson.';
         deadlineCopy.append(help);
         dateInput.hidden = true;
         dateInput.removeAttribute('aria-describedby');
@@ -7269,34 +7338,17 @@ if(hasAssignmentBoard){
         dateControls.setAttribute('role', 'group');
         dateControls.setAttribute('aria-labelledby', 'activityDeadlineTitle');
         dateControls.setAttribute('aria-describedby', help.id);
-        for (const [label, id] of [['Month', 'activityDueMonth'], ['Day', 'activityDueDay']]) {
-            const field = node('label', label, dateControls);
-            node('select', null, field).id = id;
-        }
-        const month = $('activityDueMonth'), day = $('activityDueDay');
-        node('option', 'Select month', month).value = '';
-        for (let index = 0; index < 12; index++) {
-            const label = classroomDeadlineMonth.format(Date.UTC(2000, index, 1));
-            node('option', label, month).value = String(index + 1).padStart(2, '0');
-        }
-        restoreClassroomDeadline('');
-        dateControls.addEventListener('change', event => {
-            if (event.target === month) setClassroomDeadlineDays(month.value, day.value);
-            month.required = Boolean(day.value);
-            day.required = Boolean(month.value);
-            dateInput.value = month.value && day.value ? nextClassroomDeadline(month.value, day.value) : '';
-        });
-        form.addEventListener('reset', () => restoreClassroomDeadline(''));
+        syncDeadlineCalendar=mountDeadlineCalendar(dateInput,dateControls);
         const deadlineFooter = node('div', null, deadline, 'class-goal-deadline-footer');
         const deadlineStatus = node('p', 'No deadline set', deadlineFooter);
         deadlineStatus.id = 'classGoalDeadlineStatus';
         deadlineStatus.setAttribute('role', 'status');
         const clearDeadline = button('Clear date', deadlineFooter, () => {
             if (busy || dateInput.disabled) return;
-            restoreClassroomDeadline('');
+
             dateInput.value = '';
-            month.dispatchEvent(new Event('input', {bubbles:true}));
-            month.focus({preventScroll:true});
+            dateInput.dispatchEvent(new Event('input', {bubbles:true}));
+            dateControls.querySelector('.nc-trigger').focus({preventScroll:true});
         });
         clearDeadline.id = 'clearClassGoalDeadline';
         clearDeadline.hidden = true;
@@ -8167,7 +8219,7 @@ function renderPublications(kind) {
                     const input = form.elements.namedItem(field);
                     if (input) input.value = item[field] || '';
                 }
-                if (kind === 'assignment') {form.elements.namedItem('dueDate').value = assignmentDueInput(item.dueAt);if(classroomHome)restoreClassroomDeadline(form.elements.namedItem('dueDate').value);assignmentPurpose.value=item.assignmentType||'class-goal';assignmentPurpose.disabled=true;reviewTargets.clear();if(item.userId)reviewTargets.add(item.userId);syncReviewTargets();$('assignmentMission').disabled=item.assignmentType==='targeted-review';renderReviewTargets();renderReviewFocus();reviewTopic.value=item.reviewTopic||'';reflectionQuestion.value=item.reflectionQuestion||'';}
+                if (kind === 'assignment') {form.elements.namedItem('dueDate').value = assignmentDueInput(item.dueAt);syncDeadlineCalendar?.();assignmentPurpose.value=item.assignmentType||'class-goal';assignmentPurpose.disabled=true;reviewTargets.clear();if(item.userId)reviewTargets.add(item.userId);syncReviewTargets();$('assignmentMission').disabled=item.assignmentType==='targeted-review';renderReviewTargets();renderReviewFocus();reviewTopic.value=item.reviewTopic||'';reflectionQuestion.value=item.reflectionQuestion||'';}
                 $(kind + 'Cancel').hidden = false;
                 if(kind==='announcement'){renderAnnouncementRecipients();announcementRecipient.value=selected;announcementRecipient.disabled=true;}
                 rememberEdits([kind + 'Form']);
@@ -8543,10 +8595,9 @@ async function clearWorkspace() {
     workspaceReady = false; activeTab = routeName;
     stopTeacherPlanWatch?.();stopTeacherPlanWatch=null;clearTimeout(planNoticeTimer);planRequestInProgress=false;
     dashboardPlanNotice.hidden=true;dashboardPlanNotice.replaceChildren();
-    teacherPlan=null;planLink.hidden=true;planDetails.replaceChildren();
+    teacherPlan=null;updateSidebarPlan();planLink.hidden=true;planDetails.replaceChildren();
     ++epoch; busy = false; selected = null; detail = null; classes = []; missions = []; names.clear(); rosterAvatarIds.clear(); rosterProgress.clear(); rosterQuery = ''; rosterPage = 0;
-    joinCounts = new Map();
-    updateJoinBadge();
+    resetJoinCounts();
     if (classroomHome) {
         classroomCatalogReady = false;
         classroomCatalogLoad = null;
@@ -8580,7 +8631,7 @@ async function initializeTeacherPlan(user,generation,options) {
         stopTeacherPlanWatch?.();
         stopTeacherPlanWatch=null;
         renderDashboardPlanNotice();schedulePlanNotice();
-        if(plan?.enabled&&['overview','settings','classes','students'].includes(routeName)){
+        if(plan?.enabled){
             stopTeacherPlanWatch=planClient.watchTeacherPlan(next=>{
                 if(generation!==epoch||auth.currentUser!==user||planRequestInProgress||JSON.stringify(next)===JSON.stringify(teacherPlan))return;
                 teacherPlan=next;
@@ -8602,7 +8653,7 @@ onAuthStateChanged(auth, async user => {
             renderTeacherAccount();
             void loadTeacherClasses().then(accountClasses => {
                 if (generation !== epoch || auth.currentUser !== user) return;
-                joinCounts = new Map(accountClasses.filter(classroom => classroom.status === 'active').map(classroom => [classroom.id, null]));
+                resetJoinCounts(accountClasses.filter(classroom => classroom.status === 'active'));
                 loadJoinBadgeCounts();
             }).catch(() => {});
             await tab('settings');

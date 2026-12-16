@@ -4,7 +4,7 @@ import {mountSystemAnnouncements} from './system-announcements.js';
 import {collection,doc,documentId,getDocFromServer,getDocsFromServer,limit,onSnapshot,orderBy,query,startAfter,where}
  from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {classAnnouncementSeenKey,classAnnouncementVersion,publishedAnnouncements} from './class-announcements.js';
-import {classActivityNotifications,classActivityStatuses,dueSoonActivity,readClassNotificationState,saveClassNotificationState} from './class-notification-state.js';
+import {notificationActivityType,classActivityNotifications,classActivityStatuses,dueSoonActivity,readClassNotificationState,saveClassNotificationState} from './class-notification-state.js';
 
 const updateEvent='lakbay:class-updates-changed';
 const badgeLifetime=120000;
@@ -70,7 +70,9 @@ async function loadUpdates(uid,current){
    try{seen=localStorage.getItem(classAnnouncementSeenKey(uid,classId));}catch{}
    if(announcements.length&&classAnnouncementVersion(announcements,classroom.data().teacherName)!==seen){
     entries.push({kind:'announcement',id:announcements[0].id,label:'Class announcements updated',
-     detail:announcements[0].title,time:timestamp(announcements[0].publishedAt),classId});
+     detail:announcements[0].title,time:timestamp(announcements[0].publishedAt),classId,
+     messages:announcements.map(row=>({title:row.title,body:row.body,time:timestamp(row.publishedAt)})),
+     teacher:classroom.data().teacherName,seenVersion:classAnnouncementVersion(announcements,classroom.data().teacherName)});
    }
   }
   if(results[1].status==='fulfilled'){
@@ -109,9 +111,15 @@ async function loadUpdates(uid,current){
   const activityUpdates=classActivityNotifications({activities,reflections,attempts,membership,uid,state});
   saveClassNotificationState(uid,membership,activityUpdates.state);
   for(const entry of activityUpdates.entries)entries.push({...entry,classId});
-  return {entries,incomplete:attemptsUnavailable||results.some(item=>item.status==='rejected')};
+  const tasks=activities.filter(row=>row.status==='published').map(row=>({
+   id:row.id,title:row.title,classId,className:classroom.data().name,type:notificationActivityType(row),
+   posted:timestamp(row.assignedAt)||timestamp(row.publishedAt),due:row.dueAt?.toMillis?.(),
+   soon:activityUpdates.entries.some(entry=>entry.kind==='due'&&entry.id===row.id&&entry.activityType===notificationActivityType(row))
+  }));
+  return {entries,tasks,incomplete:attemptsUnavailable||results.some(item=>item.status==='rejected')};
  }));
  return {
+  tasks:settled.flatMap(item=>item.status==='fulfilled'?item.value.tasks||[]:[]),
   entries:settled.flatMap(item=>item.status==='fulfilled'?item.value.entries:[]).sort((a,b)=>b.time-a.time),
   incomplete:settled.some(item=>item.status==='rejected'||item.value.incomplete)
  };
@@ -305,12 +313,34 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
   onUnread:value=>{systemCount=value;updateBadge();},
   closePanel:()=>show(false,true), openPanel:()=>show(true)
  });
- function draw({entries,incomplete}){
+ const classHint=role==='student'?document.getElementById('homeClassHint'):null;
+ const defaultHint=classHint?.textContent;
+ const homeTasks=role==='student'?document.getElementById('homeTasks'):null;
+ function showTasks(tasks=[],incomplete=false){
+  if(!homeTasks)return;
+  homeTasks.replaceChildren();
+  const latest=tasks.sort((a,b)=>Number(b.soon)-Number(a.soon)||b.posted-a.posted).slice(0,2);
+  for(const task of latest){
+   const link=element('a','home-task',homeTasks);
+   link.href='my-class.html?'+new URLSearchParams({classroom:task.classId,update:'activity',item:task.id,type:task.type});
+   element('strong','',link,task.title||'Class activity');
+   const date=task.due?'Due '+deadlineDate.format(task.due)+' PH time':'';
+   element('span','',link,[task.className,date].filter(Boolean).join(' · '));
+  }
+  if(incomplete||!latest.length)element('p','',homeTasks,incomplete?'Some activities could not load. Check My Class.':'No activities posted yet. You can keep exploring your missions!');
+ }
+ function draw({entries,incomplete,tasks}){
+  showTasks(tasks,incomplete);
+  if(classHint){
+   const next=entries.filter(item=>item.kind==='due'&&item.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
+   classHint.textContent=next?'Due '+deadlineDate.format(next.due)+' PH time'+(next.detail?' · '+next.detail:''):
+    entries.some(item=>item.kind==='activity')?'Your teacher added a task':defaultHint;
+  }
   const focusedLink=document.activeElement?.closest('.student-notification-link');
   const focusedHref=list.contains(focusedLink)?focusedLink.getAttribute('href'):null;
   const scrollTop=content.scrollTop;
   list.replaceChildren();
-  for(const {kind,id,label,detail,time,due,classId,activityType,version} of entries.slice(0,maxDisplayed)){
+  for(const {kind,id,label,detail,time,due,classId,activityType,version,messages,teacher,seenVersion} of entries.slice(0,maxDisplayed)){
    const item=element('li','student-notification-item',list);
    const link=element('a','student-notification-link',item);
    const route=new URLSearchParams({classroom:classId,update:kind,item:id});
@@ -318,6 +348,16 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
    if(version)route.set('version',version);
    link.href='my-class.html?'+route;
    link.dataset.kind=kind;
+   if(kind==='announcement'&&messages?.length){
+    link.setAttribute('aria-haspopup','dialog');
+    link.onclick=event=>{
+     if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||!current())return;
+     if(!announcements.openReader(link,messages,teacher?'From '+teacher:'From your teacher',link.href))return;
+     event.preventDefault();
+     try{localStorage.setItem(classAnnouncementSeenKey(uid,classId),seenVersion);}catch{}
+     draw({entries:entries.filter(row=>row.kind!=='announcement'||row.classId!==classId),incomplete});
+    };
+   }
    const medal=element('span','student-notification-emblem',link);
    medal.setAttribute('aria-hidden','true');
    medal.append(notificationIcon(kindIcons[kind]));
@@ -355,6 +395,7 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
    if(requestCurrent()){lastLoaded=Date.now();draw(result);}
   }catch{
    if(current()){
+    showTasks([],true);
     notice.textContent='Updates could not load. Use Refresh to try again.';
     panel.dataset.state='retry';
    }
@@ -393,13 +434,15 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
  });
  let cached=null;
  try{cached=JSON.parse(sessionStorage.getItem(badgeKey));}catch{}
- if(profileButton&&Number.isInteger(cached?.count)&&Date.now()-cached.at>=0&&Date.now()-cached.at<badgeLifetime){
+ if(profileButton&&Number.isInteger(cached?.count)&&!homeTasks&&Date.now()-cached.at>=0&&Date.now()-cached.at<badgeLifetime){
   classCount=cached.count;
   updateBadge();
  }
  else void refresh();
 
  return()=>{
+  homeTasks?.replaceChildren();
+  if(classHint)classHint.textContent=defaultHint;
   stopAdminQueue.forEach(stop=>stop());
   events.abort();
   announcements.dispose();

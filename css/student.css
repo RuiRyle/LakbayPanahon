@@ -902,3 +902,76 @@ body .student-profile-fields [data-fix-name],body #profileFixName {
 body #profileFixName { margin-top:12px }
 .student-profile-fields [data-name-status],#profileFixName + p { grid-column:1/-1; overflow-wrap:anywhere; font-size:.92rem; line-height:1.55 }
 .student-profile-fields [data-name-status]:empty,#profileFixName + p:empty,body [data-fix-name][hidden],body #profileFixName[hidden] { display:none!important }
+
+/* Student header avatar editor */
+body[data-role=student].lakbay-theme dialog.student-profile-dialog {
+    padding:0;margin:auto;width:min(94vw,680px);max-height:92dvh;overflow:hidden;
+    border-radius:23px;border:1px solid #658685;background:#102b3e;color:#ecf6fb;box-shadow:0 24px 80px #010c19a8;
+}
+body .student-profile-dialog::backdrop {background:#041727ce;backdrop-filter:blur(5px)}
+#studentProfileForm {display:flex;flex-direction:column;gap:0;max-height:calc(92dvh - 2px);margin:0;padding:0}
+#studentProfileForm [hidden],#studentProfileForm :is(p,.profile-avatar-state):empty {display:none}
+#studentProfileForm .student-profile-heading {
+    flex:none;align-items:center;justify-content:flex-start;gap:20px;padding:26px 76px 26px 28px;
+    background:linear-gradient(100deg,#174749 0%,#133544f5 37%,#102a4070 88%),url('../assets/landing/hero-coastal-dawn.webp') center 49%/cover;
+    border-bottom:1px solid #789187;
+}
+#studentProfileForm .student-profile-heading:after {display:none}
+#studentProfileForm .student-profile-preview {
+    flex:none;display:grid;place-items:center;margin:0;width:92px;height:92px;box-sizing:border-box;
+    background:#16364a;color:#ffe6ac;border:3px solid #ffda8f;border-radius:50%;font-size:2.3rem;
+    box-shadow:0 0 0 5px #ffde9226,0 6px 18px #04152266;overflow:hidden;
+}
+#studentProfileForm .student-saved-name {min-width:0;overflow-wrap:anywhere}
+#studentProfileForm #studentProfileTitle {margin:0;color:#ffda91;font:750 .8rem/1.4 var(--lp-font-ui,system-ui);text-transform:uppercase;letter-spacing:.1em}
+#studentProfileForm .student-saved-name strong {display:block;margin:5px 0 8px;color:#fff5de;font:700 clamp(1.6rem,4vw,2.08rem)/1.14 Georgia,serif;text-shadow:0 2px 8px #10203166;max-height:3.5em;overflow:auto}
+#studentProfileForm .profile-avatar-state {display:inline-block;color:#b6efda;background:#113934e6;border:1px solid #60998b;border-radius:14px;padding:4px 10px;font-size:.82rem;line-height:1.35}
+#studentProfileForm .profile-avatar-state[data-preview=true] {background:#413c30;color:#ffe19c;border-color:#a29059}
+#studentProfileForm .student-profile-close {position:absolute;inset:16px 17px auto auto;display:grid;place-items:center;width:42px;height:42px;min-height:0;padding:0;border:1px solid #779395;border-radius:13px;background:#0b2639ce;color:#fff;font:400 1.7rem/1 system-ui;box-shadow:none}
+#studentProfileForm .profile-editor-scroll {overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-color:#537789 #102838;padding:20px 26px 24px}
+#studentProfileForm .student-profile-fields {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 14px;padding:0 0 17px;margin:0 0 20px;border:0;border-bottom:1px solid #3c5e70;background:none;border-radius:0}
+#studentProfileForm .student-profile-fields:not(:has(label:not([hidden]),button:not([hidden]),p:not(:empty))) {display:none}
+#studentProfileForm .profile-login {display:grid;min-width:0;gap:4px;color:#b4cfdb;font-size:.87rem}
+#studentProfileForm .profile-login strong {color:#f4f7f9;font-size:1rem;overflow-wrap:anywhere}
+#studentProfileForm .student-profile-intro {padding:0;max-width:none}
+#studentProfileForm button {cursor:pointer}
+#studentProfileForm [data-name-status],#studentProfileForm #avatarCatalogStatus,#studentProfileForm .student-profile-intro {margin:0;font-size:.92rem;line-height:1.5;text-align:left;color:#c0d7e2}
+#studentProfileForm .student-avatar-picker {padding:0;margin:0}
+#studentProfileForm .student-avatar-picker legend {padding:0;margin:0 0 4px;font:700 1.35rem/1.3 Georgia,serif;color:#fff5df}
+#studentProfileForm .student-avatar-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 0}
+#studentProfileForm .student-avatar-choice {display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;padding:16px 8px 12px;position:relative;background:linear-gradient(150deg,#1d4450,#133247);border:1px solid #446b7b;border-radius:16px;color:#e3edf3;box-shadow:none;font:650 .9rem/1.3 var(--lp-font-ui,system-ui);text-align:center}
+#studentProfileForm .student-avatar-symbol {width:76px;height:76px;display:grid;place-items:center;overflow:hidden;border-radius:50%;border:2px solid #658c96;background:#102739;color:#ffdfa0;font-size:2rem}
+#studentProfileForm .student-avatar-choice input {position:absolute;opacity:0;width:1px;height:1px}
+#studentProfileForm .student-avatar-choice:hover {border-color:#96cdbf}
+#studentProfileForm .student-avatar-choice:has(:checked) {border-color:#ffd589;background:linear-gradient(140deg,#365450,#173747);color:#ffe4a5;box-shadow:inset 0 0 0 1px #ffda9044}
+#studentProfileForm .student-avatar-choice:has(:checked) .student-avatar-symbol {border-color:#ffdb93;box-shadow:0 0 0 4px #ffd59018}
+#studentProfileForm .student-avatar-choice:has(:checked):after {content:"✓";position:absolute;right:8px;top:8px;display:grid;place-items:center;width:21px;height:21px;background:#ffdb93;border-radius:50%;color:#102a3c;font:800 .85rem/1 system-ui}
+#studentProfileForm .student-profile-actions {display:flex;align-items:center;justify-content:flex-end;flex:none;gap:12px;padding:16px 26px;margin:0;background:#0d2638;border-top:1px solid #406174}
+#studentProfileForm :is(.student-profile-actions button,[data-fix-name]) {border-radius:12px;padding:11px 18px;min-height:44px;font:700 .94rem/1.3 var(--lp-font-ui,system-ui);box-shadow:none;border:1px solid #537889;background:#16364a;color:#ebf5fb}
+#studentProfileForm [data-fix-name] {color:#ffda92}
+#studentProfileForm .student-profile-actions [type=submit] {background:linear-gradient(115deg,#ffe7ac,#efbf70);border-color:#f3ca7e;color:#112d3e}
+#studentProfileForm .student-profile-actions [type=submit]:disabled {background:#294655;border-color:#476577;color:#b1c7d1;cursor:default;opacity:1}
+#studentProfileForm .student-profile-status {margin:0;padding:10px 22px;color:#ffde9b}
+#studentProfileForm button:focus-visible,#studentProfileForm .student-avatar-choice:has(:focus-visible) {outline:3px solid #ffdf97;outline-offset:3px}
+@media(max-width:530px){
+ #studentProfileForm .student-profile-heading {padding:21px 54px 21px 18px;gap:14px}
+ #studentProfileForm .student-profile-close {inset:10px 9px auto auto;width:37px;height:37px}
+ #studentProfileForm .student-profile-preview {width:66px;height:66px}
+ #studentProfileForm .student-saved-name strong {font-size:1.34rem}
+ #studentProfileForm .profile-avatar-state {font-size:.75rem}
+ #studentProfileForm .profile-editor-scroll {padding:16px}
+ #studentProfileForm .student-avatar-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #studentProfileForm .student-avatar-symbol {width:64px;height:64px}
+ #studentProfileForm .student-profile-actions {padding:12px 16px;gap:9px}
+ #studentProfileForm .student-profile-actions button {flex:1;padding-inline:8px}
+ #studentProfileForm [data-fix-name] {padding-inline:10px}
+}
+@media(max-height:490px){
+ #studentProfileForm .student-profile-heading {padding-block:12px}
+ #studentProfileForm .student-profile-preview {width:56px;height:56px}
+ #studentProfileForm .student-profile-actions {padding-block:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.lakbay-reduce-motion) #studentProfileForm .student-avatar-choice:has(:checked) .student-avatar-symbol {animation:profile-pick .26s ease-out}
+}
+@keyframes profile-pick {from{transform:scale(.9)}65%{transform:scale(1.05)}}

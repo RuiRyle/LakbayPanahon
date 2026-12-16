@@ -2,7 +2,8 @@
 const root=path.join(__dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'lakbay-my-journey-'));
 const source=name=>fs.readFileSync(path.join(root,'js',name),'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];/g,'').replace(/export /g,'');
 let html=fs.readFileSync(path.join(root,'pages/my-journey.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
-const css=['student.css','my-journey.css','navy-gold-theme.css'].map(n=>fs.readFileSync(path.join(root,'css',n),'utf8').replace(/^\uFEFF/,'')).join('\n');
+const css=[...fs.readFileSync(path.join(root,'pages/my-journey.html'),'utf8').matchAll(/href="\.\.\/css\/([^"]+\.css)"/g)]
+    .map(([,n])=>fs.readFileSync(path.join(root,'css',n),'utf8').replace(/^\uFEFF/,'')).join('\n');
 const script=`
 ${fs.readFileSync(path.join(root,'js/student-status.js'),'utf8').replace(/export /g,'')}
 
@@ -12,6 +13,7 @@ const collection=(_,name)=>({name}),where=(field,op,value)=>({field,value}),quer
 const onAuthStateChanged=(_,fn)=>{authListener=fn;queueMicrotask(()=>fn(auth.currentUser));};
 const instructionalSnapshot=(key,load)=>{catalogReads.push(key);return load();};
 const getDocs=async ref=>{const rows=[...(records[ref.name]||[])];if(ref.name.startsWith('student')&&ref.filters?.[0]?.value!==auth.currentUser?.uid)throw Error('Missing owner query');if(ref.name==='practiceQuestions'){const scope=ref.filters?.find(f=>f.field==='missionId');if(!scope)throw Error('Unscoped practice bank');practiceBankReads.push(scope.value);}if(gate)await gate;if(failCore&&ref.name==='studentProgress')throw Error('Offline');if(failOptional&&ref.name==='studentPracticeProgress')throw Error('Offline');if(failReviewEvents&&ref.name==='studentReviewEvents')throw Error('Offline');return{docs:rows.filter(row=>(ref.filters||[]).every(f=>row[f.field]===f.value)).map(row=>({id:row.id,data:()=>row}))};};
+${source('chapter-artwork.js')}
 ${source('practice-review.js')}
 ${source('mission-review.js')}
 ${source('review-question-catalog.js')}
@@ -25,27 +27,27 @@ const tick=()=>new Promise(r=>setTimeout(r,70)),check=(ok,message)=>{if(!ok)thro
  document.body.classList.add('authenticated');document.body.classList.remove('auth-checking');await tick();
  check(!page.hidden,'Journey did not load: '+status.textContent);
  check(document.querySelectorAll('#journeyNextAction').length===1,'Duplicate next-step sections confuse the journey');
- check(document.getElementById('nextStepTitle').textContent==='What should I do next?'&&document.querySelector('#journeyNextAction .journey-action-button').getBoundingClientRect().height>0,'Next-step purpose or visible action missing');
+ check(document.getElementById('nextStepTitle').textContent==='Where you are'&&document.querySelector('#journeyNextAction .journey-action-button').getBoundingClientRect().height>0,'Next-step purpose or visible action missing');
  check(catalogReads.join(',')==='chapters,eras,missions,chapterChallenges','Journey did not use the shared instructional cache for only catalog data');
  check(document.querySelector('#journeyNextAction .journey-action-button').textContent==='Review Missed Topic','Saved quiz diagnosis did not drive next step');
  check(document.querySelector('#journeyNextAction .journey-action-button').href.includes('reviewTopic=exchange'),'Next action skipped the diagnosed lesson topic');
- check(document.getElementById('journeyMissionCount').textContent==='1 / 3','Saved completion count wrong');
- check(document.getElementById('journeyReviewCount').textContent==='1'&&document.querySelector('#journeyReviewTopics a').href.includes('reviewTopic=exchange'),'Personal review missing');
+ check(document.getElementById('journeyMissionCount').textContent==='1 of 3 missions done','Saved completion count wrong');
+ check(document.querySelectorAll('#journeyReviewTopics article').length===1&&document.querySelector('#journeyReviewTopics a').href.includes('reviewTopic=exchange'),'Personal review missing');
  check(practiceBankReads.length===1&&practiceBankReads[0]==='m2','Review bank read more than the saved mission');
  const reviewPolicy={version:1,minDistinctQuestions:2,minCleanSessions:2,requiredDifficulty:'hard'};
  Object.assign(records.practiceQuestions[0],{difficulty:'easy',reviewEvidencePolicy:reviewPolicy});
  records.practiceQuestions.push({id:'practice2',missionId:'m2',status:'active',topic:'exchange',topicLabel:'Trade and exchange',question:'A harder question',difficulty:'hard',reviewEvidencePolicy:reviewPolicy});
  records.studentPracticeProgress.push({id:'session1',userId:'student',missionId:'m2',completedAt:{toMillis:()=>200},questionResults:[{questionId:'practice1',topic:'exchange',firstTryCorrect:true}]},{id:'session2',userId:'student',missionId:'m2',completedAt:{toMillis:()=>300},questionResults:[{questionId:'practice2',topic:'exchange',firstTryCorrect:true}]});
- await loadJourneyPage();check(document.getElementById('journeyReviewCount').textContent==='0'&&document.querySelector('#journeyReviewTopics [data-state="practice-goal-reached"]')?.textContent.includes('Practice goal reached'),'Reached practice goal was not explained');
+ await loadJourneyPage();check(!document.querySelector('.journey-review').hidden&&document.querySelector('#journeyReviewTopics [data-state="practice-goal-reached"]')?.textContent.includes('Practice goal reached'),'Reached practice goal was not explained');
  records.studentPracticeProgress=[];records.practiceQuestions.splice(1);delete records.practiceQuestions[0].reviewEvidencePolicy;
  await loadJourneyPage();
  check(document.querySelectorAll('.journey-chapter').length===2&&document.querySelector('.journey-chapter').open,'Path does not expand current chapter');
  check(![...document.querySelectorAll('#journeyPath a')].some(a=>a.href.includes('mission=m3')),'Locked chapter exposed an activity link');
- records.missions[0].title='Title <img src=x onerror=bad>';await loadJourneyPage();check(document.getElementById('journeyPath').textContent.includes('<img src=x')&&!document.querySelector('#journeyPath img'),'Catalog text interpreted as HTML');records.missions[0].title='Life in the Barangay';
+ records.missions[0].title='Title <img src=x onerror=bad>';await loadJourneyPage();check(document.getElementById('journeyPath').textContent.includes('<img src=x')&&!document.querySelector('#journeyPath img[src=x], #journeyPath img[onerror]'),'Catalog text interpreted as HTML');records.missions[0].title='Life in the Barangay';
  records.studentLearningDrafts=[{id:'draft',userId:'student',kind:'quiz',chapterId:'c1',missionId:'m2',state:{attemptId:'new-attempt'},updatedAt:{toMillis:()=>200}}];await loadJourneyPage();check(document.querySelector('#journeyNextAction .journey-action-button').textContent==='Resume Quiz','Quiz resume did not reuse existing recommendation logic');records.studentLearningDrafts=[];
- failOptional=true;await loadJourneyPage();check(!page.hidden&&document.getElementById('journeyReviewCount').textContent==='Unavailable'&&status.textContent.includes('Some resume'),'Optional read failure blocked path or invented review count');failOptional=false;
- failReviewEvents=true;await loadJourneyPage();check(!page.hidden&&document.getElementById('journeyReviewCount').textContent==='Unavailable'&&!document.querySelector('#journeyReviewTopics a'),'Missing lesson events fabricated review stage');failReviewEvents=false;
- failCore=true;await loadJourneyPage();check(page.hidden&&!refresh.disabled&&status.textContent.includes('could not load'),'Core error lacks recovery');
+ failOptional=true;await loadJourneyPage();check(!page.hidden&&document.getElementById('journeyReviewTopics').textContent.includes('could not load')&&status.textContent.includes('Some progress'),'Optional read failure blocked path or invented review count');failOptional=false;
+ failReviewEvents=true;await loadJourneyPage();check(!page.hidden&&document.getElementById('journeyReviewTopics').textContent.includes('could not load')&&!document.querySelector('#journeyReviewTopics a'),'Missing lesson events fabricated review stage');failReviewEvents=false;
+ failCore=true;await loadJourneyPage();check(page.hidden&&!!document.querySelector("#journeyNextAction button:not(:disabled)")&&status.textContent.includes('could not load'),'Core error lacks recovery');
  const nextPanel=document.getElementById('journeyNextAction');check(!nextPanel.closest('[hidden]')&&nextPanel.textContent.includes('Retry Loading Journey')&&nextPanel.getBoundingClientRect().height>0,'Next step disappeared on read failure');
  failCore=false;nextPanel.querySelector('button').click();await tick();check(!page.hidden&&nextPanel.querySelector('a'),'Next-step retry failed');
  records.eras.push({id:'e2',status:'active',title:'Later era',order:2,requiredChapterIds:['c1','c2'],unlockMessage:'Complete Early Philippine Communities first.'});
@@ -65,10 +67,10 @@ const tick=()=>new Promise(r=>setTimeout(r,70)),check=(ok,message)=>{if(!ok)thro
  check(document.querySelector('.journey-chapter[open] .journey-chapter-name')?.textContent==='Later chapter','Latest finished chapter was not expanded');
  check([...document.querySelectorAll('.journey-era h3 a')].some(a=>new URL(a.href).searchParams.get('era')==='e2'),'Second era overview link missing');
  check(document.documentElement.scrollWidth<=window.innerWidth,'Desktop journey overflows');
- const heroStyle=getComputedStyle(document.querySelector('.journey-page-heading>a'));
+ const heroStyle=getComputedStyle(document.querySelector('#journeyNextAction .journey-action-button'));
  const luminance=color=>color.match(/[0-9.]+/g).slice(0,3).map(Number).map(value=>{value/=255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;}).reduce((total,value,index)=>total+value*[.2126,.7152,.0722][index],0);
  const foreground=luminance(heroStyle.color),background=luminance(heroStyle.backgroundColor);
- check((Math.max(foreground,background)+.05)/(Math.min(foreground,background)+.05)>=4.5,'Explore Chapters button text blends into its background');
+ check((Math.max(foreground,background)+.05)/(Math.min(foreground,background)+.05)>=4.5,'Journey action button text blends into its background');
  if(${process.argv.includes('--visual-review')}){
   records.chapters.forEach(row=>row.title='Mga Pamayanang Pilipino: Kabuhayan, Kalakalan, Paniniwala at Pakikipagkapwa');
   records.missions.forEach(row=>row.title='Pagtuklas sa mga Kaugalian at Ugnayan ng mga Sinaunang Pamayanan sa Kapuluan');

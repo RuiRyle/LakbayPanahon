@@ -2,12 +2,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spa
 const root=path.join(__dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'lakbay-story-'));
 let html=fs.readFileSync(path.join(root,'pages/story.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
 html=html.replace('<head>','<head><base href="'+require('node:url').pathToFileURL(path.join(root,'pages')).href+'/">');
-const style=['student.css','story.css','navy-gold-theme.css','expedition.css','story-reading-steps.css','mission-quest.css','storybook-learning.css','learning-clean.css','bayani-narration-button.css'].map(name=>fs.readFileSync(path.join(root,'css',name),'utf8')).join('\n');
+const style=[...fs.readFileSync(path.join(root,'pages/story.html'),'utf8').matchAll(/href="\.\.\/css\/([\w-]+\.css)"/g)].map(match=>match[1]).map(name=>fs.readFileSync(path.join(root,'css',name),'utf8')).join('\n');
 const source=fs.readFileSync(path.join(root,'js/story.js'),'utf8').replace(/import[\s\S]*?from\s+["'][^"']+["'];/g,'').replace('const reviewTopic =','let reviewTopic =');
 const tradeSource=fs.readFileSync(path.join(root,'js/story-trade.js'),'utf8').replace(/export /g,'');
 const journalSource=fs.readFileSync(path.join(root,'js/evidence-journal.js'),'utf8').replace(/import[\s\S]*?from\s+["'][^"']+["'];/g,'').replace(/export /g,'');
 const routeSource=fs.readFileSync(path.join(root,'js/story-route.js'),'utf8').replace(/export /g,'');
 const script=`
+let loadFailure;console.error=(...args)=>{loadFailure=args.join(" ")};
 ${fs.readFileSync(path.join(root,'js/lesson-narration-text.js'),'utf8')}
 ${journalSource}
 ${routeSource}
@@ -21,59 +22,11 @@ class LearningAccessError extends Error{};const requireLearningAccess=async()=>{
 const fixtureScenes=[{id:'s1',status:'active',order:1,title:'First scene',content:'A long explanation '.repeat(50),exploreItems:[{title:'First clue',discovery:'Learn one idea'},{title:'Second clue',discovery:'Learn another idea'}],decisionSituation:'A community needs help',decisionQuestion:'What should you do?',decisionChoices:['Help','Ignore'],decisionCorrectAnswer:'Help',decisionExplanation:'Support the community',checkQuestion:'What did you learn?',checkChoices:['Correct','Other'],checkCorrectAnswer:'Correct',checkExplanation:'Review the concept'},{id:'s2',status:'active',order:2,title:'Second scene',content:'The story continues.'}];
 let receivedStoryGuide;document.addEventListener('lakbay:mission-guide',event=>receivedStoryGuide=event.detail);
 let authListener, fixtureFailure=false, fixtureEmpty=false, fixtureGate=null;
-const onAuthStateChanged=(_,fn)=>{authListener=fn;queueMicrotask(()=>fn(auth.currentUser));};
+const onVerifiedStudentChange=fn=>{authListener=user=>fn(user?{user}:null);queueMicrotask(()=>authListener(auth.currentUser));};
+const animateAssessmentArrival=()=>{};
 const collection=(_,name)=>({name}),where=(field,op,value)=>({field,value}),query=(ref,...filters)=>({...ref,filters}),doc=(_,name,id)=>({name,id});
 const getDoc=async ref=>({exists:()=>true,data:()=>ref.name==='missions'?{title:'Test mission',chapterId:'c1',learningObjective:'Explain community cooperation',lessonRecap:'Recall the roles you explored.',xpReward:35}:{title:'Test chapter'}});
-const requireMissionPolicy=(()=>{function requireMissionPolicy(quiz) {
-    if (!Number.isInteger(quiz.questionCount) || quiz.questionCount < 1 || quiz.questionCount > 200 ||
-        typeof quiz.passingScore !== 'number' || !Number.isFinite(quiz.passingScore) || quiz.passingScore < 0 || quiz.passingScore > 100 ||
-        !Array.isArray(quiz.questionBlueprint) || !quiz.questionBlueprint.length ||
-        quiz.questionBlueprint.some(slot => !slot || typeof slot.topic !== 'string' || !slot.topic.trim() ||
-            typeof slot.difficulty !== 'string' || !slot.difficulty.trim() || !Number.isInteger(slot.count) || slot.count < 1) ||
-        quiz.questionBlueprint.reduce((sum, slot) => sum + slot.count, 0) !== quiz.questionCount ||
-        new Set(quiz.questionBlueprint.map(slot => JSON.stringify([slot.topic, slot.difficulty]))).size !== quiz.questionBlueprint.length) {
-        throw new Error('This quiz needs a valid questionCount, passingScore and topic/difficulty questionBlueprint in Firestore.');
-    }
-    return quiz;
-}
-function shuffled(items, random) {
-    const result = items.slice();
-    for (let i = result.length - 1; i > 0; i--) {
-        const j = Math.floor(random() * (i + 1));
-        [result[i], result[j]] = [result[j], result[i]];
-    }
-    return result;
-}
-function selectMissionQuestions(bank, quiz, previousIds = [], random = Math.random, seenIds = previousIds) {
-    requireMissionPolicy(quiz);
-    const previous = new Set(previousIds), seen = new Set(seenIds), selected = [], ids = new Set();
-    for (const slot of quiz.questionBlueprint) {
-        const pool = bank.filter(q => q.status === 'active' && q.topic === slot.topic && q.difficulty === slot.difficulty && !ids.has(q.id));
-        if (pool.length < slot.count) throw new Error('Not enough active questions for this quiz topic and difficulty coverage.');
-        const candidates = [...shuffled(pool.filter(q => !seen.has(q.id)), random),
-            ...shuffled(pool.filter(q => seen.has(q.id) && !previous.has(q.id)), random),
-            ...shuffled(pool.filter(q => previous.has(q.id)), random)];
-        for (const q of candidates.slice(0, slot.count)) { ids.add(q.id); selected.push(q); }
-    }
-    return { questions: shuffled(selected, random), repeatedQuestions: selected.filter(q => seen.has(q.id)).length };
-}
-function validateQuestionSet(bank, quiz, questionIds) {
-    requireMissionPolicy(quiz);
-    if (!Array.isArray(questionIds) || questionIds.length !== quiz.questionCount || new Set(questionIds).size !== questionIds.length) {
-        throw new Error('Reload the mission quiz to get a complete question set.');
-    }
-    const byId = new Map(bank.filter(q => q.status === 'active').map(q => [q.id, q]));
-    const selected = questionIds.map(id => byId.get(id));
-    if (selected.some(q => !q) || quiz.questionBlueprint.some(slot => selected.filter(q => q.topic === slot.topic && q.difficulty === slot.difficulty).length !== slot.count)) {
-        throw new Error('This quiz changed. Reload it before trying again.');
-    }
-    return selected;
-}
-function diagnoseMissionTopics(questions, answers) {
-    return [...new Set(questions.filter(q => String(answers[q.id] || '').trim().toUpperCase() !== String(q.correctAnswer || '').trim().toUpperCase())
-        .map(q => q.topic?.trim()).filter(Boolean))];
-}
-;return requireMissionPolicy;})();
+${fs.readFileSync(path.join(root,'js/mission-assessment.js'),'utf8').replace(/export /g,'')}
 const getDocs=async ref=>{if(ref.name==='quizzes'){if(fixtureFailure)throw Error('Offline');return{docs:[{data:()=>({status:'active',questionCount:5,passingScore:60,questionBlueprint:[{topic:'community',difficulty:'easy',count:5}]})}]};}const rows=fixtureEmpty?[]:[...fixtureScenes];if(fixtureGate)await fixtureGate;if(fixtureFailure)throw Error("Offline");return{forEach:fn=>rows.forEach(row=>fn({id:row.id,data:()=>row}))};};
 
 const {draftStatus,restartControl}=(()=>{${fs.readFileSync(path.join(root,'js/learning-draft.js'),'utf8').replace(/import[\s\S]*?from\s+["'][^"']+["'];/g,'').replace(/export /g,'')};return {draftStatus,restartControl};})();
@@ -94,7 +47,7 @@ ${source}
 (()=>{${fs.readFileSync(path.join(root,'js/page-transition.js'),'utf8')};initializeStudentMenu();})();
 const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message)=>{if(!value)throw Error(message);};
 (async()=>{
- document.body.classList.add('authenticated');await tick();check(!storyContent.hidden,'Story did not load');
+ document.body.classList.add('authenticated');await tick();check(!storyContent.hidden,'Story did not load: '+(loadFailure||storyError.textContent));
  check(continueStoryButton.disabled&&previousStoryButton.disabled,'Scene requirements bypassed');
  check(document.querySelector('.lesson-goal').textContent.includes('Explain community cooperation'),'Authored mission goal missing before reading');
  check(document.getElementById('missionQuestSteps').hidden,'Competing activity navigation visible');
@@ -105,7 +58,12 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
  check(flowNext.disabled,'Clue activity can be skipped before exploration');
  check(document.getElementById('missionBayaniTip').textContent.includes('Open each clue'),'Bayani did not use real mission requirements');
  check(!document.getElementById('missionMotionToggle')&&document.querySelector('.mission-bayani img')?.src.includes('bayani-explorer-still.svg'),'Bayani remains visible without a pause option');
- [...storyExploreChoices.querySelectorAll('button')].forEach(button=>button.click());
+ const clues=[...storyExploreChoices.querySelectorAll('button')];
+ clues[0].click();const countAfterFirst=document.getElementById('storyClueProgress').textContent;
+ clues[0].click();check(clues[0].getAttribute('aria-expanded')==='false','Clue did not fold');
+ clues[0].click();check(document.getElementById('storyClueProgress').textContent===countAfterFirst,'Reopening changed progress');
+ clues.slice(1).forEach(button=>button.click());
+ check(storyExploreChoices.querySelectorAll('.story-explore-result:not([hidden])').length===1,'Expanded clues piled up');
  await tick();check(!flowNext.disabled,'Clue completion did not enable Continue');
  flowBack.click();await tick();check(!storyText.classList.contains('lesson-shelved'),'Back did not restore reading');
  for(let i=0;i<12&&storyDecision.classList.contains('lesson-shelved');i++){flowNext.click();await tick();}
@@ -113,11 +71,13 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
  const decision=[...storyDecisionChoices.querySelectorAll('button')];decision.find(b=>b.textContent.trim()==='Ignore').click();check(continueStoryButton.disabled,'Wrong decision unlocked scene');decision.find(b=>b.textContent.trim()==='Help').click();
  const checks=[...quickCheckChoices.querySelectorAll('button')];checks.find(b=>b.dataset.answer==='Other').click();check(continueStoryButton.disabled,'Wrong quick check unlocked scene');checks.find(b=>b.dataset.answer==='Correct').click();
  check(!continueStoryButton.disabled,'Completed activities did not unlock scene');continueStoryButton.click();check(currentSceneIndex===1&&!previousStoryButton.disabled,'Next scene failed');check(document.activeElement===sceneTitle,'New scene did not receive focus');
+ check(document.querySelectorAll('#sceneStops .passed').length===1&&document.querySelectorAll('#sceneStops .here').length===1,'Scene checkpoints lost current position');
+ check(!document.getElementById('sceneCelebration').hidden,'First scene completion feedback missing');
  fixtureScenes.forEach((scene,index)=>{fixtureScenes[index]=Object.fromEntries(Object.entries(scene).reverse());});
  await loadStory();check(currentSceneIndex===1,'Firestore field order reset the saved lesson scene');
  previousStoryButton.click();check(currentSceneIndex===0&&!continueStoryButton.disabled,'Previous scene lost completed activities');
- continueStoryButton.click();continueStoryButton.click();check(!storyCompleteSection.hidden&&storyReadingCard.hidden,'Story did not finish');
- await tick();check(document.getElementById('lessonQuizRequirements').textContent.includes('at least 3')&&!quizButton.disabled,'Configured quiz requirements missing');check(!document.getElementById('lessonQuizBriefing').hidden&&document.getElementById('lessonQuizBriefing').textContent.includes('35 XP')&&document.getElementById('lessonQuizBriefing').textContent.includes('3 of 5'),'Briefing lost configured reward or pass target');
+ continueStoryButton.click();check(document.getElementById('sceneCelebration').hidden,'Replayed a completed scene celebration');continueStoryButton.click();check(!storyCompleteSection.hidden&&storyReadingCard.hidden,'Story did not finish');
+ await tick();check(quizButton.textContent==='Continue to Quiz'&&document.getElementById('lessonQuizBriefing').textContent.includes('3 of 5 correct')&&!quizButton.disabled,'Configured quiz requirements missing');check(!document.getElementById('lessonQuizBriefing').hidden&&document.getElementById('lessonQuizBriefing').textContent.includes('35 XP')&&document.getElementById('lessonQuizBriefing').textContent.includes('3 of 5'),'Briefing lost configured reward or pass target');
  check(document.getElementById('lessonRecap').textContent.includes('Explain community cooperation'),'Firestore objective missing');
  fixtureFailure=true;await loadLessonQuizInfo();check(quizButton.disabled&&!document.getElementById('retryLessonQuizInfo').hidden,'Unavailable quiz not gated');
  fixtureFailure=false;document.getElementById('retryLessonQuizInfo').click();await tick();check(!quizButton.disabled,'Quiz details retry failed');
@@ -144,7 +104,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
  check(scenes[0].title==='Fresh session scene','Fresh session failed');
  scenes[0].title='Current session marker';release();await pending;
  check(scenes[0].title==='Current session marker','Old same-account response replaced fresh session');
- restartStoryButton.click();await tick();check(currentSceneIndex===0&&completedQuickChecks.size===0&&completedStoryDecisions.size===0,'Lesson restart did not reset checks');
+ check(!storyContent.hidden && !storyLoadPending,'A delayed load left the current lesson blocked');
  const navigation=document.querySelector('nav[aria-label="Learning path"]');
  check(navigation&&navigation.querySelector('[aria-current="page"]'),'Current learning activity not labeled');
  check(new URL(navigation.querySelectorAll('a')[1].href).searchParams.get('chapter')==='c1','Learning navigation lost chapter context');
@@ -152,14 +112,14 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
  await loadStory();check(topicReviewMapped&&scenes.length===1,'Mapped topic did not isolate its teaching scene');
  check(document.getElementById('topicReviewNotice')&&!storyDraftReady,'Topic review missing or overwrites normal draft');
  check(!completedQuickChecks.size,'Reading review cleared understanding checks');
- storyCompleteSection.hidden=false;await loadLessonQuizInfo();check(quizButton.textContent.includes('Practice for This Topic')&&!quizButton.disabled,'Review completion routes to quiz rather than practice');
+ storyCompleteSection.hidden=false;await loadLessonQuizInfo();check(quizButton.textContent==='Start Topic Practice'&&!quizButton.disabled,'Review completion routes to quiz rather than practice');
  check(new URL(topicPracticeUrl(),'https://example.com').searchParams.get('topic')==='trade','Practice lost reviewed topic');
  fixtureReviewSaveFails=true;reviewSavePending=null;await loadLessonQuizInfo();
  check(!quizButton.disabled&&document.getElementById('lessonQuizRequirements').textContent.includes('could not save'),'Review save failure blocked practice or claimed a saved review');
  const handoff=new URL(topicPracticeUrl(),'https://example.test/');
  check(handoff.searchParams.get('topic')==='trade'&&handoff.searchParams.get('review')==='1','Lesson handoff lost targeted review context');
  fixtureReviewSaveFails=false;
- reviewTopic='not-configured';await loadStory();check(!topicReviewMapped&&scenes.length===fixtureScenes.length&&document.getElementById('topicReviewNotice').textContent.includes('not been configured'),'Unmapped topic pretended to have a scene');
+ reviewTopic='not-configured';await loadStory();check(!topicReviewMapped&&scenes.length===fixtureScenes.length&&document.getElementById('topicReviewNotice').textContent.includes('Review the full lesson'),'Unmapped topic pretended to have a scene');
  getCurrentScene().learningHelp={explanation:'Simple explanation <img src=x>',vocabulary:[{term:'Evidence',definition:'Information supporting an idea.'}],example:'A helpful example.',guidingQuestion:'What do the clues show?'};
  resetStoryAiExplanation();check(!storyAiExplainButton.hidden&&!storyAiExplainButton.disabled,'Authored help not available');storyAiExplainButton.click();check(!storyAiExplainResponse.hidden&&storyAiExplainResponse.textContent.includes('What do the clues show?')&&!storyAiExplainResponse.querySelector('img'),'Help unsafe or incomplete');storyAiExplainButton.click();check(storyAiExplainResponse.hidden,'Help does not toggle');delete getCurrentScene().learningHelp;resetStoryAiExplanation();check(storyAiExplainButton.hidden,'Missing help leaves broken button');
  reviewTopic='';scenes=${JSON.stringify(require('../data/archaeology-pilot-migration.json').writes.filter(w=>w.path.startsWith('storyScenes/')&&w.fields.missionId).map(w=>({id:w.path.split('/')[1],...w.fields})))};
@@ -181,7 +141,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
   }
   check(['storyDiscovery','storyKeyTerm','historicalInsight'].every(id=>document.getElementById(id)),'Supporting lesson notes lost after a scene change');
   [...storyExploreChoices.querySelectorAll('button')].forEach(button=>button.click());await tick();
-  check(document.querySelector('.lesson-step-count').textContent.includes('Read the story'),'Archaeology activity label missing');
+  check(/^Page 1 of [1-9]/.test(document.querySelector('.lesson-step-count').textContent),'Archaeology activity label missing');
  }
  const hostile='<img data-attack src=x onerror="window.storyAttack=1"><svg data-attack onload="window.storyAttack=1"></svg>',hostileId='chapter"&mission=forged#'+hostile;
  const longText=Array.from({length:20},(_,i)=>'Sentence '+i+' keeps every original word for this history lesson.').join(' ');
@@ -239,5 +199,5 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
 `;
 html=html.replace('</head>','<style>'+style+'</style></head>').replace('</body>','<output id="result">RUNNING</output><script type="module">'+script+'</script></body>');
 const file=path.join(temp,'story.html');fs.writeFileSync(file,html);
-const result=spawnSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--window-size=390,844','--user-data-dir='+path.join(temp,'browser'),'--dump-dom','--virtual-time-budget=4000','file:///'+file.replaceAll('\\','/')+'?chapter=c1&mission=m1'],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024,windowsHide:true});
+const result=spawnSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check',process.argv.includes('--mobile')?'--window-size=390,844':'--window-size=1366,900','--user-data-dir='+path.join(temp,'browser'),'--dump-dom','--virtual-time-budget=4000','file:///'+file.replaceAll('\\','/')+'?chapter=c1&mission=m1'],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024,windowsHide:true});
 if(result.error)throw result.error;const match=result.stdout.match(/<output id="result">([^<]+)<\/output>/);console.log(match?.[1]||'FAIL: no browser result');process.exitCode=match?.[1].startsWith('PASS:')?0:1;

@@ -1,12 +1,13 @@
 import {mountAdministration} from './admin-administration-view.js';
-import {mountSubscriptions} from './admin-subscriptions-view.js';
-import {firebaseEnvironment} from './firebase-environment.js';
+import {mountSubscriptions} from './admin-subscriptions-view.js?v=ledger11';
+import {mountOperations} from './admin-operations.js';
+import {mountDecisionArchive} from './admin-decision-archive.js?v=1';
 import {decisionAccessSummary,describeAdminDecision,mountDecisionRecords} from './admin-decision-view.js';
 import {appConfirm} from './app-dialog.js';
 import {auth} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
-import {loadAdminAccounts,loadAdminAccount,loadAdminHistory,moderateAccount,moderationDetails,loadAdminDecisionDetails,loadAdminRecentDecisions,loadSubmittedTeacherApplications,loadAdminOverview,watchAdminAccountHistory,watchAdminRecentDecisions,watchAdminApplicationQueue} from './admin-accounts.js?v=20261214-teacher-suffix';
-import {loadTeacherReviewSnapshot,mountTeacherReview} from './teacher-review-panel.js?v=20261214-teacher-suffix';
+import {loadAdminAccounts,loadAdminAccount,loadAdminHistory,moderateAccount,moderationDetails,loadAdminDecisionDetails,loadDecisionArchive,watchDecisionArchive,resolveArchiveDetails,loadSubmittedTeacherApplications,loadAdminOverview,watchAdminAccountHistory,watchAdminRecentDecisions,watchAdminApplicationQueue} from './admin-accounts.js?v=archive1';
+import {loadTeacherReviewSnapshot,mountTeacherReview} from './teacher-review-panel.js?v=review-10';
 import {approvedTeacherName,registeredTeacherName} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 const $=id=>document.getElementById(id);
 const adminRoutes={overview:'admin-dashboard.html',applications:'admin-applications.html',accounts:'admin-accounts.html',subscriptions:'admin-subscriptions.html',records:'admin-decisions.html',environment:'admin-administration.html'};
@@ -35,20 +36,42 @@ let directoryRequest=0;
 let liveApplicationQueue=null;
 let applicationQueue=false;
 let applicationGroup='review';
-const applicationGroupLabels={ready:'Ready to review',email:'Waiting for email confirmation',activation:'Ready to activate',review:'Awaiting review',revision:'Changes requested',reviewed:'Reviewed',awaiting:'Not submitted'};
+const applicationGroupLabels={
+    review:'Pending review', ready:'Ready to review', activation:'Awaiting activation',
+    email:'Email unverified', revision:'Needs revision', awaiting:'Incomplete', reviewed:'Reviewed'
+};
 const applicationGroupDescriptions={
-    awaiting:'These teachers still need to submit their application.', review:'Includes submissions ready for review and those waiting for email confirmation.',
-    ready:'These teachers have verified their email. Review the qualifications and choose an outcome.',
-    email:'You can review the details now. The teacher must verify their email before you can approve them.',
-    activation:'These teachers are approved and still need classroom access.',
-    revision:'These teachers have been asked to update and resubmit their application.', reviewed:'Applications with a saved approval or decline.'
+    review:'Includes applications ready to review and those waiting for email verification.',
+    ready:'These teachers have confirmed their email. Select Review to check their credentials.',
+    email:'Approval is on hold until the teacher confirms their email.',
+    activation:'These teachers are approved but still need classroom access.',
+    revision:'These teachers need to update and resubmit their applications.',
+    reviewed:'Select a teacher to see the approval or decline decision.',
+    awaiting:'These teachers have not submitted an application yet.'
 };
 const applicationLabels={submitted:'Pending review',needs_changes:'For revision',approved:'Approved qualifications',declined:'Declined'};
+const applicationStatusIcons={
+    ready:'M9 4H5v17h14V4h-4M9 2h6v5H9zM8 13l3 3 5-6',
+    email:'M3 5h18v14H3zM3 6l9 7 9-7',
+    activation:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 14v3',
+    approved:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12l3 3 5-6',
+    declined:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M9 9l6 6m0-6-6 6',
+    needs_changes:'m4 16 12-12 4 4-12 12H4zM13 7l4 4',
+    waiting:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7v5l3 2'
+};
 const applicationStage=$('adminApplicationStage');
 const applicationTabs=applicationStage?null:document.createElement('div');
 let awaitingSubmissionLink;
 
 function updateApplicationRoute(accountId){
+    if(adminPage==='accounts'){
+        const url=new URL(location.href);
+        for(const [key,id] of [['role','accountRole'],['status','accountStatusFilter']])url.searchParams.set(key,$(id).value);
+        if(accountId)url.searchParams.set('account',accountId);
+        else{url.searchParams.delete('account');url.searchParams.delete('action');url.hash='';}
+        window.history.replaceState(window.history.state,'',url);
+        return;
+    }
     if(!applicationStage)return;
     const url=new URL(location.href);
     url.searchParams.set('category',applicationGroup);
@@ -64,7 +87,7 @@ async function applyApplicationStage(group){
     }
     applicationGroup=group;
     updateApplicationRoute();
-    $('adminAccountSearch').value='';
+    if(!applicationStage)$('adminAccountSearch').value='';
     cursors=[null];
     task(()=>accounts(),'','Loading applications…');
 }
@@ -72,8 +95,9 @@ async function applyApplicationStage(group){
 if(applicationStage){
     text('option',applicationGroupLabels.review,applicationStage).value='review';
     for(const [label,groups] of [
-        ['Needs an admin action',['ready','activation']],
-        ['Waiting or completed',['email','revision','awaiting','reviewed']]
+        ['Your next steps',['ready','activation']],
+        ['Waiting for the teacher',['email','revision','awaiting']],
+        ['Completed reviews',['reviewed']]
     ]){
         const section=text('optgroup','',applicationStage);
         section.label=label;
@@ -114,22 +138,21 @@ const workflowHelp=text('section','',null,'admin-workflow-purpose');
 workflowHelp.hidden=true;
 workflowHelp.setAttribute('aria-labelledby','adminWorkflowTitle');
 const workflowTitle=text('h1','Teacher Applications',workflowHelp);workflowTitle.id='adminWorkflowTitle';workflowTitle.tabIndex=-1;
-let workflowGuide=workflowHelp;
 if(applicationStage){
     const introduction=text('div','',workflowHelp,'admin-application-intro');
     introduction.append(workflowTitle);
-    text('p','Review qualifications first. Grant classroom access after approval.',introduction);
-    workflowGuide=text('details','',workflowHelp,'admin-review-guide');
-    text('summary','How reviews work',workflowGuide);
-}
-const workflowSteps=text('ol','',workflowGuide,'admin-review-flow');
-for(const [title,copy] of [
-    ['Review qualifications','Check the submitted details and record your decision.'],
-    ['Activate classroom access','If access is still pending after approval, open Ready to activate.']
-]){
-    const step=text('li','',workflowSteps);
-    text('strong',title,step);
-    text('span',copy,step);
+    text('p','Review teaching credentials and decide who can access classroom tools.',introduction);
+}else{
+    const workflowSteps=text('ol','',workflowHelp,'admin-review-flow');
+    for(const [title,copy] of [
+        ['Check the application','Compare the teacher’s details with their evidence. Approval requires a confirmed email.'],
+        ['Record a decision','Approve, request changes, or decline. Approving a pending account also activates access.'],
+    ['Check exceptions','Use Awaiting activation only if an approved account is still pending. Suspended accounts stay inactive.']
+    ]){
+        const step=text('li','',workflowSteps);
+        text('strong',title,step);
+        text('span',copy,step);
+    }
 }
 $('adminAccountModes').after(workflowHelp);
 $('accountStatusFilter').querySelector('option[value=pending]').textContent='Pending access';
@@ -138,7 +161,7 @@ let detailBaseline={};
 let pendingAccountDecision=null;
 let savedAccountUid=null;
 let staleAccountUid=null;
-const viewCopy={overview:['Admin Dashboard','See what needs your attention and check your recent decisions.'],applications:['Teacher Applications','Review teacher qualifications and grant classroom access after approval.'],accounts:['User Accounts','Find a student or teacher, check their history, or change their access.'],subscriptions:['Manage Subscriptions','Track Teacher Lakbay Plus test payments and manage complimentary access.'],records:['Decision Records','Your saved decisions, newest first.'],environment:['Admin Tools','Check an unfinished decision or see what you can manage here.']};
+const viewCopy={overview:['Admin Dashboard','See what needs your attention and check your recent decisions.'],applications:['Teacher Applications','Review teacher qualifications and grant classroom access after approval.'],accounts:['User Accounts','Find a student or teacher, check their history, or change their access.'],subscriptions:['Manage Subscriptions','Track Plus access, expiration dates and payments.'],records:['Decision Records','Your saved decisions, newest first.'],environment:['Admin Tools','Manage announcements and site access.']};
 const viewMessages={};
 const adminStatus = $('adminStatus');
 const adminStatusHome = document.createComment('Page status position');
@@ -152,17 +175,18 @@ function setupAccountDirectory(){
  const toolbar=text('section','',null,'admin-account-toolbar');toolbar.setAttribute('aria-label','Search and filter accounts');
  const form=$('accountFilters');
  $('accountRole').closest('label').hidden=true;
- form.querySelector('button[type="submit"]').textContent='Apply status';
- form.append($('adminResetFilters'));
+ form.querySelector('button[type="submit"]').remove();
+ $('adminSearchScope').textContent='Search by name, email or username on this page.';
  const filterHeading=text('div','',toolbar,'admin-account-filter-heading');
  text('h2','Find an account',filterHeading);
- filterHeading.append(tabs);
+ filterHeading.append(tabs,$('adminResetFilters'));
  const filterFields=text('div','',toolbar,'admin-account-filter-fields');
  filterFields.append($('adminAccountSearch').parentElement,form);
- $('adminAccountsView').before(toolbar);
+
  toolbar.append($('adminSearchScope'),$('adminSearchStatus'));
+ $('adminDirectory').prepend(toolbar);
  $('adminAccountSearch').placeholder='Email, name, or username';
- const headings=text('div','',null,'admin-account-columns');headings.setAttribute('aria-hidden','true');for(const label of ['Account','Role','Status','Created','View'])text('span',label,headings);$('adminAccounts').before(headings);
+ const headings=text('div','',null,'admin-account-columns');headings.setAttribute('aria-hidden','true');for(const label of ['Account','Role','Access','Created','Open'])text('span',label,headings);$('adminAccounts').before(headings);
  const listTitle=text('div','',null,'admin-account-list-title');text('h2','Account results',listTitle);const loaded=text('span','',listTitle);loaded.id='adminDirectoryCount';headings.before(listTitle);
  const noMatches=text('div','',null,'admin-account-no-matches');noMatches.id='adminAccountNoMatches';noMatches.hidden=true;text('strong','No matches on this page',noMatches);text('p','Try a different search or check the next page if available.',noMatches);$('adminAccounts').after(noMatches);
  const heading=$('adminAccountDetail').querySelector('header');const panelTitle=text('h2','Account Details',null,'admin-account-detail-title');heading.before(panelTitle);const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML='<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>';panelTitle.prepend(icon);
@@ -176,7 +200,8 @@ function setupAccountDirectory(){
 
 }
 setupAccountDirectory();
-if(adminPage==='environment')mountAdministration($('adminEnvironment'),{environment:firebaseEnvironment});
+let stopOperations;
+if(adminPage==='environment')mountAdministration($('adminEnvironment'));
 const subscriptions=adminPage==='subscriptions'?mountSubscriptions($('adminSubscriptions')):null;
 async function showAdminView(view,focus=false,accountId=null,action=null){
     if(!viewCopy[view])view='overview';
@@ -186,12 +211,12 @@ async function showAdminView(view,focus=false,accountId=null,action=null){
     $('adminOverview').hidden=view!=='overview';$('adminAccountsView').hidden=!['accounts','applications'].includes(view);$('adminEnvironment').hidden=view!=='environment';
     $('adminDecisionRecords').hidden=view!=='records';
     $('adminAccountsView').dataset.workspace=view==='applications'?'applications':'accounts';
-    $('adminAccountSearch').placeholder=view==='applications'?'Search email or name':'Email, name, or username';
+    $('adminAccountSearch').placeholder=view==='applications'?'Teacher name or email':'Email, name, or username';
     $('adminSelectionTitle').textContent=view==='applications'?'Select a teacher to review':'Select an account to begin';
     const emptyCopy=$('adminSelectionEmpty').querySelector('p');if(emptyCopy)emptyCopy.textContent=view==='applications'?'Select a teacher from the list to see the application and its next step.':'Select a student or teacher to view their access and decision history.';
     $('adminAccountModes').hidden=true;workflowHelp.hidden=view!=='applications';
     $('adminViewHeading').textContent=viewCopy[view][0];$('adminPageTitle').textContent=view==='overview'?'Dashboard':viewCopy[view][0];$('adminViewDescription').textContent=viewCopy[view][1];
-    const refreshLabel={overview:'Refresh dashboard data',accounts:'Refresh account list',subscriptions:'Refresh subscriptions',records:'Refresh decision records'}[view]||'Refresh';
+    const refreshLabel={overview:'Refresh dashboard data',applications:'Refresh application list',accounts:'Refresh account list',subscriptions:'Refresh subscriptions',records:'Refresh decision records'}[view]||'Refresh';
     $('loadAdminOverview').setAttribute('aria-label',refreshLabel);
     $('loadAdminOverview').title=refreshLabel;
     document.querySelectorAll('.admin-navigation [data-teacher-tab]').forEach(link=>{const active=link.dataset.teacherTab===view;link.setAttribute('aria-pressed',String(active));if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
@@ -199,17 +224,34 @@ async function showAdminView(view,focus=false,accountId=null,action=null){
     if(focus)(view==='overview'?$('adminWelcomeHeading'):view==='applications'?workflowTitle:$('adminViewHeading')).focus({preventScroll:true});
 }
 function syncDirectoryReset(term) {
-    $('adminResetFilters').hidden=!term && $('accountRole').value==='all' && $('accountStatusFilter').value==='all';
+    $('adminResetFilters').hidden=!term;
 }
 function filterAccountPage(){
-    const term=$('adminAccountSearch').value.trim().toLocaleLowerCase();let matches=0,total=0;
-    $('adminAccounts').querySelectorAll('button[data-user-id]').forEach(button=>{total++;button.hidden=!!term&&!(button.dataset.searchValue||button.textContent).toLocaleLowerCase().includes(term);if(!button.hidden)matches++;});
+    const normalize=value=>value.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+    const term=$('adminAccountSearch').value.trim().toLocaleLowerCase();
+    const words=applicationStage||adminPage==='accounts'?normalize(term).split(/[\s,]+/).filter(Boolean):[];
+    let matches=0,total=0;
+    $('adminAccounts').querySelectorAll('button[data-user-id]').forEach(button=>{
+        total++;
+        const value=button.dataset.searchValue||button.textContent;
+        if(applicationStage||adminPage==='accounts'){
+            const searchable=normalize(value);
+            button.hidden=!words.every(word=>searchable.includes(word));
+        }else button.hidden=!!term&&!value.toLocaleLowerCase().includes(term);
+        if(!button.hidden)matches++;
+    });
     $('adminSearchStatus').textContent=term?`${matches} of ${total} ${applicationQueue?'teachers':'accounts'} on this page match.`:'';
+    if(applicationStage){
+        $('applicationNoMatches').hidden=!term||!total||matches>0;
+        $('adminApplicationCount').textContent=term?matches+' of '+total+' on this page':total+' on this page';
+        $('applicationNoMatches').textContent=hasNext?'No matches on this page. Choose Next to keep searching, or clear your search.':'No matches on this page. Try a different name, email or application stage.';
+        $('adminSearchStatus').textContent=term&&total?matches+' of '+total+' matching on this page.':'';
+    }
     const filteredAccounts = adminPage==='accounts' && !applicationQueue;
-    if($('adminDirectoryCount')){$('adminDirectoryCount').textContent=term?matches+' of '+total+' match':total+' loaded on this page';$('adminAccountNoMatches').hidden=!term||!total||matches>0;const title=document.querySelector('.admin-account-list-title h2');title.textContent=$('accountRole').value==='teacher'?'Teacher accounts':$('accountRole').value==='student'?'Student accounts':'All accounts';}
+    if($('adminDirectoryCount')){$('adminDirectoryCount').textContent=term?matches+' of '+total+' match':total+' on this page';$('adminAccountNoMatches').hidden=!term||!total||matches>0;const title=document.querySelector('.admin-account-list-title h2');title.textContent=$('accountRole').value==='teacher'?'Teacher accounts':$('accountRole').value==='student'?'Student accounts':'All accounts';}
     if(filteredAccounts) syncDirectoryReset(term);
     else $('adminResetFilters').hidden=applicationQueue ? !term : matches>0;
-    $('adminResetFilters').textContent=applicationQueue?'Clear search':'Clear search & filters';
+    $('adminResetFilters').textContent=applicationStage?'Clear':(applicationQueue||adminPage==='accounts')?'Clear search':'Clear search & filters';
 }
 $('adminAccountSearch').addEventListener('input',filterAccountPage);
 $('adminResetFilters').addEventListener('click',async ()=>{
@@ -217,13 +259,12 @@ $('adminResetFilters').addEventListener('click',async ()=>{
     const search=$('adminAccountSearch');
     search.value='';
     search.focus();
-    if(applicationQueue){filterAccountPage();return;}
-    const directory=adminPage==='accounts';
-    $('accountRole').value=directory?'all':'teacher';
-    $('accountStatusFilter').value=directory?'all':'active';
+    if(applicationQueue||adminPage==='accounts'){filterAccountPage();return;}
+    $('accountRole').value='teacher';
+    $('accountStatusFilter').value='active';
     (await showAdminView('accounts'));
     cursors=[null];
-    task(()=>accounts(),directory?'Filters cleared. Showing all account roles and statuses.':'Filters cleared. Showing active teacher accounts.','Loading accounts…');
+    task(()=>accounts(),'Filters cleared. Showing active teacher accounts.','Loading accounts…');
 });
 $('adminApplicationsMode').addEventListener('click',()=>$('reviewSubmittedApplications').click());
 $('adminExistingMode').addEventListener('click',()=>$('accountFilters').requestSubmit());
@@ -265,6 +306,7 @@ async function canLeaveDetail(){
 window.addEventListener('beforeunload',event=>{if(hasUnsavedDecision()||busy||moderationConfirmationPending||pendingAccountDecision||['saving','unconfirmed'].includes(qualificationDecisionState())){event.preventDefault();event.returnValue='';}});
 function text(tag,value,parent,className) {const el=document.createElement(tag);el.textContent=value;if(className)el.className=className;parent?.append(el);return el;}
 function accountContact(account){
+    if(adminPage==='accounts'&&account.role==='student'&&account.username)return '@'+account.username;
     if(account.email)return account.email;
     return (account.role === 'student' && account.username) || 'Email unavailable';
 }
@@ -295,7 +337,8 @@ function message(value,error=false,view=document.body.dataset.adminView||'overvi
 }
 function date(value){try{return new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'}).format(value.toDate());}catch{return'Date unavailable';}}
 function clearDetail(){
-    $('adminTeacherPlan')?.remove();
+    $('adminStudentOverview')?.remove();
+    if($('deleteAccountPanel')){$('deleteAccountPanel').hidden=true;$('deleteAccountForm').reset();}
     stopHistoryWatch?.();stopHistoryWatch=null;historyPaged=false;historyCursor=null;historyNext=false;
     staleAccountUid=null;
     $('adminApplicationBack')?.remove();if(applicationStage){$('adminPageTitle').textContent='Teacher Applications';delete activationPanel.dataset.fromApplication;activationPanel.open=false;$('newAccountStatus').closest('label').hidden=false;}
@@ -373,7 +416,25 @@ async function accounts(clear=true, pageCursors=null) {
     if(clear&&!pageCursors){
         if(clear)clearDetail();
         list.replaceChildren();
-        if(applicationStage)$('adminApplicationCount').textContent='';
+        if(adminPage==='accounts'){
+            hasNext=false;nextCursor=null;applicantPagination.hidden=true;
+            $('adminDirectoryCount').textContent='Loading…';
+            $('adminAccountNoMatches').hidden=true;
+            $('adminSearchStatus').textContent='';
+            document.querySelectorAll('[data-account-role]').forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.accountRole===$('accountRole').value)));
+            syncDirectoryReset($('adminAccountSearch').value.trim());
+        }
+        if(applicationStage){
+            applicationStage.value=applicationGroup;
+            $('accountListTitle').textContent='Applications';
+            $('accountListContext').textContent=applicationGroupDescriptions[applicationGroup];
+            $('adminApplicationCount').textContent='';
+            $('adminSearchStatus').textContent='';
+            $('applicationNoMatches').hidden=true;
+            $('adminResetFilters').hidden=!$('adminAccountSearch').value.trim();
+            applicantPagination.hidden=true;
+            hasNext=false;nextCursor=null;
+        }
         if(applicationQueue){
             $('adminDirectory').querySelectorAll('.admin-applicant-tab-count').forEach(count=>count.remove());
             text('p','Loading teacher requests...',list,'admin-applicant-list-state');
@@ -386,7 +447,12 @@ async function accounts(clear=true, pageCursors=null) {
     }
     list.setAttribute('aria-busy','true');
     try{result=applicationQueue?await loadSubmittedTeacherApplications(cursor,applicationGroup):await loadAdminAccounts({role:$('accountRole').value,status:$('accountStatusFilter').value,cursor});}
-    catch(error){if(generation===epoch&&request===directoryRequest&&applicationQueue&&clear&&!pageCursors){list.replaceChildren();text('p','Unable to load teacher requests. Use Retry to try again.',list,'admin-applicant-list-state');const retry=text('button','Retry loading applications',list,'secondary');retry.type='button';retry.addEventListener('click',()=>task(()=>accounts(),'','Retrying teacher requests...'));}throw error;}
+    catch(error){
+        if(generation===epoch&&request===directoryRequest&&adminPage==='accounts'&&clear&&!pageCursors){
+            $('adminDirectoryCount').textContent='Unavailable';
+            text('p','Accounts could not load. Use Refresh to try again.',list,'teacher-note');
+        }
+        if(generation===epoch&&request===directoryRequest&&applicationQueue&&clear&&!pageCursors){list.replaceChildren();text('p','Unable to load teacher requests. Use Retry to try again.',list,'admin-applicant-list-state');const retry=text('button','Retry loading applications',list,'secondary');retry.type='button';retry.addEventListener('click',()=>task(()=>accounts(),'','Retrying teacher requests...'));}throw error;}
     finally{if(generation===epoch&&request===directoryRequest)list.setAttribute('aria-busy','false');}
     if(generation!==epoch||request!==directoryRequest)return;
     if(pageCursors){
@@ -401,11 +467,16 @@ async function accounts(clear=true, pageCursors=null) {
     const focusedAccount=list.contains(document.activeElement)?document.activeElement.dataset.userId:null;
     list.replaceChildren();
     hasNext=result.hasNext;nextCursor=result.cursor;
+    if(adminPage==='accounts'){
+        applicantPagination.hidden=cursors.length===1&&!hasNext;
+        if(!selected && !new URL(location.href).searchParams.has('account'))updateApplicationRoute();
+    }
     $('accountListTitle').textContent=applicationQueue?'Application queue':'Accounts';
     refreshApplications.hidden=!applicationQueue;
     if(applicationStage){
         applicationStage.value=applicationGroup;
-        $('adminApplicationCount').textContent=result.rows.length+' on this page';
+        $('accountListTitle').textContent='Applications';
+        applicantPagination.hidden=cursors.length===1&&!hasNext;
     }else{
         awaitingSubmissionLink.hidden=!applicationQueue;
         applicationTabs.hidden=!applicationQueue;
@@ -419,46 +490,75 @@ async function accounts(clear=true, pageCursors=null) {
             }
         }
     }
-    $('adminSearchScope').textContent=applicationStage?'Search matches only the applications on this page.':applicationQueue?(applicationGroup==='awaiting'?'Search this scanned page by name or email. Choose Next to check more accounts.':'Change the category or page to see other applications.'):'Search the accounts on this page. Apply role and status filters to change which accounts load.';
+    $('adminSearchScope').textContent=applicationStage?'Search by name or email on the current page.':applicationQueue?(applicationGroup==='awaiting'?'Search this scanned page by name or email. Choose Next to check more accounts.':'Change the category or page to see other applications.'):'Search the accounts on this page. Apply role and status filters to change which accounts load.';
     $('accountListContext').textContent=applicationQueue?applicationGroupDescriptions[applicationGroup]:'Select an account to review its access and recorded decisions.';
     $('accountPage').textContent=(applicationQueue?applicationGroupLabels[applicationGroup]+' · ':'')+'Page '+cursors.length;
     $('reviewSubmittedApplications').setAttribute('aria-pressed',String(applicationQueue));
     $('adminApplicationsMode').setAttribute('aria-pressed',String(applicationQueue));$('adminExistingMode').setAttribute('aria-pressed',String(!applicationQueue));
     $('adminAccountsView').dataset.mode=applicationQueue?'applications':'accounts';
-    if(!result.rows.length)text('p',applicationQueue?(hasNext?'No teachers in this category on this page. Choose Next to check more accounts.':'No teachers in this category on this page.'):'No accounts match these filters. Try another status or reset the filters.',$('adminAccounts'),'admin-applicant-list-state');
-    for(const account of result.rows) {
+    if(applicationStage&&!result.rows.length){
+        const empty=text('div','',list,'admin-applicant-list-state');
+        const labels={review:'No applications awaiting review',ready:'No applications ready for review',email:'No pending email confirmations',activation:'No accounts waiting for activation',revision:'No changes requested',reviewed:'No decisions yet',awaiting:'No unfinished applications'};
+        text('strong',hasNext||cursors.length>1?'No matching teachers on this page':labels[applicationGroup],empty);
+        text('p',hasNext?'Choose Next to check more teachers.':cursors.length>1?'Choose Previous to return to earlier results.':'Choose another stage or refresh the list to check for updates.',empty);
+    }else if(!result.rows.length)text('p',applicationQueue?(hasNext?'No teachers in this category on this page. Choose Next to check more accounts.':'No teachers in this category on this page.'):'No accounts match these filters. Try another role or status.',$('adminAccounts'),'admin-applicant-list-state');
+    const pageRows=applicationStage&&applicationGroup==='review'
+        ?[...result.rows].sort((a,b)=>Number(b.emailVerified===true)-Number(a.emailVerified===true))
+        :result.rows;
+    for(const account of pageRows) {
         const teacher=applicationQueue||account.role==='teacher';
         const displayName=applicationQueue&&account.status==='approved'&&account.legalName?approvedTeacherName(account):
             (teacher?registeredTeacherName(account):[account.firstName,account.middleName,account.lastName,account.nameSuffix].filter(Boolean).join(' '))||'Unnamed account';
         const contact=accountContact(account);
-        const emailFirst=teacher&&Boolean(account.email);
+        const emailFirst=!applicationStage&&adminPage!=='accounts'&&teacher&&Boolean(account.email);
         const primary=emailFirst?contact:displayName,secondary=emailFirst&&!applicationQueue?'Teacher account':emailFirst?displayName:contact;
         const button=text('button','',$('adminAccounts'),'secondary');text('strong',primary,button,'admin-applicant-name');
         if(applicationQueue||adminPage==='accounts'){const initials=displayName.split(/\s+/).filter(Boolean).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();const avatar=text('span',initials,button,'admin-list-avatar');avatar.setAttribute('aria-hidden','true');}
         button.type='button';button.setAttribute('aria-pressed',String(selected?.id===account.id));button.setAttribute('aria-controls','adminAccountDetail');
-        button.dataset.userId=account.id;button.dataset.searchValue=[contact,displayName].join(' ');
-        text('small',secondary,button,applicationStage?'admin-applicant-contact':undefined);
+        button.dataset.userId=account.id;button.dataset.searchValue=[contact,displayName,account.username,account.email].filter(Boolean).join(' ');
+        text('small',adminPage==='accounts'&&!teacher&&account.username?'@'+account.username:secondary,button,applicationStage?'admin-applicant-contact':undefined);
         let stageLabel=account.applicationStage||applicationLabels[account.status]||'Application status unavailable';
-        let rowAction='View application';
+        let rowAction='View';
         let stageTone=account.status;
         if(applicationQueue&&applicationStage){
             if(account.status==='submitted'){
                 const ready=account.emailVerified===true;
-                stageLabel=ready?'Ready to review':'Email confirmation pending';
-                rowAction=ready?'Review':'View application';
+                stageLabel=applicationGroupLabels[ready?'ready':'email'];
+                rowAction=ready?'Review':'View';
                 stageTone=ready?'ready':'email';
             }else if(applicationGroup==='activation'){
-                stageLabel='Access pending';
-                rowAction='Review activation';
+                stageLabel=applicationGroupLabels.activation;
+                rowAction='Check access';
                 stageTone='activation';
-            }else if(applicationGroup==='reviewed')rowAction='View decision';
+            }else if(applicationGroup==='reviewed'){stageLabel=account.status==='approved'?'Approved':'Declined';rowAction='View decision';}
+            else if(applicationGroup==='revision')stageLabel=applicationGroupLabels.revision;
+            else if(applicationGroup==='awaiting'){stageLabel=account.status==='draft'?'Draft':'Not submitted';rowAction='View status';}
         }
         const badge=text('small',applicationQueue?stageLabel:`${account.role==='teacher'?'Teacher':'Student'} · ${account.status==='pending'?'Pending access':account.status==='inactive'?'Inactive':'Active'}`,button,'admin-status-label');badge.dataset.status=stageTone;
-        if(applicationStage)text('span',rowAction,button,'admin-applicant-open');
+        if(applicationStage){
+            button.dataset.stage=stageTone;
+            const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+            icon.setAttribute('viewBox','0 0 24 24');
+            icon.setAttribute('aria-hidden','true');
+            const path=document.createElementNS(icon.namespaceURI,'path');
+            path.setAttribute('d',applicationStatusIcons[stageTone]||applicationStatusIcons.waiting);
+            icon.append(path);
+            badge.prepend(icon);
+            const stamp=account.updatedAt?.toDate?.();
+            const valid=stamp instanceof Date&&Number.isFinite(stamp.getTime());
+            const updated=text(valid?'time':'span',valid?stamp.toLocaleDateString('en-PH',{dateStyle:'medium',timeZone:'Asia/Manila'}):'No date',button,'application-updated');
+            if(valid){
+                updated.dateTime=stamp.toISOString();
+                text('span',stamp.toLocaleTimeString('en-PH',{timeStyle:'short',timeZone:'Asia/Manila'})+' PH',updated,'application-clock');
+                updated.title=stamp.toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'})+' PH';
+            }
+            updated.setAttribute('aria-label',valid?'Last updated '+updated.title:'Update date unavailable');
+            text('span',rowAction,button,'admin-applicant-open');
+        }
         if(!applicationQueue&&adminPage==='accounts'){
-         badge.textContent=account.status==='pending'?'Pending':account.status==='inactive'?'Inactive':'Active';
+         badge.textContent=account.status==='pending'?'Pending':account.status==='active'?'Active':account.status==='inactive'?'Inactive':account.status==='deleting'?'Deleting':'Unknown';
          text('span',account.role==='teacher'?'Teacher':'Student',button,'admin-account-role');
-         text('span',account.createdAt?.toDate?new Intl.DateTimeFormat('en-PH',{dateStyle:'medium'}).format(account.createdAt.toDate()):'Not recorded',button,'admin-account-created');
+         text('span',account.createdAt?.toDate?new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeZone:'Asia/Manila'}).format(account.createdAt.toDate()):'Not recorded',button,'admin-account-created');
          const identity=text('span','',null,'admin-account-identity');const avatar=button.querySelector('.admin-list-avatar');const name=button.querySelector('.admin-applicant-name');const address=button.querySelector('small:not(.admin-status-label)');identity.append(avatar,name,address);button.prepend(identity);button.title=primary+' · '+secondary;
          const view=text('span','',button,'admin-account-view-icon');view.setAttribute('aria-hidden','true');view.innerHTML='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
         }
@@ -466,7 +566,7 @@ async function accounts(clear=true, pageCursors=null) {
     }
     document.querySelectorAll('[data-account-role]').forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.accountRole===$('accountRole').value)));
     filterAccountPage();
-    if(focusedAccount)[...list.querySelectorAll('button[data-user-id]')].find(button=>button.dataset.userId===focusedAccount)?.focus({preventScroll:true});
+    if(focusedAccount)[...list.querySelectorAll('button[data-user-id]:not([hidden])')].find(button=>button.dataset.userId===focusedAccount)?.focus({preventScroll:true});
     controls();
 }
 async function history(append=false) {
@@ -480,12 +580,27 @@ async function history(append=false) {
     if(append&&requestedHistoryRecord&&(!historyNext||result.rows.some(record=>record.id===requestedHistoryRecord)))revealAccountHistory(requestedHistoryRecord);
 }
 function renderAccountHistory(result,mode='replace'){
+    if($('accountLastDecision')&&mode!=='append'&&result.rows.length){
+        const latest=result.rows[0];
+        $('accountLastDecision').textContent=describeAdminDecision(latest).label+' · '+date(latest.createdAt)+' PH';
+    }
     const host=$('accountHistory');
+    const studentHistory=selected?.role==='student';
+    const heading=$('recordedDecisionsTitle');
+    heading.hidden=studentHistory;
+    heading.nextElementSibling.hidden=studentHistory;
+    $('moreAccountHistory').textContent=studentHistory?'Show older decisions':'Load More Decisions';
     const fragment=document.createDocumentFragment();
     const existing=new Set([...host.querySelectorAll('article')].map(row=>row.dataset.recordId));
     const newRows=[];
     if(mode!=='prepend'){historyCursor=result.cursor;historyNext=result.hasNext;}
-    if(mode==='replace'&&!result.rows.length)text('p','No decisions have been recorded for this account.',fragment,'teacher-note');
+    if(mode==='replace'&&!result.rows.length){
+        const empty=text('p','',fragment,'teacher-note');
+        if(studentHistory){
+            text('strong','No access changes yet',empty);
+            text('span','When an admin deactivates or restores this account, the date and reason will appear here.',empty);
+        }else empty.textContent='No decisions have been recorded for this account.';
+    }
     for(const item of result.rows) {
         if(mode!=='replace'&&existing.has(item.id))continue;
         const outcome=describeAdminDecision(item);
@@ -493,16 +608,26 @@ function renderAccountHistory(result,mode='replace'){
         newRows.push([item,row]);
         row.dataset.recordId=item.id;
         const header=text('div','',row,'admin-history-heading');
-        const title=text('h3',outcome.label,header);
+        const restored=studentHistory&&item.previousStatus==='inactive'&&item.status==='active';
+        const title=text('h3',restored?'Access restored':outcome.label,header);
         row.dataset.tone=outcome.tone;
         const time=text('time',date(item.createdAt)+' (PH)',header,'teacher-note');
         try{time.dateTime=item.createdAt.toDate().toISOString();}catch{}
         text('p',item.reason||'No reason was recorded.',row,'admin-history-reason');
-        text('p',decisionAccessSummary(item),row,'admin-history-access');
+        text('p',decisionAccessSummary(item),studentHistory?header:row,'admin-history-access');
         const audit=text('details','',row,'admin-history-audit');
-        text('summary','Full record',audit);
-        text('p','Administrator ID: '+(item.actorId||'Unavailable'),audit,'teacher-note');
-        text('p','Record ID: '+item.id,audit,'teacher-note');
+        text('summary',studentHistory?'Record details':'Full record',audit);
+        if(studentHistory){
+            const ids=text('dl','',audit,'history-identifiers');
+            for(const [label,value] of [['Administrator ID',item.actorId],['Record ID',item.id]]){
+                const field=text('div','',ids);
+                text('dt',label,field);
+                text('dd',value||'Unavailable',field);
+            }
+        }else{
+            text('p','Administrator ID: '+(item.actorId||'Unavailable'),audit,'teacher-note');
+            text('p','Record ID: '+item.id,audit,'teacher-note');
+        }
         if(item.identityVerified)text('p','Teacher identity verification confirmed.',audit,'teacher-note');
     }
     if(mode==='replace')host.replaceChildren(fragment);
@@ -578,14 +703,25 @@ function revealAccountHistory(recordId=null) {
     target.focus({preventScroll:true});
 }
 function mountReviewDossier(host){
- const layout=host.querySelector('.qualification-information-grid');if(!layout)return;
- const sections=[['qualifications','Qualifications',layout.querySelector('.qualification-facts-panel')],['documents','Documents',layout.querySelector('.qualification-documents-panel')],['history','History',layout.querySelector('.qualification-history-panel')]];
- const summary=layout.querySelector('.qualification-summary-panel');if(sections.some(item=>!item[2])||!summary)return;
- const desk=text('section','',null,'admin-review-dossier');const navigation=text('div','',desk,'admin-review-tabs');navigation.setAttribute('role','tablist');navigation.setAttribute('aria-label','Application review information');
- const content=text('div','',desk,'admin-review-tab-content');const readiness=text('aside','',null,'admin-review-readiness');readiness.setAttribute('aria-label','Submitted information checklist');readiness.append(summary);summary.querySelector('h4').lastChild.textContent='Review checklist';
- const buttons=[];const activate=index=>{sections.forEach((item,i)=>{const active=i===index;item[2].hidden=!active;buttons[i].setAttribute('aria-selected',String(active));buttons[i].tabIndex=active?0:-1;});};
- sections.forEach(([key,label,panel],index)=>{const button=text('button',label,navigation);button.type='button';button.id='review-tab-'+key+'-'+selected.id;button.dataset.reviewTab=key;button.setAttribute('role','tab');panel.id='review-pane-'+key+'-'+selected.id;button.setAttribute('aria-controls',panel.id);panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',button.id);panel.tabIndex=0;content.append(panel);buttons.push(button);button.addEventListener('click',()=>activate(index));button.addEventListener('keydown',event=>{let next=index;if(event.key==='ArrowRight')next=(index+1)%sections.length;else if(event.key==='ArrowLeft')next=(index+sections.length-1)%sections.length;else if(event.key==='Home')next=0;else if(event.key==='End')next=sections.length-1;else return;event.preventDefault();activate(next);buttons[next].focus();});});
- layout.replaceChildren(desk,readiness);layout.classList.add('admin-review-desk');activate(0);
+    const layout=host.querySelector('.qualification-information-grid');
+    const facts=layout?.querySelector('.qualification-facts-panel');
+    const documents=layout?.querySelector('.qualification-documents-panel');
+    const history=layout?.querySelector('.qualification-history-panel');
+    if(!facts||!documents||!history)return;
+    const records=document.createElement('details');
+    records.className='review-previous';
+    const count=history.querySelectorAll('.qualification-history-preview').length;
+    text('summary',count?'Recent decisions':'Decision history',records);
+    history.querySelector('h4')?.remove();
+    records.append(history);
+    layout.replaceChildren(facts,documents);
+    layout.classList.add('review-submission');
+    const profile=host.querySelector('.review-profile');
+    const flow=profile?.querySelector('.qualification-approval-flow');
+    if(flow){
+        profile.insertBefore(layout,flow);
+        if(count)profile.insertBefore(records,flow);
+    }else if(count)layout.after(records);
 }
 function revealAdminAccessForm(uid){
     if(selected?.id!==uid||selected.status!=='pending'||selected.role!=='teacher')return;
@@ -603,77 +739,218 @@ function revealAdminAccessForm(uid){
     activationPanel.open=true;
     (applicationStage?$('teacherIdentityVerified'):$('newAccountStatus')).focus();
 }
-async function mountTeacherPilot(account, approved) {
-    const generation=epoch, uid=account.id;
-    const planClient=await import('./teacher-plan-client.js').catch(()=>null);
-    if(!planClient||generation!==epoch||selected?.id!==uid)return;
-    const current=()=>generation===epoch&&selected?.id===uid;
-    const plan=await planClient.loadManagedTeacherPlan(uid).catch(()=>null);
-    if(!current()||!plan?.enabled||(!approved&&!plan.premium))return;
-
-    const panel=text('section','',null,'teacher-panel admin-account-review-context');
-    panel.id='adminTeacherPlan';
-    $('teacherQualificationReview').after(panel);
-    const heading=text('h3','Complimentary Teacher Lakbay Plus Pilot',panel);
-    if(location.hash==='#adminTeacherPlan'&&adminParameters.get('account')===uid){
-        heading.tabIndex=-1;
-        heading.focus({preventScroll:true});
-        panel.scrollIntoView({block:'start'});
+function renderAccountSummary(account,application){
+    $('adminAccessPanel').open=false;
+    $('adminHistoryPanel').open=false;
+    const teacher=account.role==='teacher';
+    $('adminDetailRole').textContent=teacher?'Teacher account':'Student account';
+    const heading=$('accountName').parentElement;
+    const avatar=heading.querySelector('.admin-detail-avatar')||text('span','',heading,'admin-detail-avatar');
+    avatar.setAttribute('aria-hidden','true');
+    avatar.classList.remove('has-avatar-portrait');
+    avatar.textContent=[account.firstName,account.lastName].filter(Boolean).map(value=>Array.from(value)[0]).join('').toUpperCase()||'–';
+    const metadata=$('adminAccountMetadata');
+    const panel=$('adminAccountDetail');
+    panel.classList.toggle('student-record',!teacher);
+    const previous=$('studentRecordDetails');
+    if(previous){previous.before(metadata);previous.remove();}
+    heading.querySelector('.student-number')?.remove();
+    metadata.replaceChildren();
+    function field(label,value){
+        const row=text('div','',metadata);
+        text('dt',label,row);
+        return text('dd',value||'Not recorded',row);
     }
-    const summary=text('p','',panel,'teacher-note');
-    const eligibility=approved&&account.status==='active';
-    const label=text('label','Pilot end date',panel);
-    const endDate=text('input','',label);
-    endDate.type='date';endDate.setAttribute('aria-describedby','adminTeacherPlanDateHelp');
-    const endHelp=text('p','Access lasts through this date in Philippine time. No payment is collected.',panel,'teacher-note');
-    endHelp.id='adminTeacherPlanDateHelp';
-    const actions=text('div','',panel,'teacher-actions');
-    const grant=text('button','Grant Pilot Access',actions);grant.type='button';
-    const end=text('button','End Pilot Access',actions,'secondary');end.type='button';
-    const feedback=text('p','',panel,'teacher-note');feedback.setAttribute('role','status');
-    let saved=plan, updating=false;
-    const manilaDate=ms=>new Date(ms+8*3600000).toISOString().slice(0,10);
-    endDate.min=manilaDate(Date.now());
-
-    function updateControls(resetDate=false){
-        const active=saved.premium&&saved.expiresAt>Date.now();
-        if(resetDate)endDate.value=active?manilaDate(saved.expiresAt):'';
-        summary.textContent=active?'Teacher Lakbay Plus pilot through '+new Intl.DateTimeFormat('en-PH',{dateStyle:'long',timeZone:'Asia/Manila'}).format(saved.expiresAt)+'.':'Teacher Lakbay Free';
-        label.hidden=endHelp.hidden=grant.hidden=!eligibility;
-        grant.textContent=active?'Update end date':'Grant Pilot Access';
-        end.hidden=!active;
-        endDate.disabled=grant.disabled=end.disabled=updating;
-    }
-
-    async function save(value){
-        if(updating||!current())return;
-        if(value!==null&&(!endDate.value||!endDate.reportValidity())){
-            feedback.textContent='Choose a valid pilot end date.';endDate.focus();return;
-        }
-        updating=true;updateControls();
-        try{
-            if(value===null&&!(await appConfirm('End the complimentary pilot now? The teacher’s existing classes and student progress will stay available.')))return;
-            if(!current())return;
-            feedback.textContent='Saving teacher plan…';
-            const result=await planClient.teacherPlanRequest({action:'setPilot',teacherId:uid,endDate:value,expectedRevision:saved.revision});
-            if(!current())return;
-            saved={...saved,revision:result.revision,premium:value!==null,expiresAt:value===null?0:Date.parse(`${value}T23:59:59.999+08:00`)};
-            updateControls(true);
-            feedback.textContent=value===null?'Complimentary access ended.':'Pilot access saved.';
-        }catch(error){
-            if(!current())return;
-            feedback.textContent=error.message||'The plan could not be saved.';
-            if(error.code==='functions/aborted'){
-                const latest=await planClient.loadManagedTeacherPlan(uid).catch(()=>null);
-                if(latest&&current()){saved=latest;updateControls(true);feedback.textContent='The latest plan is shown. Review it before saving again.';}
+    const when=value=>value?.toDate?date(value)+' PH':'Not recorded';
+    if(teacher){
+        const stages={approved:'Approved',submitted:'Awaiting review',needs_changes:'Changes requested',declined:'Declined',draft:'Draft'};
+        field('Teacher application',stages[application?.status]||'Not submitted');
+        field('Name at registration',registeredTeacherName(account));
+    }else{
+        const host=text('section','',null,'admin-student-overview');
+        host.id='adminStudentOverview';
+        host.setAttribute('aria-label','Student overview');
+        const record=text('details','',null,'student-record-details');
+        record.id='studentRecordDetails';
+        text('summary','Account information',record);
+        metadata.before(host,record);
+        record.append(metadata);
+        if(account.studentId)text('span','Student ID · '+account.studentId,heading,'student-number');
+        async function load(){
+            host.replaceChildren();
+            text('p','Loading student overview…',host,'teacher-note');
+            try{
+                const {loadStudentOverview}=await import('./admin-student-overview.js?v=student-2');
+                if(host.isConnected)await loadStudentOverview(account.id,host,avatar);
+            }catch{
+                if(!host.isConnected)return;
+                host.replaceChildren();
+                text('p','Student overview is unavailable. Account details are still accessible.',host,'teacher-note');
+                const retry=text('button','Try again',host,'secondary');
+                retry.type='button';
+                retry.addEventListener('click',load);
             }
-        }finally{
-            updating=false;if(current())updateControls();
+        }
+        void load();
+        const credential=(label,value)=>{
+            const cell=field(label,value);
+            if(!value)return;
+            cell.replaceChildren();
+            const code=text('code',value,cell);
+            const button=text('button','',cell,'secondary account-copy-id');
+            button.type='button';
+            button.setAttribute('aria-label','Copy '+label);
+            button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>';
+            const caption=text('span','Copy',button);
+            const feedback=text('span','',cell,'copy-feedback');
+            feedback.setAttribute('role','status');
+            let reset;
+            button.addEventListener('click',async()=>{
+                clearTimeout(reset);
+                caption.textContent='Copy';button.classList.remove('copied');
+                feedback.textContent='';feedback.classList.remove('copy-manual');
+                try{
+                    await navigator.clipboard.writeText(value);
+                    caption.textContent='Copied';
+                    feedback.textContent=label+' copied';
+                    button.classList.add('copied');
+                }catch{
+                    if(!code.isConnected)return;
+                    const range=document.createRange();
+                    range.selectNodeContents(code);
+                    const selection=window.getSelection();
+                    selection.removeAllRanges();selection.addRange(range);
+                    feedback.textContent='ID selected. Use your device’s Copy command.';
+                    feedback.classList.add('copy-manual');
+                }
+                reset=setTimeout(()=>{
+                    caption.textContent='Copy';button.classList.remove('copied');
+                    feedback.textContent='';feedback.classList.remove('copy-manual');
+                },3500);
+            });
+        };
+        field('Sign-in method',account.username?'Username':account.email?'Email':'');
+        credential('Student ID',account.studentId);
+        credential('Account ID',account.id);
+        field('Account created',when(account.createdAt));
+        field('Profile updated',when(account.updatedAt));
+        field('Latest decision','No decisions yet').id='accountLastDecision';
+        const icons=[
+            'M15 8a5 5 0 1 1-3 9L5 24H1v-4l7-7a5 5 0 0 1 7-5Z M16 12h.1',
+            'M3 5h18v14H3z M7 10h3m-3 4h9',
+            'M10 3 6 21M18 3l-4 18M3 9h18M2 15h18',
+            'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4',
+            'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
+            'M5 4h14v17H5z M9 2h6v4H9z M8 13l3 3 5-6'
+        ];
+        metadata.querySelectorAll('dt').forEach((label,index)=>{
+            const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+            icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+            icon.innerHTML='<path d="'+icons[index]+'"/>';label.prepend(icon);
+        });
+    }
+    if(teacher){
+        field('Account created',when(account.createdAt));
+        field('Profile updated',when(account.updatedAt));
+        field('Latest decision','No decisions yet').id='accountLastDecision';
+        const identifier=field('Account ID',account.id);
+        const copy=text('button','Copy ID',identifier,'secondary account-copy-id');
+        copy.type='button';
+        copy.setAttribute('aria-live','polite');
+        copy.addEventListener('click',async()=>{
+            try{await navigator.clipboard.writeText(account.id);copy.textContent='Copied';}
+            catch{copy.textContent='Select ID to copy';}
+        });
+    }
+    const labels={active:'Deactivate account',inactive:'Reactivate account',pending:'Review account access'};
+    const transition=$('studentAccessChange');
+    const reason=$('moderationReason');
+    const statusSelect=$('newAccountStatus');
+    const decisionLabel=statusSelect.closest('label');
+    const fixed=!teacher&&['active','inactive'].includes(account.status);
+    const suspending=account.status==='active';
+    decisionLabel.hidden=fixed;
+    transition.hidden=!fixed;
+    $('adminAccessPanel').querySelector('p.teacher-note').hidden=fixed;
+    const form=$('moderationForm');
+    if(form.contains(transition))form.before(transition);
+    const oldFooter=$('studentAccessFooter');
+    if(oldFooter){oldFooter.before($('saveAccountStatus'));oldFooter.remove();}
+    $('moderationLabel').textContent='Reason for this decision';
+    $('moderationHelp').textContent='This reason is saved in the administrator audit trail. Avoid unnecessary personal or sensitive details.';
+    $('studentReasonCount')?.remove();
+    reason.removeAttribute('aria-describedby');
+    reason.placeholder='Record the verification or account-management reason.';
+    if(fixed){
+        statusSelect.value=suspending?'inactive':'active';
+        transition.dataset.change=statusSelect.value;
+        form.prepend(transition);
+        const student=account.firstName||'This student';
+        $('studentAccessEffect').textContent=suspending
+            ?student+' will lose access to the student dashboard.'
+            :student+' will be able to sign in again.';
+        $('studentProgressNote').textContent=suspending
+            ?'Learning progress stays saved. You can restore access later.'
+            :'The student can continue from their saved progress.';
+        $('moderationLabel').textContent=suspending?'Reason for deactivation':'Reason for reactivation';
+        $('moderationHelp').textContent='Saved in decision history. Leave out sensitive details.';
+        reason.placeholder=suspending?'Explain why this student’s access should be paused.':'Explain why this student can sign in again.';
+        reason.setAttribute('aria-labelledby','moderationLabel');
+        const footer=text('div','',$('moderationForm'),'student-access-footer');
+        footer.id='studentAccessFooter';
+        text('span','You’ll confirm this change in the next step.',footer);
+        const cancel=text('button','Cancel',footer,'secondary');
+        cancel.type='button';
+        cancel.addEventListener('click',()=>{
+            reason.value='';
+            reason.dispatchEvent(new Event('input',{bubbles:true}));
+            $('adminAccessPanel').open=false;
+            $('accessDecisionTitle').focus();
+        });
+        footer.append($('saveAccountStatus'));
+        const count=text('span','',reason.closest('label'),'student-reason-count');
+        count.id='studentReasonCount';
+        reason.setAttribute('aria-describedby','moderationHelp '+count.id);
+        const updateCount=()=>{
+            const missing=5-reason.value.trim().length;
+            count.dataset.ready=String(missing<=0);
+            count.dataset.short=String(reason.value.length>0&&missing>0);
+            count.textContent=count.dataset.short==='true'
+                ?missing+' more character'+(missing===1?'':'s')+' needed'
+                :reason.value.length?reason.value.length+' / 500':'Min. 5 characters';
+        };
+        reason.oninput=updateCount;
+        updateCount();
+    }else reason.oninput=null;
+    const accessTitle=labels[account.status]||'Change account access';
+    const historyTitle=$('adminHistoryPanel').querySelector('summary');
+    $('accessDecisionTitle').textContent=accessTitle;
+    historyTitle.textContent='View decision history';
+    if(!teacher){
+        const accessHint=account.status==='active'?'Currently active · Manage student access':
+            account.status==='inactive'?'Currently inactive · Manage student access':'Review whether this student can sign in.';
+        const actions=[
+            [$('studentRecordDetails').querySelector('summary'),'Account information','Sign-in method, account IDs and important dates.','M3 5h18v14H3z M15 10h3m-3 4h3 M6 15q3-4 6 0 M11 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+            [$('accessDecisionTitle'),accessTitle,accessHint,'M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M9 11h6v5H9z M10 11V9a2 2 0 0 1 4 0v2'],
+            [historyTitle,'Decision history','Past access changes, dates and reasons.','M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 2']
+        ];
+        for(const [summary,title,hint,path] of actions){
+            summary.replaceChildren();
+            const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+            icon.setAttribute('viewBox','0 0 24 24');
+            icon.setAttribute('aria-hidden','true');
+            icon.innerHTML='<path d="'+path+'"/>';
+            summary.append(icon);
+            const copy=text('span','',summary,'student-action-copy');
+            text('strong',title,copy);
+            text('span',hint,copy);
+            text('span','',summary,'student-action-arrow').setAttribute('aria-hidden','true');
         }
     }
-    grant.addEventListener('click',()=>void save(endDate.value));
-    end.addEventListener('click',()=>void save(null));
-    updateControls(true);
+    for(const option of $('newAccountStatus').options){
+        option.disabled=option.value===account.status;
+        option.textContent=option.value==='active'?'Activate access':'Deactivate access';
+    }
 }
 
 async function openAccount(uid) {
@@ -682,20 +959,24 @@ async function openAccount(uid) {
         account,loadAdminHistory(uid),
         account.then(({profile})=>profile.role==='teacher'?loadTeacherReviewSnapshot(uid):null)
     ]);
-    if(generation!==epoch)return;clearDetail();savedAccountUid=null;selected=result.profile;
+    if(generation!==epoch)return;
+    if(result.profile.role==='deleted')throw Error('This account was deleted. Refresh the directory.');
+    clearDetail();savedAccountUid=null;selected=result.profile;
     $('adminAccountsView').classList.add('has-selection');
     document.querySelectorAll('#adminAccounts button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.userId===uid)));
     const application=reviewSnapshot?.data(),approved=application?.status==='approved';
     const displayName=approved?approvedTeacherName(application):
         (selected.role==='teacher'?registeredTeacherName(selected):[selected.firstName,selected.middleName,selected.lastName,selected.nameSuffix].filter(Boolean).join(' '))||'Unnamed account';
-    const emailFirst=selected.role==='teacher'&&Boolean(selected.email);
+    const emailFirst=adminPage!=='accounts'&&selected.role==='teacher'&&Boolean(selected.email);
     $('accountName').textContent=emailFirst?selected.email:displayName;
     $('accountEmail').textContent=emailFirst?(approved?'Approved name':'Name at registration')+' · '+displayName:accountContact(selected);
-    if($('adminAccountMetadata')){$('adminAccessPanel').open=false;$('adminHistoryPanel').open=false;$('adminDetailRole').textContent=selected.role==='teacher'?'Teacher':'Student';const metadata=$('adminAccountMetadata');metadata.replaceChildren();for(const [label,value]of [['Date created',date(selected.createdAt)],['Last updated',date(selected.updatedAt)],['Access',selected.status==='pending'?'Awaiting activation':selected.status==='active'?'Protected features available':'Protected features restricted']]){const row=text('div','',metadata);text('dt',label,row);text('dd',value,row);}const heading=$('accountName').parentElement;let avatar=heading.querySelector('.admin-detail-avatar');if(!avatar)avatar=text('span','',heading,'admin-detail-avatar');avatar.setAttribute('aria-hidden','true');avatar.textContent=[selected.firstName,selected.lastName].filter(Boolean).map(value=>Array.from(value)[0]).slice(0,2).join('').toUpperCase();}
+    if(adminPage==='accounts')renderAccountSummary(selected,application);
     $('accountCurrentStatus').textContent=adminPage==='accounts'?(selected.status==='pending'?'Pending':selected.status==='active'?'Active':'Inactive'):[selected.role,selected.status].join(' / ');$('accountCurrentStatus').dataset.status=selected.status;
     $('accountHistory').closest('section').hidden=applicationQueue;
     $('newAccountStatus').value=selected.status==='active'?'inactive':'active';
-    $('saveAccountStatus').textContent=adminPage==='accounts'?'Review & confirm change':'Save Account Status';
+    $('saveAccountStatus').textContent=adminPage!=='accounts'?'Save Account Status':
+        selected.role==='student'&&selected.status==='active'?'Deactivate account':
+        selected.role==='student'&&selected.status==='inactive'?'Reactivate account':'Review & confirm change';
     $('adminSelectionEmpty').hidden=true;$('adminAccountDetail').hidden=false;renderAccountHistory(initialHistory);
     const previousBack=$('adminApplicationBack');previousBack?.remove();
     if(applicationQueue||adminPage==='accounts'){
@@ -703,30 +984,28 @@ async function openAccount(uid) {
         const className=applicationQueue?'secondary admin-application-back':'secondary admin-account-back';
         const back=text('button',applicationStage?'\u2190 Back to queue':'\u2190 Back to list',document.querySelector('.teacher-topbar'),className);
         back.id='adminApplicationBack';back.type='button';
+        if(adminPage==='accounts')$('adminAccountDetail').prepend(back);
         back.addEventListener('click',async()=>{
             if(!(await canLeaveDetail()))return;
             clearDetail();
             updateApplicationRoute();
             const row=[...$('adminAccounts').querySelectorAll('button')].find(control=>control.dataset.userId===uid);
-            const target=row||$('accountListTitle');
-            if(!row)target.tabIndex=-1;
+            const target=row&&!row.hidden?row:document.querySelector('.admin-account-list-title h2')||$('accountListTitle');
+            if(target!==row)target.tabIndex=-1;
+            if(adminPage==='accounts')$('adminAccounts').querySelectorAll('[aria-pressed=true]').forEach(item=>item.setAttribute('aria-pressed','false'));
             target.scrollIntoView({block:'center',behavior:'instant'});
             target.focus({preventScroll:true});
         });
     }
-    if(selected?.id===uid&&selected.role==='teacher'){
+    if(selected?.id===uid&&selected.role==='teacher'&&selected.status!=='deleting'){
         const host=document.createElement('section');host.className='qualification-review';$('teacherQualificationReview').append(host);
         await mountTeacherReview(host,selected,async outcome=>{
             if(generation!==epoch)return;detailBaseline=detailState();
             const view = document.body.dataset.adminView;
-            try{await reloadDecisionAccount(uid);if(generation===epoch)message(outcome?.nameCorrection?(outcome.decision==='approved'?'Approved teacher name updated.':'Name correction declined.'):outcome?.refreshOnly?'Application reloaded.':outcome?.decision==='approved'?(outcome.activationComplete?'Teacher approved and account access active. Qualification and access decisions are recorded separately.':'Qualifications approved. Check the current account access.'):outcome?.decision==='needs_changes'?'Changes requested. The teacher can read your feedback and resubmit.':outcome?.decision==='declined'?'Application declined. Your reason and audit record are saved.':'Qualification decision saved with its audit record.',false,view,uid);}
+            try{await reloadDecisionAccount(uid);if(generation===epoch)message(outcome?.nameCorrection?(outcome.decision==='approved'?'Approved teacher name updated.':'Name correction declined.'):outcome?.refreshOnly?'Application reloaded.':outcome?.decision==='approved'?(outcome.activationComplete?'Teacher approved. Classroom access is active.':'Qualifications approved. Check the current account access.'):outcome?.decision==='needs_changes'?'Changes requested. The teacher can read your feedback and resubmit.':outcome?.decision==='declined'?'Application declined. Your reason and audit record are saved.':'Qualification decision saved with its audit record.',false,view,uid);}
             catch(error){if(generation===epoch&&!outcome?.refreshOnly)message('Qualification decision saved with its audit record, but the view could not refresh. Refresh the saved review or account list before another decision.',false,view,uid,'refresh-needed');throw error;}
         },reviewSnapshot,{showNameCorrection:!applicationQueue});
-        if(!applicationQueue&&generation===epoch&&selected?.id===uid){
-            const approved=host.dataset.applicationStatus==='approved'&&host.dataset.applicationRevision===String(selected.teacherVerifiedRevision);
-            void mountTeacherPilot(selected,approved);
-        }
-        if(!applicationQueue&&generation===epoch&&selected?.id===uid){const approved=host.dataset.applicationStatus==='approved'&&Number(selected.teacherVerifiedRevision)>0&&host.dataset.applicationRevision===String(selected.teacherVerifiedRevision);const context=text('section','',$('teacherQualificationReview'),'admin-account-review-context');text('strong',approved?'Qualifications approved':host.dataset.applicationStatus==='not_submitted'?'Teacher has not submitted an application':host.dataset.applicationStatus==='submitted'?'Application ready for review':'Qualification review needs attention',context);text('p',approved?(selected.status==='active'?'Account access is already active.':'Next: choose Activate access, record your reason, and confirm below.'):'Review qualifications in Teacher Applications before granting new classroom access.',context);const open=text('button',host.dataset.applicationStatus==='not_submitted'?'View submission status':'Open teacher application',context,'secondary');open.type='button';open.addEventListener('click',async ()=>{if(!(await canLeaveDetail()))return;applicationGroup=host.dataset.applicationStatus==='not_submitted'||host.dataset.applicationStatus==='draft'?'awaiting':host.dataset.applicationStatus==='needs_changes'?'revision':host.dataset.applicationStatus==='submitted'?'review':'reviewed';(await showAdminView('applications',false,uid));applicationQueue=true;task(async()=>{await accounts();await openAccount(uid);},'','Opening teacher application...');});const details=document.createElement('details');details.className='admin-legacy-qualification-review';const summary=text('summary','Qualification details and recovery controls',details);host.before(details);details.append(host);}
+        if(!applicationQueue&&generation===epoch&&selected?.id===uid){const approved=host.dataset.applicationStatus==='approved'&&Number(selected.teacherVerifiedRevision)>0&&host.dataset.applicationRevision===String(selected.teacherVerifiedRevision);const context=text('section','',$('teacherQualificationReview'),'admin-account-review-context');text('strong',approved?'Qualifications approved':host.dataset.applicationStatus==='not_submitted'?'Teacher has not submitted an application':host.dataset.applicationStatus==='submitted'?'Application ready for review':'Qualification review needs attention',context);text('p',approved?(selected.status==='active'?'Account access is already active.':'Review the access decision below before enabling classroom tools.'):'Review qualifications in Teacher Applications before granting new classroom access.',context);const open=text('button',host.dataset.applicationStatus==='not_submitted'?'View submission status':'Open teacher application',context,'secondary');open.type='button';open.addEventListener('click',async ()=>{if(!(await canLeaveDetail()))return;applicationGroup=host.dataset.applicationStatus==='not_submitted'||host.dataset.applicationStatus==='draft'?'awaiting':host.dataset.applicationStatus==='needs_changes'?'revision':host.dataset.applicationStatus==='submitted'?'review':'reviewed';(await showAdminView('applications',false,uid));applicationQueue=true;task(async()=>{await accounts();await openAccount(uid);},'','Opening teacher application...');});const details=document.createElement('details');details.className='admin-legacy-qualification-review';const summary=text('summary','Application details and review tools',details);host.before(details);details.append(host);details.before(context);}
         if(applicationQueue&&generation===epoch&&selected?.id===uid){
             const next=host.querySelector('.qualification-approval-next');
             if(next){
@@ -735,6 +1014,15 @@ async function openAccount(uid) {
                 const access=text('button',needsActivation?(applicationStage?'Activate classroom access':'Review and activate access'):approved&&selected.status==='inactive'?'Review account access':'View account details',next,'secondary admin-application-access-link');
                 access.type='button';
                 if(needsActivation)access.dataset.accessAction='activate';
+                else if(applicationStage){
+                    const flow=next.closest('.qualification-approval-flow');
+                    const label=access.textContent;
+                    access.classList.add('review-account-button');
+                    access.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="9" cy="10" r="2.2"/><path d="M5.5 16c.5-3.5 6.5-3.5 7 0M15 9h4m-4 4h3"/></svg><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
+                    access.querySelector('span').textContent=label;
+                    flow.classList.add('review-with-account');
+                    flow.append(access);
+                }
                 access.addEventListener('click',async ()=>{
                     if(applicationStage&&needsActivation){if(!busy)revealAdminAccessForm(uid);return;}
                     if(!(await canLeaveDetail()))return;
@@ -778,21 +1066,22 @@ async function openAccount(uid) {
     }
     if(applicationQueue&&generation===epoch&&selected?.id===uid){const host=$('teacherQualificationReview').querySelector('.qualification-review');if(host)mountReviewDossier(host);}
     if(generation===epoch&&selected?.id===uid){
+        if(adminPage==='accounts')setupAccountDeletion(selected);
         if(adminPage)startHistoryWatch(uid,initialHistory);
         detailBaseline=detailState();
         updateApplicationRoute(uid);
         const heading=$('adminApplicantHeading')||$('accountName');
         if(applicationStage)$('adminAccountDetail').setAttribute('aria-labelledby',heading.id);
         heading.focus({preventScroll:true});
-        if(applicationStage||window.matchMedia('(max-width:900px)').matches)$('adminAccountDetail').scrollIntoView({block:'start',behavior:'instant'});
+        if(applicationStage||adminPage==='accounts'||window.matchMedia('(max-width:900px)').matches)$('adminAccountDetail').scrollIntoView({block:'start',behavior:'instant'});
     }
 }
 async function applyAccountFilters(role){
     if(!(await canLeaveDetail()))return;
-    if(role){$('accountRole').value=role;if(role==='student'&&$('accountStatusFilter').value==='pending')$('accountStatusFilter').value='active';}
+    if(role)$('accountRole').value=role;
     applicationQueue=false;
     await showAdminView('accounts');
-    if(!adminNavigationPending){cursors=[null];task(()=>accounts(),'Account list refreshed.','Loading filtered accounts…');}
+    if(!adminNavigationPending){cursors=[null];task(()=>accounts(),'','Loading filtered accounts…');}
 }
 $('accountFilters').addEventListener('submit',event=>{event.preventDefault();void applyAccountFilters();});
 $('reviewSubmittedApplications').addEventListener('click',async ()=>{if(!(await canLeaveDetail()))return;applicationQueue=true;applicationGroup='review';$('adminAccountSearch').value='';(await showAdminView('applications'));cursors=[null];task(()=>accounts(),'','Loading submitted teacher applications…');});
@@ -801,7 +1090,7 @@ $('accountRole').addEventListener('change',()=>{
     if(adminPage==='accounts')syncDirectoryReset($('adminAccountSearch').value.trim());
 });
 $('accountStatusFilter').addEventListener('change',()=>{
-    if(adminPage==='accounts')syncDirectoryReset($('adminAccountSearch').value.trim());
+    if(adminPage==='accounts')void applyAccountFilters();
 });
 async function changeAccountPage(button,forward){
     if(button.disabled||busy||adminNavigationPending||!(await canLeaveDetail())||busy||adminNavigationPending)return;
@@ -829,7 +1118,11 @@ function setAdminMenu(open,restoreFocus=false){
     adminMenuToggle.setAttribute('aria-label',open?'Close administrator menu':'Open administrator menu');
     if(adminMenuDismiss)adminMenuDismiss.hidden=!open;
     $('admin-main').inert=open;
-    if(open)$('adminNavigation').querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+    if(open){
+        const current=$('adminNavigation').querySelector('[aria-current="page"]')||$('adminNavigation').querySelector('a');
+        current?.focus({preventScroll:true});
+        current?.scrollIntoView({block:'nearest'});
+    }
     else if(restoreFocus)adminMenuToggle.focus({preventScroll:true});
 }
 adminMenuToggle.addEventListener('click',()=>setAdminMenu(adminMenuToggle.getAttribute('aria-expanded')!=='true',true));
@@ -859,7 +1152,7 @@ document.querySelectorAll('.admin-navigation [data-teacher-tab]').forEach(link=>
     else (await showAdminView(destination,true));
 }));
 async function openDecisionAccount(decision) {
-    if(adminPage){await navigateAdmin('accounts',decision.userId,'history',{preserveContext:false,recordId:decision.id});return;}
+    if(adminPage){await navigateAdmin('accounts',decision.userId,decision.kind?null:'history',{preserveContext:false,recordId:decision.kind?null:decision.id});return;}
     if(!(await canLeaveDetail()))return;
     await showAdminView('accounts',false,decision.userId);
     applicationQueue=false;
@@ -867,9 +1160,10 @@ async function openDecisionAccount(decision) {
 }
 function renderDecisionRecords(result,generation,reloadDetails=false) {
     if(decisionTimeline&&!reloadDetails){decisionTimeline.update(result.decisions,result.moreDecisions);return;}
-    decisionTimeline=mountDecisionRecords($('adminRecordResults'),result.decisions,{
+    const mount=adminPage==='records'?mountDecisionArchive:mountDecisionRecords;
+    decisionTimeline=mount($('adminRecordResults'),result.decisions,{
         moreAvailable:result.moreDecisions,onHistory:openDecisionAccount,
-        resolveDetails:adminPage==='records'?loadAdminDecisionDetails:null,
+        resolveDetails:adminPage==='records'?resolveArchiveDetails:null,
         initialRecordId:adminParameters.get('decision'),
         isCurrent:()=>generation===epoch&&!!auth.currentUser
     });
@@ -884,7 +1178,8 @@ function showRecordsConnection(copy) {
 function connectRecentDecisions(generation) {
     if(stopRecentWatch||!['overview','records'].includes(adminPage))return;
     let seenServer=false;
-    stopRecentWatch=watchAdminRecentDecisions({
+    const watch=adminPage==='records'?watchDecisionArchive:watchAdminRecentDecisions;
+    stopRecentWatch=watch({
         onConnection:online=>{
             if(generation!==epoch||adminPage!=='records')return;
             if(online){seenServer=true;showRecordsConnection('');}
@@ -925,19 +1220,20 @@ function renderRecentActivity(list,records,dashboard) {
     if(!records.length){
         const empty=text('div','',list,'admin-activity-empty');
         const mark=text('span','\u2637',empty,'admin-activity-empty-icon');mark.setAttribute('aria-hidden','true');
-        text('strong','No decision records yet',empty);
-        text('p','Your saved account and teacher-review decisions will appear here.',empty,'teacher-note');
+        text('strong','No decisions yet',empty);
+        text('p','Your latest decisions will appear here after you review an application or change account access.',empty,'teacher-note');
         return;
     }
-    text('p','Your '+Math.min(3,records.length)+' latest saved decisions.',list,'admin-activity-scope');
+    text('p','Your most recent decisions · Philippine time',list,'admin-activity-scope');
     for(const decision of records.slice(0,3)){
-        const preview=text('article','',list,'admin-activity-row');preview.dataset.status=decision.status;
-        const mark=text('span',decision.status==='inactive'?'\u2013':'\u2713',preview,'admin-activity-mark');mark.setAttribute('aria-hidden','true');
+        const outcome=describeAdminDecision(decision);
+        const preview=text('article','',list,'admin-activity-row');preview.dataset.status=outcome.tone;
+        const mark=text('span',{active:'✓',inactive:'−',review:'•'}[outcome.tone],preview,'admin-activity-mark');mark.setAttribute('aria-hidden','true');
         const content=text('div','',preview,'admin-activity-content');
-        text('h3',describeAdminDecision(decision).label,content);
+        text('h3',outcome.label,content);
         text('p','Account ID: '+decision.userId,content,'admin-activity-account');
         text('p',decision.reason||'Reason unavailable',content,'admin-activity-reason');
-        const timestamp=text('time',date(decision.createdAt)+' (PH)',content,'admin-activity-time');try{timestamp.dateTime=decision.createdAt.toDate().toISOString();}catch{}
+        const timestamp=text('time',date(decision.createdAt),content,'admin-activity-time');try{timestamp.dateTime=decision.createdAt.toDate().toISOString();}catch{}
         const action=text('button',dashboard?'View decision':'View history',content,'admin-activity-link');
         action.type='button';action.dataset.decisionId=decision.id;
         action.setAttribute('aria-label',(dashboard?'View decision':'View history')+' for account '+decision.userId);
@@ -953,22 +1249,33 @@ function showAdminSnapshotTime() {
     $('adminOverviewStatus').parentElement.dataset.state='ready';
     $('adminHeaderSnapshot').textContent='Updated '+new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Manila'}).format(current)+' · PH';
 }
-function updateDashboardAction(queue) {
+function updateDashboardAction(queue,adminName='') {
+    const greeting=$('adminGreeting');
+    if(greeting){
+        const name=typeof adminName==='string'?adminName.trim():'';
+        greeting.hidden=!name||name.includes('@');
+        greeting.textContent=greeting.hidden?'':'Welcome, '+name;
+    }
     const link=$('adminNextAction');
     if(!link)return;
-    const {ready,activation,email}=queue;
-    const group=ready.count?'ready':activation.count?'activation':'review';
-    const options={
-        ready:['Review applications','Check teaching credentials and decide which applications to approve.'],
-        activation:['View approved teachers','Approved teachers are waiting for you to activate their accounts.'],
-        review:['View applications',email.count?'Waiting for teachers to confirm their email. No action is needed from you.':'No applications are ready for review or activation.']
-    };
-    const [label,message]=options[group];
+    const step=$('adminNextStep');
+    const ready=queue?.ready, activation=queue?.activation;
+    const group=ready?.count?'ready':activation?.count?'activation':ready?.more||activation?.more?'review':null;
+    link.parentElement.hidden=!group;
+    step.dataset.state=group?'pending':queue?'clear':'idle';
+    if(!group){
+        step.textContent=!queue?'Check teacher applications and account access.'
+            :queue.email.count?'You’re all caught up. Email confirmation is up to the teachers.'
+            :'You’re all caught up. No applications need your attention.';
+        return;
+    }
+    const countText=(item,word)=>item.count+(item.more?'+':'')+' '+word+(item.count===1&&!item.more?'':'s');
     link.href='admin-applications.html?category='+group;
-    $('adminNextLabel').textContent=label;
-    $('adminNextStep').textContent=group==='review'&&(ready.more||activation.more)
-        ? 'More applications are available. Check the full list for pending work.'
-        : message;
+    $('adminNextLabel').textContent={ready:'Review applications',activation:'Activate teachers',review:'View applications'}[group];
+    step.textContent=group==='ready'
+        ?countText(ready,'application')+' ready for review.'+(activation.count?' '+countText(activation,'approved teacher')+' waiting for access.':'')
+        :group==='activation'?countText(activation,'approved teacher')+' waiting for account activation.'
+        :'More applications are available. Check the full list for pending work.';
 }
 
 async function overview(){
@@ -976,7 +1283,7 @@ async function overview(){
     const lastLive=recentLive;
     try{
         if(adminPage==='records'){
-            const result=await loadAdminRecentDecisions();
+            const result=await loadDecisionArchive();
             if(generation===epoch){
                 const latest=recentLive!==lastLive?recentLive:result;
                 decisionKey=decisionWindowKey(latest);
@@ -989,13 +1296,13 @@ async function overview(){
         const host=$('adminOverviewResults');host.replaceChildren();
         const dashboard=adminPage==='overview';
         const work=text('section','',host,'admin-work-queue');
-        if(dashboard)updateDashboardAction(result.workQueue);
+        if(dashboard)updateDashboardAction(result.workQueue,result.adminName);
         const workTitle=text('h2',dashboard?'Teacher applications':'Teacher review queue',work);workTitle.id='adminWorkQueueTitle';work.setAttribute('aria-labelledby',workTitle.id);
         const workCards=text('div','',work,'admin-work-queue-cards');
         for(const [group,label,hint,iconPath] of [
             ['ready','Ready for review','Check each teacher’s application.','M8 4H5v17h14V4h-3M8 2h8v5H8zM8 12h8M8 16h6'],
             ['activation','Ready to activate','Give approved teachers access.','m12 22 7-4V6l-7-4-7 4v12l7 4Zm-4-10 3 3 5-6'],
-            ['email','Waiting for email','Teachers must confirm their email.','M3 5h18v14H3zM3 6l9 7 9-7']
+            ['email','Email unconfirmed','Waiting for the teacher to confirm.','M3 5h18v14H3zM3 6l9 7 9-7']
         ]){
             const {count,more}=result.workQueue[group];
             const card=text('button','',workCards,'admin-work-queue-card');card.type='button';card.dataset.workCategory=group;
@@ -1012,7 +1319,7 @@ async function overview(){
             }
             text('strong',dashboard?label:applicationGroupLabels[group],card,'admin-work-queue-label');
             text('span',count+(more&&count?'+':''),card,'admin-work-queue-count');
-            text('small',hint,card,'admin-work-queue-hint');
+            text('small',dashboard&&!count&&!more?({ready:'No applications to review.',activation:'No accounts to activate.',email:'No confirmations pending.'})[group]:hint,card,'admin-work-queue-hint');
             text('span','→',card,'admin-work-queue-arrow').setAttribute('aria-hidden','true');
             card.addEventListener('click',()=>openApplicationQueue(group));
         }
@@ -1025,11 +1332,14 @@ async function overview(){
         const queueHeading=text('header','',applications,'admin-pending-heading');const queueTitle=text('h2',dashboard?'Pending teacher accounts':'Teacher accounts awaiting approval',queueHeading);
         const queueIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');queueIcon.setAttribute('viewBox','0 0 24 24');queueIcon.setAttribute('aria-hidden','true');queueIcon.innerHTML='<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5v2"/>';queueTitle.prepend(queueIcon);
         if(!dashboard)text('p','Open a teacher’s row to continue from the stage shown.',applications,'admin-queue-scope');
-        if(!result.teacherQueue.length){
+        const priority={ready:0,activation:1,email:2};
+        const pending=dashboard?result.teacherQueue.filter(item=>item.pendingAccount).sort((a,b)=>
+            (priority[a.workGroup]??3)-(priority[b.workGroup]??3)):result.teacherQueue;
+        if(!pending.length){
             const empty=text('div','',applications,'admin-queue-empty');text('strong','No pending teacher accounts',empty);
-            text('p','New applications will appear here when you refresh.',empty,'teacher-note');
+            text('p','New teacher accounts will appear here while they wait for access.',empty,'teacher-note');
         }
-        for(const application of result.teacherQueue.slice(0,dashboard?3:5)){
+        for(const application of pending.slice(0,dashboard?3:5)){
             const name=application.legalName?.trim()||'Teacher application';
             const email=application.email||'';
             const row=text('div','',applications,'admin-queue-row');
@@ -1037,16 +1347,25 @@ async function overview(){
             const initials=application.legalName?.trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>Array.from(part)[0]).join('').toLocaleUpperCase()||'T';
             const avatar=text('span',initials,row,'admin-queue-avatar');avatar.setAttribute('aria-hidden','true');
             const identity=text('div','',row,'admin-queue-identity');text('strong',name,identity);text('small',email||'Email unavailable',identity);
+            const approved=application.workGroup==='activation'&&application.reviewedAt;
+            const stamp=approved||application.updatedAt;
+            if(dashboard&&stamp?.toDate){
+                const when=date(stamp);
+                if(when!=='Date unavailable'){
+                    const time=text('time',(approved?'Approved ':'Updated ')+when+' PH',identity,'admin-queue-time');
+                    time.dateTime=stamp.toDate().toISOString();
+                }
+            }
             text('span',application.stage,row,'admin-queue-status');
             const reviewLabel=application.workGroup==='ready'?'Review':'Open';
             const review=text('button',reviewLabel,row,'secondary');review.type='button';review.setAttribute('aria-label',reviewLabel+' '+(email||name));review.addEventListener('click',async ()=>{if(application.workGroup){await openApplicationQueue(application.workGroup,application.id);return;}if(!(await canLeaveDetail()))return;applicationQueue=false;$('accountRole').value='teacher';$('accountStatusFilter').value='pending';$('adminAccountSearch').value='';cursors=[null];await showAdminView('accounts',false,application.id);if(!adminNavigationPending)task(async()=>{await accounts();await openAccount(application.id);},'Application loaded.','Loading teacher application…');});
         }
         const pendingCount=result.pendingTeacherCount+(result.morePendingTeachers?'+':'');
-        const open=text('button','View all ('+pendingCount+')',queueHeading,'admin-queue-view-all');open.type='button';open.setAttribute('aria-label','View all pending teacher accounts ('+pendingCount+')');open.addEventListener('click',async ()=>{if(!(await canLeaveDetail()))return;applicationQueue=false;$('accountRole').value='teacher';$('accountStatusFilter').value='pending';$('adminAccountSearch').value='';cursors=[null];(await showAdminView('accounts',true));task(()=>accounts(),'','Loading pending teacher accounts…');});
+        const open=text('button',dashboard&&!result.pendingTeacherCount?'View accounts':'View all ('+pendingCount+')',queueHeading,'admin-queue-view-all');open.type='button';open.hidden=dashboard&&!result.pendingTeacherCount;open.setAttribute('aria-label','View all pending teacher accounts ('+pendingCount+')');open.addEventListener('click',async ()=>{if(!(await canLeaveDetail()))return;applicationQueue=false;$('accountRole').value='teacher';$('accountStatusFilter').value='pending';$('adminAccountSearch').value='';cursors=[null];(await showAdminView('accounts',true));task(()=>accounts(),'','Loading pending teacher accounts…');});
         const decisions=text('section','',host,'admin-decision-preview');
         const decisionHeading=text('header','',decisions,'admin-activity-heading');const decisionTitle=text('h2',dashboard?'Recent decisions':'Decision activity',decisionHeading);
         const historyIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');historyIcon.setAttribute('viewBox','0 0 24 24');historyIcon.setAttribute('aria-hidden','true');historyIcon.innerHTML='<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>';decisionTitle.prepend(historyIcon);
-        const all=text('button',dashboard?'Open decision records':'View all records',decisionHeading,'admin-activity-view-all');all.type='button';all.dataset.destination='records';all.addEventListener('click',async ()=>{if((await canLeaveDetail()))(await showAdminView('records',true));});
+        const all=text('button',dashboard?'View all decisions':'View all records',decisionHeading,'admin-activity-view-all');all.type='button';all.dataset.destination='records';all.addEventListener('click',async ()=>{if((await canLeaveDetail()))(await showAdminView('records',true));});
         const activity=text('div','',decisions);activity.id='adminRecentActivity';
         const latest=recentLive!==lastLive?recentLive:result;
         renderRecentActivity(activity,latest.decisions,dashboard);
@@ -1059,6 +1378,10 @@ async function overview(){
     }catch(error){
         if(generation===epoch){
             $('adminOverviewStatus').parentElement.dataset.state='error';
+            if(adminPage==='overview'){
+                updateDashboardAction(null);
+                $('adminNextStep').textContent='Refresh the dashboard to check for pending applications.';
+            }
             if(adminPage==='records'&&error.code!=='permission-denied'){
                 const retained=Boolean($('adminRecordResults').querySelector('.decision-list-panel'));
                 if(retained)return {state:'refresh-needed',message:'Refresh failed. The last loaded decisions are still shown.'};
@@ -1106,6 +1429,7 @@ function renderOverviewShortcuts(host,applications,decisions,result){
 }
 $('loadAdminOverview').addEventListener('click',async ()=>{
     if(subscriptions){await subscriptions.refresh();return;}
+    if(applicationStage){refreshApplications.click();return;}
     if(document.body.dataset.adminView==='accounts'){
         if(busy||!(await canLeaveDetail()))return;
         const uid=selected?.id;
@@ -1147,6 +1471,48 @@ $('checkAccountDecision').addEventListener('click',()=>{
         pendingAccountDecision=null;return refreshSavedAccount(pending.uid);
     },'','Checking the saved account decision…',accountUid);
 });
+function setupAccountDeletion(account){
+    const panel=$('deleteAccountPanel'),retry=account.status==='deleting';
+    panel.hidden=!['teacher','student'].includes(account.role)||!['inactive','deleting'].includes(account.status);
+    $('adminAccessPanel').hidden=retry;
+    panel.open=retry;
+    $('deleteAccountForm').reset();
+    $('deleteFeedback').textContent='';
+    panel.querySelector('summary').textContent=retry?'Finish pending deletion':'Delete inactive account';
+    $('deleteAccountIdentity').textContent=$('accountName').textContent+' · '+accountContact(account);
+    if(retry)$('accountCurrentStatus').textContent='Deletion pending';
+    $('adminAccountDetail').append(panel);
+}
+$('deleteAccountForm')?.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const account=selected,generation=epoch,feedback=$('deleteFeedback');
+    if(!account||busy||moderationConfirmationPending||pendingAccountDecision||savedAccountUid||staleAccountUid)return;
+    const reason=$('deleteReason').value.trim(),confirmation=$('deleteConfirmation').value;
+    if(reason.length<5||confirmation!=='DELETE'){feedback.textContent='Enter a reason of at least five characters and type DELETE.';return;}
+    if(hasUnsavedDecision()){feedback.textContent='Finish or discard your other account changes first.';return;}
+    const identity=$('deleteAccountIdentity').textContent;
+    moderationConfirmationPending=true;
+    let confirmed;
+    try{confirmed=await appConfirm('Permanently delete '+identity+'? This cannot be undone. Historical records will remain.',{title:'Delete account?',confirmLabel:'Delete permanently'});}
+    finally{moderationConfirmationPending=false;}
+    if(!confirmed||selected!==account||generation!==epoch||busy)return;
+    task(async()=>{
+        feedback.textContent='Deleting account…';
+        try{
+            const {deleteInactiveAccount}=await import('./admin-delete-client.js');
+            await deleteInactiveAccount({uid:account.id,role:account.role,version:account.updatedAt?.toMillis?.()??account.createdAt?.toMillis?.()??0,reason,confirmation});
+        }catch(error){
+            if(generation===epoch&&selected===account)feedback.textContent=error.message;
+            throw error;
+        }
+        if(generation!==epoch)return;
+        clearDetail();updateApplicationRoute();cursors=[null];
+        try{await accounts();}
+        catch{return 'Account deleted. Refresh to reload the directory.';}
+        $('adminViewHeading').focus();
+        return 'Account deleted. Historical records were retained.';
+    },'','Deleting account…');
+});
 $('moderationForm').addEventListener('submit',async event=>{
     event.preventDefault();if(busy||moderationConfirmationPending||!selected||pendingAccountDecision||savedAccountUid||staleAccountUid)return;
     const values={uid:selected.id,expectedRole:selected.role,expectedStatus:selected.status,expectedVersion:selected.updatedAt?.toMillis?.()||selected.createdAt?.toMillis?.()||0,status:$('newAccountStatus').value,reason:$('moderationReason').value,identityVerified:$('teacherIdentityVerified').checked};
@@ -1157,7 +1523,17 @@ $('moderationForm').addEventListener('submit',async event=>{
     const generation=epoch;
     moderationConfirmationPending=true;
     let confirmed;
-    try{confirmed=await appConfirm(`${action} for ${applicant}${selected.email&&selected.email!==applicant?' ('+selected.email+')':''}?\n\n${consequence}\n\nReason: ${values.reason.trim()}`,{title:'Confirm account access change'});}
+    try{
+        if(values.expectedRole==='student'&&adminPage==='accounts'&&values.expectedStatus!=='pending'){
+            const deactivate=values.status==='inactive';
+            const label=deactivate?'Deactivate account':'Reactivate account';
+            const identity=selected.username?applicant+' (@'+selected.username+')':applicant;
+            confirmed=await appConfirm(identity+'\n\n'+$('studentAccessEffect').textContent+' '+$('studentProgressNote').textContent+'\n\nReason: '+values.reason.trim(),
+                {title:label+'?',confirmLabel:deactivate?'Confirm deactivation':'Confirm reactivation'});
+        }else{
+            confirmed=await appConfirm(`${action} for ${applicant}${selected.email&&selected.email!==applicant?' ('+selected.email+')':''}?\n\n${consequence}\n\nReason: ${values.reason.trim()}`,{title:'Confirm account access change'});
+        }
+    }
     catch(error){if(generation===epoch){accessFeedback.textContent=error.message;accessFeedback.focus();}}
     finally{moderationConfirmationPending=false;}
     if(!confirmed||generation!==epoch||busy||selected?.id!==values.uid||pendingAccountDecision||savedAccountUid||staleAccountUid)return;
@@ -1178,12 +1554,15 @@ function clear(){
     showApplicationConnection();
     stopRecentWatch?.();stopRecentWatch=null;decisionTimeline=null;recentLive=null;decisionKey=null;
     showRecordsConnection('');
+    if(adminPage==='overview')updateDashboardAction(null);
     document.body.classList.add('workspace-loading');for(const key of Object.keys(viewMessages))delete viewMessages[key];++epoch;busy=false;pendingAccountDecision=null;savedAccountUid=null;applicationQueue=false;clearDetail();cursors=[null];hasNext=false;nextCursor=null;$('adminAccounts').replaceChildren();$('adminAccounts').setAttribute('aria-busy','false');$('adminRecordResults').replaceChildren();$('adminOverviewResults').replaceChildren();const snapshot=$('adminHeroSnapshot');if(snapshot){snapshot.replaceChildren();snapshot.hidden=true;}$('adminQueueBadge').hidden=true;$('adminOverviewResults').hidden=true;$('adminOverviewStatus').textContent='Not loaded yet.';$('adminHeaderSnapshot').textContent='Not updated yet';$('loadAdminOverview').setAttribute('aria-busy','false');$('loadAdminOverview').disabled=false;$('adminOverviewStatus').parentElement.dataset.state='idle';$('adminOverview').open=false;message('');controls();
 }
 window.addEventListener('pagehide',clear);
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 window.addEventListener('online',()=>{if(adminRouteReady&&auth.currentUser)connectRecentDecisions(epoch);});
 onAuthStateChanged(auth,async user=>{
+    stopOperations?.();
+    if(user&&adminPage==='environment')stopOperations=mountOperations($('adminEnvironment'),user);
     adminRouteReady=false;clear();
     subscriptions?.reset();
     delete $('adminRecordResults').decisionState;

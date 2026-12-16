@@ -86,7 +86,11 @@ export async function requireLearningAccess(chapterId, missionId = null) {
     let reviewingCompletedMission = false;
     if (missionId && !reviewingCompletedChapter && (!eraReady || !previousReady)) {
         reviewProgress = await readDocuments(query(collection(db,"studentProgress"),where("userId","==",user.uid)));
-        reviewingCompletedMission = reviewProgress.docs.some(item=>item.data().userId===user.uid&&item.data().missionId===missionId&&item.data().completed===true);
+        reviewingCompletedMission = reviewProgress.docs.some(item=>{
+            const row = item.data();
+            return row.userId === user.uid && row.missionId === missionId && row.completed === true &&
+                (row.chapterId == null || row.chapterId === chapterId);
+        });
     }
     const preview = globalThis.__lakbayExplorationPreview === true;
     if (!preview && !reviewingCompletedChapter && !reviewingCompletedMission && !eraReady) {
@@ -112,7 +116,8 @@ export async function requireLearningAccess(chapterId, missionId = null) {
         collection(db, "studentProgress"), where("userId", "==", user.uid)
     ));
     const completedMissions = new Set(progress.docs
-        .filter(item => item.data().userId === user.uid && item.data().completed === true)
+        .filter(item => item.data().userId === user.uid && item.data().completed === true &&
+            (item.data().chapterId == null || item.data().chapterId === chapterId))
         .map(item => item.data().missionId));
     if (!preview && !completedMissions.has(missionId) && !missions.slice(0, missionIndex).every(item => completedMissions.has(item.id))) {
         throw new LearningAccessError("Complete the previous missions first.");

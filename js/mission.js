@@ -1,6 +1,6 @@
 import { instructionalSnapshot } from "./instructional-snapshot.js";
 import { navigatePage } from "./route-navigation.js";
-import { nextChapterAfterCompletion, nextChapterCandidate } from "./chapter-continuation.js";
+import { nextChapterAfterCompletion, nextChapterCandidate, nextEraAfterCompletion } from "./chapter-continuation.js";
 import { requireLearningAccess, LearningAccessError } from "./learning-access.js";
 import {
     auth,
@@ -102,6 +102,7 @@ let isChapterChallengeUnlocked = false;
 
 let isChapterChallengeCompleted = false;
 let missionFeatureRequest = 0;
+let draftCheck = null;
 
 function renderChapterNextAction(chapter, user, isCurrent) {
     const completion = document.getElementById('chapterCompletionAction');
@@ -129,6 +130,8 @@ function renderChapterNextAction(chapter, user, isCurrent) {
                 completion.setAttribute('data-resume', '');
                 title.textContent = 'Continue your Chapter Challenge';
                 link.textContent = 'Continue Challenge';
+                const trailAction = missionPath.querySelector('.chapter-challenge.unlocked small');
+                if (trailAction) trailAction.textContent = 'Continue challenge';
                 note.textContent = saved.partialQuestionId
                     ? 'Saved place: Question ' + (saved.index + 1)
                     : 'Open the challenge to see where you left off.';
@@ -150,7 +153,24 @@ function renderChapterNextAction(chapter, user, isCurrent) {
             const chapterRows = rows(chapters);
             const progressRows = rows(progress);
             const candidate = nextChapterCandidate(chapterId,chapterRows,progressRows,user.uid);
-            if (!candidate) return;
+            if (!candidate) {
+                if (!chapter.eraId || globalThis.__lakbayExplorationPreview === true) return;
+                const eras = await getDocs(collection(db,'eras'));
+                if (!isCurrent()) return;
+                const era = nextEraAfterCompletion(chapterId,chapterRows,progressRows,rows(eras),user.uid);
+                if (era) {
+                    link.href = 'era.html?' + new URLSearchParams({era:era.id});
+                    link.textContent = 'Explore Next Era';
+                    note.textContent = era.title || 'Next era';
+                    note.hidden = false;
+                } else {
+                    const finale = await getDoc(doc(db,'learningSettings','journeyFinale'));
+                    if (!isCurrent() || !finale.exists() || finale.data().enabled !== true || finale.data().finalChapterId !== chapterId) return;
+                    link.href = 'journey-finale.html';
+                    link.textContent = 'Open Journey Finale';
+                }
+                return;
+            }
             const missions = await getDocs(query(collection(db,'missions'),where('chapterId','==',candidate.id),where('status','==','active')));
             if (!isCurrent()) return;
             const next = nextChapterAfterCompletion(chapterId,chapterRows,progressRows,rows(missions),user.uid);
@@ -165,6 +185,7 @@ function renderChapterNextAction(chapter, user, isCurrent) {
 }
 
 function enhanceSelectedMission(mission) {
+    draftCheck = null;
     const request = ++missionFeatureRequest;
     const uid = auth.currentUser?.uid;
     const current = () => request === missionFeatureRequest && auth.currentUser?.uid === uid &&
@@ -191,8 +212,8 @@ function enhanceSelectedMission(mission) {
             beginMissionButton.setAttribute('aria-label',beginMissionButton.textContent+': '+(mission.title||'Mission'));
             const saved = story.checkpoint;
             if (saved?.current && Number.isInteger(saved.current.number) && Number.isInteger(saved.total)) {
-                position.textContent = 'Scene '+saved.current.number+' of '+saved.total+(saved.current.title?' ? '+saved.current.title:'');
-                if (saved.part && saved.parts > 1) position.textContent += ' ? Part '+saved.part+' of '+saved.parts;
+                position.textContent = 'Scene '+saved.current.number+' of '+saved.total+(saved.current.title?' · '+saved.current.title:'');
+                if (saved.part && saved.parts > 1) position.textContent += ' · Part '+saved.part+' of '+saved.parts;
                 position.hidden = false;
             }
         }
@@ -206,14 +227,17 @@ function enhanceSelectedMission(mission) {
             const count = quiz.questionIds?.length;
             position.hidden = quiz.adaptiveFollowupStarted || !Number.isInteger(quiz.index) || quiz.index < 0 || quiz.index >= count || !count;
             if (!position.hidden) position.textContent = 'Question '+(quiz.index+1)+' of '+count;
-            const pathStatus = missionPath.querySelector('.mission-path-item.current [data-mission-progress-label]');
-            if (pathStatus) pathStatus.textContent = 'Quiz in progress';
             beginMissionButton.onclick = () => {
                 if (current() && !missionContent.hidden) navigatePage('quiz.html?' + new URLSearchParams({chapter:chapterId,mission:mission.id}));
             };
         } catch { /* Keep the available story route if the quiz receipt cannot be checked. */ }
     };
-    void checkDraft();
+    draftCheck = checkDraft().finally(() => {
+        if (!current()) return;
+        draftCheck = null;
+        const item = missionPath.querySelector('.mission-path-item.current');
+        if (item) setTrailAction(item, mission, beginMissionButton.textContent);
+    });
 }
 
 
@@ -348,6 +372,8 @@ loadedChapterName =
             loadedChapterName;
 
 
+        document.querySelector('.mission-chapter-label').textContent =
+            chapter.displayLabel || 'Current chapter';
         chapterDescription.textContent =
             chapter.description ||
             "";
@@ -454,6 +480,7 @@ loadedChapterName =
                 if (
                     progress.userId ===
                         user.uid &&
+                    (progress.chapterId == null || progress.chapterId === chapterId) &&
 
                     progress.completed ===
                         true
@@ -532,6 +559,7 @@ loadedChapterName =
         const count=missionStates.filter(m=>m.isCompleted).length;
         const caption=document.createElement('strong');caption.textContent=count+' of '+missionStates.length+' missions finished';
         const meter=document.createElement('progress');meter.max=missionStates.length;meter.value=count;meter.setAttribute('aria-label','Chapter mission completion');
+        meter.style.setProperty('--mission-step', (100 / Math.max(1, missionStates.length)) + '%');
         expedition.append(caption,meter);document.querySelector('.mission-chapter-header').append(expedition);
 
 
@@ -577,13 +605,7 @@ isChapterChallengeCompleted =
            FIND DEFAULT CURRENT MISSION
         ================================== */
 
-        let currentMission =
-            missionStates.find(
-                (mission) =>
-
-                    mission.isUnlocked &&
-                    !mission.isCompleted
-            );
+        let currentMission = nextUnfinishedMission();
 
 
         /*
@@ -663,6 +685,10 @@ isChapterChallengeCompleted =
    DISPLAY SELECTED MISSION
 ========================================== */
 
+function nextUnfinishedMission() {
+    return loadedMissionStates.find(row => row.isUnlocked && !row.isCompleted);
+}
+
 function displaySelectedMission(mission) {
 
     if (!mission) {
@@ -689,10 +715,9 @@ const missionStatusLabel =
 
 if (missionStatusLabel) {
 
-    missionStatusLabel.textContent =
-        mission.isCompleted
-            ? "MISSION COMPLETED"
-            : "YOUR NEXT MISSION";
+    const number = loadedMissionStates.findIndex(row => row.id === mission.id) + 1;
+    missionStatusLabel.textContent = (number ? 'Mission ' + number + ' of ' + loadedMissionStates.length : 'Mission') +
+        (mission.isCompleted ? ' · Review' : '');
 
 }
 
@@ -729,7 +754,7 @@ if (missionStatusLabel) {
                 const item = document.createElement("li");item.textContent=objective;list.append(item);
             }
             missionLearningObjective.append(list);
-            if(objectives.length>1){const details=document.createElement('details'),summary=document.createElement('summary'),more=document.createElement('ul');details.className='mission-more-goals';summary.textContent='More learning goals ('+(objectives.length-1)+')';for(const objective of objectives.slice(1)){const item=document.createElement('li');item.textContent=objective;more.append(item);}details.append(summary,more);missionLearningObjective.append(details);}
+            if(objectives.length>1){const details=document.createElement('details'),summary=document.createElement('summary'),more=document.createElement('ul');details.className='mission-more-goals';const updateLabel=()=>{summary.textContent=details.open?'Show fewer goals':'Show '+(objectives.length-1)+' more '+(objectives.length===2?'goal':'goals');};updateLabel();details.addEventListener('toggle',updateLabel);for(const objective of objectives.slice(1)){const item=document.createElement('li');item.textContent=objective;more.append(item);}details.append(summary,more);missionLearningObjective.append(details);}
         }
         missionLearningGoal.hidden = !objectives.length;
     }
@@ -738,6 +763,7 @@ if (missionStatusLabel) {
        MISSION XP
     ================================== */
 
+    document.getElementById('missionReward').hidden = mission.isCompleted || !(Number(mission.xpReward) > 0) || globalThis.__lakbayExplorationPreview === true;
     missionXp.textContent =
         `+${Number(
             mission.xpReward
@@ -750,7 +776,8 @@ if (missionStatusLabel) {
 
     document.getElementById('missionResumePosition').hidden = true;
     document.getElementById('missionBriefingDetails').open = false;
-    beginMissionButton.textContent = mission.isCompleted ? 'Revisit Story' : 'Start Story';
+    document.querySelector('#missionBriefingDetails .mission-how-to-play').open = false;
+    beginMissionButton.textContent = mission.isCompleted ? 'Review story' : 'Start Story';
 
 
     beginMissionButton.setAttribute(
@@ -784,71 +811,6 @@ if (missionStatusLabel) {
 
 
 /* ==========================================
-   SELECT MISSION FROM PATH
-========================================== */
-
-function selectMission(mission) {
-
-    if (
-        !mission ||
-        !mission.isUnlocked
-    ) {
-
-        return;
-
-    }
-    if (isChapterChallengeUnlocked) {
-        navigatePage('story.html?' + new URLSearchParams({chapter:chapterId,mission:mission.id}));
-        return;
-    }
-
-
-    displaySelectedMission(
-        mission
-    );
-
-
-    /*
-     * Re-render the path so the selected
-     * mission receives the correct visual
-     * state.
-     */
-
-    displayMissionPath(
-        loadedMissionStates,
-        selectedMissionId,
-        isChapterChallengeUnlocked,
-        loadedChapterName
-    );
-
-
-    /*
-     * Bring the introduction back into view
-     * so students review the mission context
-     * and learning goal before opening it.
-     */
-
-    missionTitle.tabIndex = -1;
-    missionTitle.focus({preventScroll:true});
-    const introductionCard =
-        document.querySelector(
-            ".mission-introduction-card"
-        );
-
-
-    if (introductionCard) {
-
-        introductionCard.scrollIntoView({
-            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-            block: "center"
-        });
-
-    }
-
-}
-
-
-/* ==========================================
    DISPLAY MISSION PATH
 ========================================== */
 
@@ -864,6 +826,7 @@ function displayMissionPath(
     }
 
 
+    document.getElementById('missionCelebration')?.remove();
     missionPath.innerHTML =
         "";
     const completedIndex = recentlyCompletedMission
@@ -897,191 +860,34 @@ function displayMissionPath(
                COMPLETED MISSION
             ================================== */
 
-            if (mission.isCompleted) {
-
-                item.className =
-                    isSelected
-                        ? "mission-path-item completed current"
-                        : "mission-path-item completed";
-
-
+            if (mission.isUnlocked) {
+                const state = mission.isCompleted ? 'completed' : isSelected ? 'current' : 'unlocked';
+                const icon = mission.isCompleted ? '✓' : '<span class="interface-icon interface-icon--compass" aria-hidden="true"></span>';
+                const label = mission.isCompleted ? 'Completed' : isSelected ? 'You are here' : 'Available';
+                item.className = 'mission-path-item ' + state;
                 item.innerHTML = `
-
-                    <div class="mission-path-node">
-                        <span aria-hidden="true">${isSelected ? "↺" : "✓"}</span>
-                    </div>
-
+                    <div class="mission-path-node" aria-hidden="true">${icon}</div>
                     <div class="mission-path-content">
-
-                        <span>
-                            Mission ${index + 1}
-                        </span>
-
-                        <strong>
-                            ${escapeHtml(
-                                mission.title ||
-                                "Mission"
-                            )}
-                        </strong>
-
-                        <small>
-                            ${
-                                isSelected
-                                    ? "Selected for review"
-                                    : "Select to review"
-                            }
-                        </small>
-
-                        <span
-                            class="mission-state-chip ${
-                                isSelected
-                                    ? "current-chip"
-                                    : "completed-chip"
-                            }"
-                        >
-                            ${
-                                isSelected
-                                    ? "Reviewing now"
-                                    : "Completed"
-                            }
-                        </span>
-
-                    </div>
-
-                `;
+                        <span>Mission ${index + 1}</span>
+                        <strong>${escapeHtml(mission.title || 'Mission')}</strong>
+                        <small></small>
+                        <span class="mission-state-chip ${state}-chip">${label}</span>
+                    </div>`;
+                if (isSelected) item.setAttribute('aria-current','step');
+                makeMissionSelectable(item, mission);
+            } else {
+                item.className = "mission-path-item locked";
 
 
-                makeMissionSelectable(
-                    item,
-                    mission
-                );
-
-            }
-
-
-            /* ==================================
-               SELECTED UNFINISHED MISSION
-            ================================== */
-
-            else if (
-                mission.isUnlocked &&
-                isSelected
-            ) {
-
-                item.className =
-                    "mission-path-item current";
-
-
-                item.innerHTML = `
-
-                    <div class="mission-path-node">
-                        <span class="interface-icon interface-icon--compass" aria-hidden="true"></span>
-                    </div>
-
-                    <div class="mission-path-content">
-
-                        <span>
-                            Mission ${index + 1}
-                        </span>
-
-                        <strong>
-                            ${escapeHtml(
-                                mission.title ||
-                                "Mission"
-                            )}
-                        </strong>
-
-                        <small>
-                            <span data-mission-progress-label>Ready to begin</span>
-                        </small>
-
-                        <span
-                            class="mission-state-chip current-chip"
-                        >
-                             Current Mission
-                        </span>
-
-                    </div>
-
-                `;
-
-
-                makeMissionSelectable(
-                    item,
-                    mission
-                );
-
-            }
-
-
-            /* ==================================
-               OTHER UNLOCKED MISSION
-            ================================== */
-
-            else if (
-                mission.isUnlocked
-            ) {
-
-                item.className =
-                    "mission-path-item unlocked";
-
-
-                item.innerHTML = `
-
-                    <div class="mission-path-node">
-                        <span class="interface-icon interface-icon--key-round" aria-hidden="true"></span>
-                    </div>
-
-                    <div class="mission-path-content">
-
-                        <span>
-                            Mission ${index + 1}
-                        </span>
-
-                        <strong>
-                            ${escapeHtml(
-                                mission.title ||
-                                "Mission"
-                            )}
-                        </strong>
-
-                        <small>
-                            Select to open
-                        </small>
-
-                        <span
-                            class="mission-state-chip unlocked-chip"
-                        >
-                            Available <span class="mission-select-arrow" aria-hidden="true">→</span>
-                        </span>
-
-                    </div>
-
-                `;
-
-
-                makeMissionSelectable(
-                    item,
-                    mission
-                );
-
-            }
-
-
-            /* ==================================
-               LOCKED MISSION
-            ================================== */
-
-            else {
-
-                item.className =
-                    "mission-path-item locked";
-
-
-                const previousMissionTitle =
-                    missions.slice(0,index).find(item => !item.isCompleted)?.title ||
-                    missions[index - 1]?.title ||
-                    "the previous mission";
+                const missing = missions.slice(0, index)
+                    .flatMap((row, position) => row.isCompleted ? [] : [position + 1]);
+                const requirement = missing.length === 1
+                    ? 'Finish Mission ' + missing[0] + ' to unlock.'
+                    : missing.length === 2
+                        ? 'Finish Missions ' + missing.join(' and ') + ' to unlock.'
+                        : missing.length && missing.at(-1) - missing[0] === missing.length - 1
+                        ? 'Finish Missions ' + missing[0] + ' through ' + missing.at(-1) + ' to unlock.'
+                        : 'Finish the earlier missions to unlock.';
 
 
                 item.innerHTML = `
@@ -1104,9 +910,7 @@ function displayMissionPath(
                         </strong>
 
                         <small>
-                            Complete “${escapeHtml(
-                                previousMissionTitle
-                            )}” to unlock
+                            ${requirement}
                         </small>
 
                         <span
@@ -1181,7 +985,7 @@ function displayMissionPath(
 >
     ${isChapterChallengeCompleted
         ? "✓ Chapter Completed"
-        : " Ready for Final Challenge"}
+        : "Ready"}
 </span>
 
             </div>
@@ -1249,7 +1053,7 @@ function displayMissionPath(
             <div class="mission-path-content">
 
                 <span>
-                    CHAPTER CHALLENGE
+                    FINAL STOP
                 </span>
 
                 <strong>
@@ -1263,7 +1067,7 @@ function displayMissionPath(
                 <span
                     class="mission-state-chip locked-chip"
                 >
-                     Final Challenge Locked
+                     Locked
                 </span>
 
             </div>
@@ -1291,6 +1095,19 @@ function displayMissionPath(
         }
     }
     if (revealNext || revealFinale) {
+        const notice = document.createElement('div');
+        notice.id = 'missionCelebration';
+        notice.setAttribute('role','status');
+        const badge = document.createElement('span');
+        badge.setAttribute('aria-hidden','true');
+        badge.textContent = '✓';
+        const message = document.createElement('strong');
+        message.textContent = 'Mission ' + (completedIndex + 1) + ' complete!';
+        const unlock = document.createElement('span');
+        unlock.textContent = revealFinale ? 'Chapter challenge unlocked!' : 'Mission ' + (completedIndex + 2) + ' unlocked!';
+        notice.append(badge,message,unlock);
+        const destination = revealFinale ? document.getElementById('chapterCompletionAction') : beginMissionButton.closest('.mission-introduction-card');
+        destination.prepend(notice);
         requestAnimationFrame(() => {
             const stop = revealFinale ? document.getElementById('chapterCompletionLink') : beginMissionButton;
             if (!stop) return;
@@ -1312,72 +1129,42 @@ function displayMissionPath(
    MAKE MISSION SELECTABLE
 ========================================== */
 
-function makeMissionSelectable(
-    item,
-    mission
-) {
-    item.setAttribute("aria-pressed",String(mission.id === selectedMissionId));
-
-    item.setAttribute(
-        "role",
-        "button"
-    );
-
-
-    item.setAttribute(
-        "tabindex",
-        "0"
-    );
-
-
-    item.setAttribute(
-        "aria-label",
-        mission.isCompleted
-            ? `View introduction for ${
-                mission.title ||
-                "mission"
-            }`
-            : `Select ${
-                mission.title ||
-                "mission"
-            }`
-    );
-
-
-    item.addEventListener(
-        "click",
-        () => {
-
-            selectMission(
-                mission
-            );
-
-        }
-    );
-
-
-    item.addEventListener(
-        "keydown",
-        (event) => {
-
-            if (
-                event.key === "Enter" ||
-                event.key === " "
-            ) {
-
-                event.preventDefault();
-
-                selectMission(
-                    mission
-                );
-
-            }
-
-        }
-    );
-
+function setTrailAction(item, mission, action) {
+    item.querySelector('small').textContent = action;
+    item.setAttribute('aria-label', action + ': ' + (mission.title || 'Mission'));
 }
 
+function makeMissionSelectable(item, mission) {
+    item.setAttribute('role','button');
+    item.tabIndex = 0;
+    const current = item.hasAttribute('aria-current');
+    setTrailAction(item, mission, mission.isCompleted ? 'Review story' :
+        current && draftCheck ? 'Checking progress…' : 'Start Story');
+    const generation = missionLoadGeneration;
+    let opening = false;
+    const open = async () => {
+        if (opening || !mission.isUnlocked || missionContent.hidden || generation !== missionLoadGeneration) return;
+        if (!current) {
+            navigatePage('story.html?' + new URLSearchParams({chapter:chapterId,mission:mission.id}));
+            return;
+        }
+        // A tap during the saved-progress check must still resume a pending quiz.
+        opening = true;
+        try {
+            if (draftCheck) await draftCheck;
+            if (generation === missionLoadGeneration && item.isConnected && !missionContent.hidden &&
+                auth.currentUser?.uid === missionUserId && selectedMissionId === mission.id) {
+                beginMissionButton.click();
+            }
+        } finally { opening = false; }
+    };
+    item.addEventListener('click',open);
+    item.addEventListener('keydown',event=>{
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        if (!event.repeat) open();
+    });
+}
 
 /* ==========================================
    ERROR

@@ -20,13 +20,16 @@ function cyclePayments(cycle) {
     const entries=[];
     for(const attempt of attempts){
         const status=paymentStatus(attempt?.status);
+        if(status==='paid'&&cycle.status!=='SUCCEEDED')continue;
         const at=Date.parse(attempt?.created);
         if(!status||!Number.isFinite(at)||!Number.isSafeInteger(attempt.attempt_number)||!Number.isSafeInteger(attempt.action_number))continue;
         entries.push({...payment,at,status,key:`${cycleKey}:${attempt.attempt_number}:${attempt.action_number}`});
     }
     const status=paymentStatus(cycle.status);
     const at=Date.parse(cycle.scheduled_timestamp);
-    if(!entries.length&&status&&Number.isFinite(at))entries.push({...payment,at,status,key:cycleKey,scheduled:true});
+    if(status&&Number.isFinite(at)&&!entries.some(entry=>entry.status===status)){
+        entries.push({...payment,at,status,key:cycleKey,scheduled:true});
+    }
     return entries;
 }
 
@@ -36,9 +39,9 @@ function mergePaymentHistory(previous, received) {
     for(const entry of [...previous,...received]){
         const key=entry.key??`sandbox:${entry.at}:${entry.kind}:${entry.status}:${entry.amount}`;
         entries.set(key,entry);
-        if(entry.cycleKey&&!entry.scheduled)detailedCycles.add(entry.cycleKey);
+        if(entry.cycleKey&&!entry.scheduled)detailedCycles.add(`${entry.cycleKey}:${entry.status}`);
     }
-    return [...entries.values()].filter(entry=>!entry.scheduled||!detailedCycles.has(entry.cycleKey))
+    return [...entries.values()].filter(entry=>!entry.scheduled||!detailedCycles.has(`${entry.cycleKey}:${entry.status}`))
         .sort((a,b)=>b.at-a.at).slice(0,historyLimit);
 }
 

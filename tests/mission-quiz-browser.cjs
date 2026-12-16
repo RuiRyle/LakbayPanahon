@@ -12,40 +12,29 @@ for(const write of require('../data/chapter1-mission1-learning-polish-migration.
 const adaptiveDraft=require('../data/mission1-adaptive-quiz-question-drafts.json');
 for(const write of adaptiveDraft.writes){catalogs.questions.push({...write.fields,id:write.path.split('/')[1],status:'active'});}
 let page=fs.readFileSync(path.join(root,'pages/quiz.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
-const styles=["student.css","quiz.css",'navy-gold-theme.css'].map(name=>fs.readFileSync(path.join(root,"css",name),"utf8")).join("\n");
+const styles=[...fs.readFileSync(path.join(root,'pages/quiz.html'),'utf8').matchAll(/href="\.\.\/css\/([\w-]+\.css)"/g)].map(match=>match[1]).map(name=>fs.readFileSync(path.join(root,"css",name),"utf8")).join("\n");
+page=page.replace('<head>','<head><base href="'+require('node:url').pathToFileURL(path.join(root,'pages')).href+'/">');
 page=page.replace("</head>","<style>"+styles+"</style></head>");
 const script=`
+${rawSource("assessment-motion.js")}
+let lastQuizError='';console.error=(...errors)=>{lastQuizError=errors.join(' ')};
+const {artifactDisplayName,artifactExhibitHref,createArtifactArtwork}=(()=>{
+${rawSource('artifact-lesson-art.js')}
+${rawSource('museum-exhibits.js')}
+return {artifactDisplayName,artifactExhibitHref,createArtifactArtwork}})();
+let hintReply;
+
+const assessmentAction=async()=>hintReply;
+const navigatePage=href=>{window.fixtureDestination=href};
 const appConfirm=async message=>window.confirm(message),appAlert=async message=>window.alert(message);
 
 if(${process.argv.includes('--storage-blocked')})Object.defineProperty(window,'sessionStorage',{get(){throw Error('Storage blocked');}});
 
-function mountLearningNavigation(container, activity, search = window.location.search) {
-    if (!container) return;
-    const chapter = new URLSearchParams(search).get("chapter");
-    const nav = document.createElement("nav");
-    nav.className = "learning-navigation";
-    nav.setAttribute("aria-label", "Learning path");
-    const list = document.createElement("ol");
-    const add = (label, href) => {
-        const item = document.createElement("li");
-        const element = document.createElement(href ? "a" : "span");
-        element.textContent = label;
-        if (href) element.href = href;
-        else element.setAttribute("aria-current", "page");
-        item.append(element);list.append(item);
-    };
-    add("Chapters", "chapters.html");
-    if (chapter) add("Mission Journey", "mission.html?" + new URLSearchParams({chapter}));
-    add(activity);
-    nav.append(list);
-    container.prepend(nav);
-}
-
-
+${rawSource('learning-navigation.js')}
 const db={},auth={currentUser:{uid:'test'}};
 const fixtureCatalogs=${JSON.stringify(catalogs)};
 const fixtureRecords=new Map();
-for(const q of fixtureCatalogs.questions){q.answerExplanations={A:'Specific feedback <img src=x>',B:'Specific feedback <img src=x>',C:'Specific feedback <img src=x>',D:'Specific feedback <img src=x>'};q.learningPoint='Database learning point';}
+for(const q of fixtureCatalogs.questions){q.answerExplanations={A:'Specific feedback <img src=x>',B:'Specific feedback <img src=x>',C:'Specific feedback <img src=x>',D:'Specific feedback <img src=x>'};q.answerExplanations[q.correctAnswer]='Correct choice feedback';q.learningPoint='Database learning point';}
 for(const[name,docs]of Object.entries(fixtureCatalogs))for(const row of docs)fixtureRecords.set(name+'/'+row.id,row);
 fixtureRecords.set('learningSettings/progression',{xpPerLevel:100,version:1});
 fixtureRecords.set('users/test',{role:'student',status:'active',firstName:'Test',xp:0,level:1});
@@ -76,7 +65,7 @@ ${source('mission-review.js')}
 ${source('student-rewards-client.js')}
 const startMissionQuiz=(()=>{${source('mission-assessment-client.js')};return startMissionQuiz;})();
 
-const restartControl=(container,label,restart)=>{const button=document.createElement('button');button.hidden=true;button.addEventListener('click',async()=>{if(window.confirm('Restart?'))await restart();});container.prepend(button);return button;};
+function restartControl${rawSource('learning-draft.js').split('function restartControl')[1]}
 window.confirm=()=>true;
 const fixtureDrafts=new Map();
 const draftStatus=container=>{const p=document.createElement('p');container.prepend(p);return p;};
@@ -85,8 +74,14 @@ ${source('quiz-draft-policy.js')}
 ${source('quiz.js').replace(/window\.location\.href\s*=\s*"login\.html";/g, 'window.fixtureLoginRedirect = true;')}
 const tick=()=>new Promise(resolve=>setTimeout(resolve,40));
 const check=(condition,message)=>{if(!condition)throw Error(message);};
+async function beginIfNeeded(){
+ const begin=document.querySelector('#quizMissionBriefing button');
+ if(!begin)return;
+ begin.click();
+ for(let i=0;i<90&&!quizStarted;i++)await tick();
+}
 async function answerSet(correct){
- document.querySelector("#quizMissionBriefing button")?.click();
+ await beginIfNeeded();
  for(let index=0;index<5;index++){
    const question=questions[index];
    const answer=index<correct?question.correctAnswer:question.correctAnswer==='A'?'B':'A';
@@ -99,12 +94,61 @@ async function answerSet(correct){
  }
 }
 (async()=>{
+ document.body.classList.remove("auth-checking");
  document.body.classList.add("authenticated");
+ if(${process.argv.includes("--mobile")}) document.body.style.maxWidth="390px";
+ const fits=id=>{const node=document.getElementById(id);check(node.scrollWidth<=node.clientWidth+2,'Overflow in '+id+' '+node.scrollWidth+'/'+node.clientWidth+' '+[...node.querySelectorAll('*')].filter(el=>el.getBoundingClientRect().right>node.getBoundingClientRect().right+3).slice(0,5).map(el=>el.className||el.id));};
  await tick();check(!quizContent.hidden,'Quiz did not load: '+quizError.textContent);
  check(questions.length===5,'Quiz did not select five questions');
  check(document.getElementById('quizMissionBriefing')&&questionCard.hidden,'New attempt skips briefing');
- document.querySelector('#quizMissionBriefing button').click();
+ missionRewards={base:25,firstTry:3,perfect:3};
+ renderMissionBriefing();
+ check(document.querySelectorAll('#quizMissionBriefing .mission-xp-parts dd').length===3 && document.getElementById('quizMissionBriefing').textContent.includes('31 XP'),'Briefing bonus breakdown missing');
+ function checkRewards(parent){
+  const strip=parent.querySelector('.mission-xp-parts');
+  const medals=strip.querySelectorAll('.xp-medal');
+  check(medals.length===3,'Missing XP medals');
+  const rects=[...medals].map(el=>el.getBoundingClientRect());
+  check(rects.every((r,i)=>r.width && (!i || (strip.clientWidth<=670 ? r.top>=rects[i-1].bottom : r.left>=rects[i-1].right))),'XP medals overlap or wrap incorrectly');
+  check(strip.scrollWidth<=strip.clientWidth+2,'XP strip overflow');
+ }
+ checkRewards(document.getElementById('quizMissionBriefing'));
+ const originalCarry=learningNavigation.carry;
+ learningNavigation.carry=href=>carryClassroomContext(href,'?classroom=room&activity=goal&chapter=c1&mission=mission-1',location.href);
+ const backToStory=new URL(lessonReviewUrl(),location.href);
+ check(backToStory.searchParams.get('activity')==='goal'&&backToStory.searchParams.get('classroom')==='room','Lesson review lost classroom context');
+ learningNavigation.carry=originalCarry;
+ check(document.querySelector('#quizMissionBriefing button').textContent==='Start Mission Quiz','Wrong quiz start label');
+ check(document.querySelector('#quizMissionBriefing .quiz-briefing-guide').textContent.includes('use a hint'),'Missing first try rule');
+ check(!quizRestartMessage().includes('first try bonus'),'Restart warns before the attempt starts');
+ fits('quizMissionBriefing'); await beginIfNeeded(); fits('questionCard'); fits('quizOptions');
  check(!questionCard.hidden&&quizStarted&&!document.getElementById('quizMissionBriefing'),'Begin expedition failed');
+ const firstId=questions[0].id;
+ for(const chosen of ['A','B']){
+    quizExpedition={hearts:3};
+    studentAnswers[firstId]=chosen;
+    displayQuestion();
+    fits('quizExpedition');
+    check(previousQuestionButton.hidden && document.getElementById('flagQuestionButton').hidden,'Expedition exposes a change-answer action');
+    hintReply={answers:{},expedition:{hearts:3,lifeline:{questionId:firstId,option:'B'}}};
+    lifelineButton.click();
+    check(quizOptions.inert && nextQuestionButton.disabled,'Answer controls active during hint');
+    await tick();
+    check(!quizOptions.inert && lifelineButton.disabled,'Hint did not finish');
+    check(quizRestartMessage().includes('first try bonus'),'Restart after a hint must explain first try eligibility');
+    let prompt='';
+    window.confirm=message=>{prompt=message;return false};
+    const beforeCancel=currentAttemptId;
+    restartQuizButton.click();await tick();
+    check(prompt.includes('first try bonus')&&beforeCancel===currentAttemptId&&!quizContent.inert,'Cancelled restart lost attempt or omitted warning');
+    window.confirm=()=>true;
+    check(quizOptions.querySelector('[data-option="B"]').disabled,'Eliminated answer still available');
+    check(studentAnswers[firstId]===(chosen==='A'?'A':undefined),'Hint changed the wrong selection');
+    check(nextQuestionButton.disabled===(chosen==='B'),'Confirmation state after hint');
+ }
+ quizExpedition=null;
+ delete studentAnswers[firstId];
+ displayQuestion();
  check(questions.every(question=>question.difficulty==='medium'),'First-time learner did not start at blueprint difficulty');
  const openingQuestion=questions[0];
  const wrongOpeningAnswer=['A','B','C','D'].find(letter=>letter!==openingQuestion.correctAnswer);
@@ -118,15 +162,16 @@ async function answerSet(correct){
  window.confirm=()=>true;document.querySelector('.quiz-option[data-option="'+openingQuestion.correctAnswer+'"]').click();await tick();check(studentAnswers[openingQuestion.id]===openingQuestion.correctAnswer&&!studentAnswers[laterId],'Confirmed answer change did not reset adaptive answers');
  restartQuizButton.click();await tick();
  check(currentQuestionIndex===0&&questions.length===5&&Object.keys(studentAnswers).length===0,'Adaptive probe did not reset before browser flow checks');
- document.querySelector('#quizMissionBriefing button')?.click();
+ await beginIfNeeded();
  check(!questionCard.hidden,'Adaptive probe restart did not begin a clean attempt');
  studentAnswers[questions[0].id]='A';lockedAnswers[questions[0].id]=true;displayQuestion();document.querySelector('.quiz-option[data-option="B"]').click();check(studentAnswers[questions[0].id]==='B','Previously locked answer cannot be revised');delete studentAnswers[questions[0].id];delete lockedAnswers[questions[0].id];displayQuestion();
- quizStarted=false;await loadQuiz();check(!questionCard.hidden&&!document.getElementById('quizMissionBriefing'),'Started attempt does not resume after a cold start');
- check(getComputedStyle(quizResult).display==='none','Result visible before submission');
+ quizStarted=false;await loadQuiz();check(!questionCard.hidden&&!document.getElementById('quizMissionBriefing'),'Started attempt does not resume after a cold start '+JSON.stringify({error:quizError.textContent,quizStarted,securedQuiz,hidden:questionCard.hidden,notice:document.getElementById('quizSetNotice').textContent}));
+ check(document.querySelector('#quizResumePanel .begin-mission-button').textContent==='Resume Quiz','Missing resume action');
+ fits('quizResumePanel');check(document.querySelector('#quizResumePanel progress').max===questions.length,'Wrong resume progress');check(getComputedStyle(quizResult).display==='none','Result visible before submission');
  check(getComputedStyle(document.getElementById('reinforcePassedTopicsLink')).display==='none','Hidden practice link displayed by CSS');
- check(document.getElementById('quizPassingRequirement').textContent.includes('3 correct (60%)'),'Quiz intro requirements missing');
+ check(document.getElementById('quizPassingTarget').textContent==='3 of 5 correct','Quiz intro requirements missing');
  fixtureRecords.get('quizzes/'+currentQuiz.id).passingScore=80;await loadQuiz();
- check(document.getElementById('quizPassingRequirement').textContent.includes('4 correct (80%)'),'Quiz intro uses fixed pass threshold');
+ check(document.getElementById('quizPassingTarget').textContent==='4 of 5 correct','Quiz intro uses fixed pass threshold');
  fixtureRecords.get('quizzes/'+currentQuiz.id).passingScore=60;await loadQuiz();
  fixtureLoadFailure=true;await loadQuiz();
  check(!quizError.hidden&&!retryQuizLoadButton.hidden&&!quizLoadPending,'Load failure lacks recovery');
@@ -143,7 +188,7 @@ async function answerSet(correct){
  check(currentQuestionIndex===1&&studentAnswers[questions[0].id]==='A'&&lockedAnswers[questions[0].id],'Quiz draft did not restore');
  check(flaggedQuestions.has(questions[0].id),'Saved draft lost review flag');
  await submitQuiz();check(!quizSubmitted&&!document.getElementById('flagReviewPanel').hidden,'Flags skipped submission review');check(document.querySelectorAll('.quiz-journal-question').length===questions.length,'Journal omits questions');check(document.querySelector('.quiz-journal-question').textContent.includes(questions[0].optionA),'Journal omits selected answer text');check(document.querySelector('.quiz-journal-summary').textContent.includes('1 of 5 answered'),'Journal count incorrect');check(document.querySelector('.quiz-journal-question').dataset.flagged==='true','Review flag not visible');
- document.querySelector('#flagReviewPanel button').click();check(currentQuestionIndex===0,'Flag review did not return to checkpoint');check(document.activeElement===questionText,'Review return did not focus question');
+ fits('flagReviewPanel');document.querySelector('#flagReviewPanel button').click();check(currentQuestionIndex===0,'Flag review did not return to checkpoint');check(document.activeElement===questionText,'Review return did not focus question');
  document.getElementById('flagQuestionButton').click();check(!flaggedQuestions.size,'Flag cannot be removed');currentQuestionIndex=1;displayQuestion();
  const unchangedExplanation=questions[0].explanation;
  fixtureRecords.get('questions/'+questions[0].id).explanation='Updated feedback only';
@@ -158,25 +203,26 @@ async function answerSet(correct){
  first=questions.map(q=>q.id);studentAnswers[questions[0].id]='A';initialAttempt=currentAttemptId;await fixtureAuthListener(auth.currentUser);
  check(currentAttemptId===initialAttempt&&studentAnswers[questions[0].id]==='A','Auth refresh reset an unfinished quiz');
  await answerSet(2);
- check(!quizResult.hidden&&quizResultTitle.textContent.includes('Training'),'Failed result not shown');
+ check(!quizResult.hidden&&quizResultTitle.textContent==='Keep practicing!','Failed result not shown '+lastQuizError+quizResultTitle.textContent+' '+document.getElementById('quizSaveStatus').textContent);
  check(document.getElementById('reinforcePassedTopicsLink').hidden,'Failure offered duplicate passing-only practice link');
  check(getComputedStyle(document.getElementById('reinforcePassedTopicsLink')).display==='none','Failed result displays hidden reinforcement link');
  check(document.querySelectorAll('#quizWeakTopics .result-topic-route').length===3,'Weak topics missing');
  check(fixtureRecords.get('users/test').xp===0,'Failure awarded XP');
- check(quizResult.dataset.outcome==='retry'&&document.getElementById('expeditionResultSummary').textContent.includes(Math.ceil(questions.length*requirePassingScore(currentQuiz)/100)+' correct'),'Recovery summary omits the required correct-answer count');
+ check(quizResult.dataset.outcome==='retry'&&document.getElementById('quizResultPassingGoal').textContent.includes(Math.ceil(questions.length*requirePassingScore(currentQuiz)/100)+' correct'),'Recovery summary omits the required correct-answer count');
  const topicSceneLink=document.querySelector('.result-topic-route a');check(topicSceneLink&&new URL(topicSceneLink.href).searchParams.get('reviewTopic'),'Result does not route to teaching scenes');
 
  check(topicSceneLink.textContent==='1. Review the lesson'&&topicSceneLink.getAttribute('aria-label').includes('Review the lesson:'),'Recovery lesson step is unclear');
  const practiceStep=document.querySelector('.result-topic-route a:nth-of-type(2)');check(practiceStep.textContent==='2. Try practice'&&new URL(practiceStep.href).searchParams.get('topic')===new URL(topicSceneLink.href).searchParams.get('reviewTopic'),'Recovery practice step lost its topic');
- check(!retryQuizButton.hidden&&retryQuizButton.textContent==='Retry Quiz Now','Explicit retry shortcut unavailable');
+ check(!retryQuizButton.hidden&&retryQuizButton.textContent.trim()==='Try Again','Explicit retry shortcut unavailable');
  const extraTopics=document.querySelector('.quiz-other-review-topics');check(extraTopics&&!extraTopics.open&&extraTopics.querySelectorAll('.result-topic-route').length===2,'Recovery does not show one recommended topic first');check(document.querySelector('#quizWeakTopics > .result-topic-route').textContent.includes('Start here'),'Primary recovery recommendation missing');check(document.getElementById('reviewLessonLink').hidden,'Failure still displays duplicate general lesson action');
  check(Boolean(continueResultButton.closest('.quiz-result-actions').compareDocumentPosition(document.getElementById('quizAnswerReview'))&Node.DOCUMENT_POSITION_FOLLOWING),'Recovery actions are buried below answer explanations');
  const missedReview=document.querySelector('.quiz-review-item.incorrect');
  check(missedReview.textContent.includes('Specific feedback <img src=x>')&&missedReview.textContent.includes('Database learning point'),'Authored feedback not shown');
+ quizAnswerReview.open=true;fits('quizAnswerReview');fits('quizAnswerReviewList');quizAnswerReview.open=false;
  check(!missedReview.querySelector('img'),'Feedback rendered as HTML');
  const recoveryLinks=[...missedReview.querySelectorAll('a')];
  check(new URL(recoveryLinks[0].href).searchParams.get('mission')==='mission-1','Lesson link lost mission');
- check(new URL(recoveryLinks[1].href).searchParams.get('topic'),'Practice link lost topic');
+ check(new URL(practiceStep.href).searchParams.get('topic'),'Practice link lost topic');
  first=questions.map(q=>q.id);
  retryQuizButton.click();await tick();
  check(questions.every(q=>!first.includes(q.id)),'Retry reused question set');
@@ -187,14 +233,26 @@ async function answerSet(correct){
  check(fixtureDrafts.has('quizmission-1'),'Failed save must retain the quiz draft');
  nextQuestionButton.click();document.querySelector('#flagReviewPanel button:last-child')?.click();await tick();
  check(currentAttemptId===uncertainAttempt&&JSON.stringify(studentAnswers)===uncertainAnswers,'Retry must preserve attempt and answers');
+ fits('quizResult');check(quizScore.style.getPropertyValue('--score-fill')==='60%','Score ring incorrect');
  check(quizResultTitle.textContent.includes('Passed'),'Passing result not shown');
- await tick();const fieldNotes=document.getElementById('missionLearningSummary');check(fieldNotes&&fieldNotes.textContent.includes('What your quiz shows')&&fieldNotes.textContent.includes('What you can revisit'),'Mission learning summary missing');check(fieldNotes.querySelector('a[href*="reviewTopic="]'),'Learning summary omits topic-review action');check(!fieldNotes.querySelector('img'),'Summary interprets catalog text as HTML');check(fieldNotes.querySelector('.learning-summary-next')?.href.includes('chapter-challenge.html'),'All completed missions do not offer chapter challenge');
+ await tick();const fieldNotes=document.getElementById('missionLearningSummary');check(fieldNotes&&fieldNotes.textContent.includes('What your quiz shows')&&fieldNotes.textContent.includes('What you can revisit'),'Mission learning summary missing');check(fieldNotes.querySelector('a[href*="reviewTopic="]'),'Learning summary omits topic-review action');check(!fieldNotes.querySelector('img'),'Summary interprets catalog text as HTML');check(resultNextHref?.includes('chapter-challenge.html')&&continueResultButton.textContent==='Open Chapter Challenge','All completed missions do not offer chapter challenge');
 
  check(quizResult.dataset.outcome==='passed'&&!missionRewardCard.hidden&&missionRewardCard.classList.contains('new-expedition-reward'),'New reward reveal missing');
+ const originalReceipt=lastCompletionResult,originalReward=lastMissionReward;
+ lastCompletionResult={...originalReceipt,xpBreakdown:{base:25,firstTry:3,perfect:3}};
+ lastMissionReward=31;
+ displayMissionRewards(); displayMissionRewards();
+ check(missionRewardCard.querySelectorAll('.mission-xp-parts dd').length===3 && missionXpReward.textContent.includes('31 XP'),'XP breakdown missing or duplicated');
+ checkRewards(missionRewardCard); fits('missionRewardCard');
+ quizResult.removeAttribute('data-fresh-result');
+ displayMissionRewards();
+ check(!missionRewardCard.classList.contains('new-expedition-reward')&&!missionRewardCard.hidden,'Saved receipt should be visible without a new celebration');
+ quizResult.setAttribute('data-fresh-result','');
+ lastCompletionResult=originalReceipt;lastMissionReward=originalReward;
  const savedReward=lastMissionReward,savedArtifact=lastArtifactResult;lastMissionReward=0;lastArtifactResult=null;displayMissionRewards();check(missionRewardCard.hidden&&!missionRewardCard.classList.contains('new-expedition-reward'),'Replay shows a new reward reveal');lastMissionReward=savedReward;lastArtifactResult=savedArtifact;displayMissionRewards();
 
  check(getComputedStyle(document.getElementById('reinforcePassedTopicsLink')).display!=='none','Passed reinforcement link remained hidden');
- check(document.getElementById('quizReinforcementSummary').textContent.includes('Mission complete')&&!document.getElementById('reinforcePassedTopicsLink').hidden,'Passing result hides reinforcement');
+ check(document.getElementById('quizReinforcementSummary').textContent.includes('Topics to revisit')&&!document.getElementById('reinforcePassedTopicsLink').hidden,'Passing result hides reinforcement');
  check(new URL(document.getElementById('reinforcePassedTopicsLink').href).searchParams.get('mission')==='mission-1','Optional practice lost mission context');
  check(fixtureRecords.get('users/test').xp===25,'XP not awarded');
  check(lastArtifactResult.newlyEarned===true,'Artifact result lost');
@@ -227,10 +285,10 @@ async function answerSet(correct){
  questions=${JSON.stringify(require('../data/content-quality-fixes-migration.json').writes.filter(w=>w.fields.question).map(w=>({id:w.path.split('/')[1],...w.expected,...w.fields})))};
  for(let i=0;i<questions.length;i++){currentQuestionIndex=i;displayQuestion();check(questionText.textContent===questions[i].question,'Revised question text did not render');check(quizOptions.querySelectorAll('button').length===4,'Revised choices did not render');check([...quizOptions.querySelectorAll('button')].some(b=>b.textContent.includes(questions[i]['option'+questions[i].correctAnswer])),'Revised scoring answer lost');}
  document.getElementById('result').textContent='PASS: fail/retry/pass, rewards, failed-save recovery, load recovery, auth refresh and delayed load/save after sign-out';
-})().catch(error=>{document.getElementById('result').textContent='FAIL: '+error.message;});
+})().catch(error=>{document.getElementById('result').textContent='FAIL: '+error.message+' '+error.stack?.split('\\n')[1];});
 `;
 page=page.replace('</body>','<output id="result">RUNNING</output><script type="module">'+script+'</script></body>');
 const file=path.join(temp,'quiz.html');fs.writeFileSync(file,page);
-const result=spawnSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--user-data-dir='+path.join(temp,'browser'),'--dump-dom','--virtual-time-budget=5000','file:///'+file.replaceAll('\\','/')+'?chapter=c1&mission=mission-1'],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024,windowsHide:true});
+const result=spawnSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless',process.argv.includes('--mobile')?'--window-size=390,844':'--window-size=1366,900','--disable-gpu','--no-first-run','--no-default-browser-check','--user-data-dir='+path.join(temp,'browser'),'--dump-dom','--virtual-time-budget=30000','file:///'+file.replaceAll('\\','/')+'?chapter=c1&mission=mission-1'],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024,windowsHide:true});
 if(result.error)throw result.error;
 const match=result.stdout.match(/<output id="result">([^<]+)<\/output>/);console.log(match?.[1]||'FAIL: browser returned no result');process.exitCode=match?.[1].startsWith('PASS:')?0:1;

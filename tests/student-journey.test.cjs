@@ -123,11 +123,12 @@ test('practice save failure is visible and retry reuses an acknowledged record',
         practiceResults: [{ questionId: 'q1', topic: 'trade', firstTryCorrect: false, attempts: 2 }],
         practiceSessionReference: { id: 'stable-session' },
         practiceSessionGeneration: 1, practiceSavePending: false, practiceDraftReady: false, practiceDraft: null,
-        practiceSaveStatus: { textContent: '' },
-        document: { getElementById: () => null },
+        practiceSaveStatus: { textContent: '', dataset: {} },
+        learningNavigation: { classroomReturn: null },
+        document: { getElementById: id => id === 'practiceFinishNextNote' ? {} : null },
         refreshPracticeReview: async () => {},
-        retryPracticeSaveButton: { hidden: true, disabled: false },
-        retryMissionQuizButton: { disabled: false },
+        retryPracticeSaveButton: { hidden: true, disabled: false, focus() {} },
+        retryMissionQuizButton: { disabled: false, classList: {toggle() {}} },
         serverTimestamp: () => 'timestamp',
         getDocFromServer: async () => ({ exists: () => !!stored, data: () => stored,
             metadata: {fromCache:false,hasPendingWrites:false} }),
@@ -145,14 +146,17 @@ test('practice save failure is visible and retry reuses an acknowledged record',
         source.indexOf('async function finishPractice()'));
     const persist = source.slice(source.indexOf('async function persistPracticeSession()'),
         source.indexOf('retryPracticeSaveButton.addEventListener'));
-    vm.runInContext(read('quiz-draft-policy.js').replace(/export /g, '') + save + persist + '\nglobalThis.persist = persistPracticeSession;', context);
+    const actions = source.slice(source.indexOf('function showPracticeFinishAction('),source.indexOf('function renderPracticeNextSteps('));
+    vm.runInContext(read('quiz-draft-policy.js').replace(/export /g, '') + actions + save + persist + '\nglobalThis.persist = persistPracticeSession;', context);
     await context.persist();
     assert.match(context.practiceSaveStatus.textContent, /could not confirm.*saved/);
     assert.match(context.practiceSaveStatus.textContent, /Retry Saving Progress/);
+    assert.equal(context.retryMissionQuizButton.textContent, 'Continue to Quiz');
     assert.equal(context.retryPracticeSaveButton.hidden, false);
     assert.equal(context.retryMissionQuizButton.disabled, false);
     await context.persist();
     assert.match(context.practiceSaveStatus.textContent, /has been saved/);
+    assert.equal(context.retryMissionQuizButton.textContent, 'Retry Mission Quiz');
     assert.equal(context.retryPracticeSaveButton.hidden, true);
     assert.equal(writes, 2);
     assert.equal(stored.topicsForReview[0], 'trade');

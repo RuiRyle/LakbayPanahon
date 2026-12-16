@@ -2746,3 +2746,895 @@ body.lakbay-theme.challenge-web-page .chapter-challenge-intro.challenge-active .
     min-height: 44px;
     margin-block-start: .75rem;
 }
+
+/* Challenge briefing */
+body.lakbay-theme.challenge-web-page .chapter-challenge-info > div {
+    border-radius: 14px;
+    border: 1px solid #416278;
+    background: linear-gradient(145deg,#19394e,#112c40);
+    padding: 14px 10px;
+    gap: 4px;
+}
+body.lakbay-theme.challenge-web-page .chapter-challenge-info > div:nth-child(2) {
+    background: linear-gradient(145deg,#1d484a,#123440);
+    border-color: #50897e;
+}
+body.lakbay-theme.challenge-web-page .chapter-challenge-info > div:nth-child(2) strong {color:#b5f1d7}
+body.lakbay-theme.challenge-web-page .chapter-challenge-info > div strong {
+    font-size:clamp(1.15rem,2vw,1.5rem);
+    line-height:1.25;
+    color:#ffe1a0;
+}
+body.lakbay-theme.challenge-web-page .chapter-challenge-info > div span {
+    color:#d3e5ee;
+    font-size:.95rem;
+    line-height:1.4;
+}
+body.lakbay-theme.challenge-web-page .chapter-finale-instructions.has-hearts {
+    display:flex;
+    gap:12px;
+    align-items:center;
+    text-align:left;
+    margin:14px auto;
+    padding:12px 16px;
+    border-radius:14px;
+    background:#10283b;
+    border:1px solid #39596d;
+    font-size:1rem;
+    line-height:1.5;
+}
+.chapter-finale-instructions.has-hearts::before {
+    content:"\2665";
+    color:#ff9597;
+    font-size:1.65rem;
+    line-height:1;
+}
+@media(max-width:600px){
+    body.lakbay-theme.challenge-web-page .chapter-challenge-info > div {padding:10px 6px}
+    body.lakbay-theme.challenge-web-page .chapter-finale-instructions.has-hearts {margin-inline:12px}
+}
+body.lakbay-theme.challenge-web-page .chapter-challenge-info {
+    gap:10px;
+    padding-block:14px;
+}
+body.lakbay-theme.challenge-web-page .finale-crest .chapter-challenge-icon .interface-icon {
+    width:clamp(32px,4vw,48px);
+    height:clamp(32px,4vw,48px);
+    background-color:#ffdd96;
+}
+@media(max-width:600px){
+    body.lakbay-theme.challenge-web-page .chapter-challenge-info > div:last-child {
+        justify-content:center;
+        text-align:center;
+    }
+    body.lakbay-theme.challenge-web-page .chapter-challenge-info > div:last-child strong {font-size:1rem}
+}
+
+/* Keep the question and its choices together, including at phone widths. */
+
+body.challenge-web-page #chapterChallengeQuiz {
+    padding:0;
+    border-radius:18px;
+    border:1px solid #94784e;
+    background:#0c2334;
+    overflow:clip;
+}
+body.challenge-web-page #chapterChallengeQuiz::before {content:none}
+#chapterChallengeQuiz .guardian-arena {
+    display:grid;
+    grid-template-columns:clamp(80px,11vw,116px) minmax(0,1fr) auto;
+    align-items:center;
+    gap:clamp(12px,2vw,24px);
+    padding:16px clamp(16px,3vw,32px);
+    background:
+        linear-gradient(95deg,#08182766,#081827f2 27%,#081827da 66%,#071625a3),
+        var(--chapter-finale-art,url("../assets/landing/journey-finale.webp")) center 42% / cover,#102b3f;
+    border-top:3px solid #e3be75;
+    border-bottom:1px solid #927346;
+    text-align:start;
+}
+.arena-crest {
+    display:block;width:100%;height:auto;
+    background:radial-gradient(closest-side,var(--guardian-aura,#438d8755),transparent);
+    filter:drop-shadow(0 4px 6px #0008);
+}
+.arena-summary {min-width:0}
+.arena-identity {display:grid;gap:4px}
+.arena-chapter {
+    color:#ffda94;letter-spacing:.12em;font-size:.77rem;
+    font-weight:800;text-transform:uppercase;line-height:1.4;
+}
+.arena-name {
+    font:600 clamp(1.45rem,2.8vw,2.1rem)/1.15 var(--student-editorial);
+    color:#fff3d5;text-wrap:balance;overflow-wrap:anywhere;
+}
+#chapterChallengeQuiz .guardian-arena .challenge-question-header {
+    display:flex;align-items:center;gap:12px;
+    padding:0;margin:12px 0 0;background:none;border:0;
+    line-height:1.35;
+}
+#chapterChallengeQuiz #challengeQuestionProgress {color:#e5f2f8;font-size:1rem;white-space:nowrap}
+#chapterChallengeQuiz .guardian-arena .challenge-progress-track {
+    flex:1;min-width:50px;height:12px;margin:0;
+    background:#476073;border:0;border-radius:4px;
+    mask-image:repeating-linear-gradient(to right,#000 0 calc(100% / var(--question-count) - 3px),transparent 0 calc(100% / var(--question-count)));
+}
+#chapterChallengeQuiz .guardian-arena .challenge-progress-fill {
+    background:linear-gradient(#ffe3a4,#e5ac4e);height:100%;border-radius:0;
+}
+#chapterChallengeQuiz .guardian-arena.final-question #challengeQuestionProgress {color:#ffda94}
+#chapterChallengeQuiz .guardian-arena.final-question {border-top-color:#ffe2a3;box-shadow:inset 0 -2px 0 #e0b265}
+#chapterChallengeQuiz .guardian-arena .chapter-heart-strip:not([hidden]) {
+    display:grid;justify-items:center;gap:6px;
+    border:1px solid #aa895c88;border-radius:15px;
+    padding:10px 14px;background:#071726df;margin:0;
+}
+#chapterChallengeQuiz #chapterHeartCount {font-size:.95rem;color:#fff0d5;line-height:1.4}
+#chapterChallengeQuiz .chapter-heart-tokens {gap:5px}
+#chapterChallengeQuiz .chapter-heart-tokens span {
+    display:block;width:auto;height:auto;background:none;border:none;
+    color:#ff8e86;font-size:1.45rem;line-height:1;
+}
+#chapterChallengeQuiz .chapter-heart-tokens .spent {color:#5c7385}
+#chapterChallengeQuiz #chapterHeartFeedback:empty {display:none}
+#chapterChallengeQuiz #chapterHeartFeedback:not(:empty) {
+    margin:0;padding:10px 18px;text-align:center;
+    font-size:1rem;line-height:1.45;background:#163b45;color:#c1efdc;
+}
+#chapterChallengeQuiz #chapterHeartFeedback:not([data-outcome=correct]):not(:empty) {background:#412d32;color:#ffe1bd}
+@media(max-width:760px){
+    #chapterChallengeQuiz .guardian-arena {
+        grid-template-columns:68px minmax(0,1fr);
+        padding:12px;gap:10px;
+    }
+    .arena-summary {display:contents}
+    .arena-name {font-size:1.3rem}
+    .arena-chapter {font-size:.71rem;letter-spacing:.07em}
+    #chapterChallengeQuiz .guardian-arena .challenge-question-header {
+        grid-column:1 / -1;margin:0;gap:10px;
+    }
+    #chapterChallengeQuiz .guardian-arena .chapter-heart-strip:not([hidden]) {
+        grid-column:1 / -1;display:flex;justify-content:space-between;
+        padding:0 2px;border:0;background:none;
+    }
+    #chapterChallengeQuiz .chapter-heart-tokens span {font-size:1.22rem}
+    #chapterChallengeQuiz #challengeQuestionProgress {font-size:.94rem}
+}
+.challenge-web-page #chapterChallengeQuiz .challenge-question-card {
+    margin:0;
+    background:linear-gradient(150deg,#173c47,#10283c 52%);
+    border:0;
+    padding:clamp(14px,2vw,26px);
+    border-radius:0;
+}
+.challenge-web-page #chapterChallengeQuiz #challengeQuestionText {
+    margin:10px 0 16px;
+    padding:0;
+    border:0;
+    font-size:clamp(1.24rem,2vw,1.65rem);
+    line-height:1.4;
+    color:#fff6df;
+    text-wrap:pretty;
+}
+.challenge-web-page #chapterChallengeQuiz .challenge-options:has(> .challenge-option) {gap:10px}
+.challenge-web-page #chapterChallengeQuiz button.challenge-option {
+    min-height:56px;
+    padding:11px 14px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    text-align:start;
+    border:1px solid #4a6a7a;
+    background:#10293e;
+    border-radius:14px;
+}
+.challenge-web-page #chapterChallengeQuiz .challenge-option-letter {
+    display:grid;
+    place-items:center;
+    flex:0 0 34px;
+    height:34px;
+    margin:0;
+    background:#214554;
+    color:#bfeadd;
+    border-radius:11px;
+}
+.challenge-web-page #chapterChallengeQuiz .challenge-option-text {font-size:1.05rem;line-height:1.45;overflow-wrap:anywhere}
+.challenge-web-page #chapterChallengeQuiz button.challenge-option[aria-pressed=true] {
+    background:linear-gradient(110deg,#365042,#193745);
+    border-color:#edca7b;
+    box-shadow:inset 3px 0 #edca7b;
+}
+.challenge-web-page #chapterChallengeQuiz [aria-pressed=true] .challenge-option-letter {background:#142d40;color:#ffe3a3;box-shadow:inset 0 0 0 1px #d6b477}
+.challenge-web-page #chapterChallengeQuiz button.challenge-option[aria-pressed=true]::after {
+    content:"";
+    margin-inline-start:auto;
+    width:7px;height:14px;flex:none;
+    border:solid #ffe3a3;
+    border-width:0 3px 3px 0;
+    transform:rotate(45deg);
+}
+.challenge-web-page #challengeInteractionStatus:not(:empty) {
+    margin:12px 0 0;
+    color:#b5f1da;
+    font-size:1rem;
+    line-height:1.45;
+}
+.challenge-web-page #chapterChallengeQuiz #submitChallengeAnswer:disabled {
+    opacity:1;
+    background:#243e50;
+    border:1px solid #536f80;
+    color:#c3d4df;
+    box-shadow:none;
+}
+.challenge-web-page #chapterChallengeResult:is(.passed,.failed) {
+    padding:clamp(12px,2vw,24px);
+    margin-block:0;
+    background:#102939;
+    border-radius:18px;
+}
+.challenge-web-page #chapterChallengeResult .challenge-debrief {
+    border-radius:16px;
+    padding:clamp(14px,2vw,24px);
+    gap:16px;
+}
+.challenge-web-page #chapterChallengeResult .challenge-debrief-title {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    text-align:start;
+    align-items:center;
+    gap:6px 14px;
+}
+.challenge-web-page #chapterChallengeResult .challenge-debrief-title > * {grid-column:2;margin:0}
+.challenge-web-page #chapterChallengeResult .challenge-debrief-title .challenge-result-icon {
+    grid-column:1;grid-row:1 / span 2;width:46px;height:46px;
+}
+.challenge-web-page #chapterChallengeResult .challenge-debrief-title .card-label {
+    background:none;border:0;padding:0;justify-self:start;font-size:.78rem;
+}
+.challenge-web-page #chapterChallengeResult .challenge-debrief-title h2#challengeResultHeading {
+    font:600 clamp(1.45rem,3vw,2.1rem)/1.2 var(--student-editorial);
+    color:#fff1ce;
+    text-align:start;
+}
+.challenge-web-page #chapterChallengeResult .challenge-debrief-score {
+    border-radius:14px;background:#0c2437cc;
+}
+.challenge-web-page #chapterChallengeResult.failed .challenge-fail-message {
+    display:grid;gap:4px;margin:14px 0;
+    padding:12px 16px;
+    color:#d6e8ef;background:#173948;border:1px solid #416473;
+    text-align:start;line-height:1.5;border-radius:12px;
+}
+.challenge-web-page #chapterChallengeResult.failed .challenge-fail-message strong {color:#ffe0a0}
+.challenge-web-page #chapterChallengeResult .challenge-result-actions {gap:10px;margin:16px 0}
+.challenge-web-page #chapterChallengeResult .chapter-continuation-status {margin:14px 0;line-height:1.5}
+.challenge-web-page #chapterChallengeResult .challenge-review-disclosure {
+    margin:16px 0 0;
+    padding:0;
+    border:1px solid #456878;
+    border-radius:14px;
+    background:#0d2536;
+}
+.challenge-web-page #chapterChallengeResult .challenge-review-disclosure > summary {
+    padding:14px 16px;
+    font-size:1.05rem;
+    line-height:1.45;
+    color:#ffe0a1;
+    cursor:pointer;
+}
+.challenge-web-page #chapterChallengeResult .challenge-learning-review-header {display:none}
+.challenge-web-page #chapterChallengeResult .challenge-learning-review {padding:0 10px 10px;margin:0}
+.challenge-web-page #chapterChallengeResult .challenge-review-item {
+    padding:14px;
+    border-radius:12px;
+    border-inline-start:3px solid #79d7b8;
+    background:#153447;
+}
+.challenge-web-page #chapterChallengeResult .challenge-review-item.incorrect {border-inline-start-color:#f2bd74}
+.challenge-web-page #chapterChallengeResult .challenge-review-answer strong {overflow-wrap:anywhere;line-height:1.5;font-size:1rem}
+@media(max-width:650px){
+    .challenge-web-page #chapterChallengeResult .challenge-debrief-score {
+        display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px;
+    }
+    .challenge-web-page #chapterChallengeResult .challenge-debrief-score > * {margin:0;width:auto}
+    .challenge-web-page #chapterChallengeResult .challenge-debrief-score .challenge-score-label {display:none}
+    .challenge-web-page #chapterChallengeResult .challenge-debrief-score .challenge-result-summary {order:1}
+    .challenge-web-page #chapterChallengeResult .challenge-debrief-score .challenge-receipt-label {order:2}
+    .challenge-web-page #chapterChallengeResult .challenge-debrief-score .chapter-result-hearts {order:3}
+    .challenge-web-page #chapterChallengeResult .challenge-review-answers {grid-template-columns:1fr}
+}
+@media(hover:hover){
+    .challenge-web-page #chapterChallengeQuiz button.challenge-option:not(:disabled):hover {border-color:#f0cd87}
+}
+@media(prefers-reduced-motion:no-preference){
+    body.challenge-web-page:not(.lakbay-reduce-motion) #chapterChallengeQuiz .challenge-option-letter {
+        transition:background-color .18s,color .18s;
+    }
+}
+
+/* Guardian entrance only. The question and result views keep their own layout. */
+.challenge-web-page .chapter-challenge-intro:is(.challenge-active,:has(#chapterChallengeResult)) > .guardian-rules,
+.challenge-web-page .guardian-rules[hidden] { display:none }
+body.challenge-web-page.lakbay-theme .chapter-challenge-intro:not(.challenge-active) > .chapter-finale-heading {
+    --guardian-light:#94f6df;
+    --guardian-dark:#154951;
+    --guardian-aura:#27c5be66;
+    grid-template-columns: minmax(155px,31%) minmax(0,1fr);
+    align-items:center;
+    justify-items:start;
+    gap:clamp(20px,3vw,40px);
+    padding:clamp(22px,3vw,36px);
+    text-align:left;
+    background:
+        var(--student-woven-edge) top / 100% 3px no-repeat,
+        linear-gradient(90deg,#04101d42,#081626ed 43%,#071626c9 77%,#08162880),
+        linear-gradient(0deg,#081723b0,transparent 55%),
+        var(--chapter-finale-art,url("../assets/landing/journey-finale.webp")) center 45% / cover,#0c2432;
+    border:1px solid #947545;
+    border-radius:16px 16px 0 0;
+}
+body.challenge-web-page.lakbay-theme .chapter-challenge-intro > [data-realm=amber] {
+    --guardian-light:#ffe598;--guardian-dark:#624021;--guardian-aura:#ffa83973;
+}
+body.challenge-web-page.lakbay-theme .chapter-challenge-intro > [data-realm=ember] {
+    --guardian-light:#ffbe95;--guardian-dark:#702e31;--guardian-aura:#ff5c366e;
+}
+.challenge-web-page .chapter-finale-heading:has(.guardian-crest)::before,
+.challenge-web-page .chapter-finale-heading:has(.guardian-crest)::after {content:none}
+.guardian-crest {
+    width:100%;max-width:235px;height:auto;justify-self:center;
+    filter:drop-shadow(0 9px 7px #02080fc4);
+    background:radial-gradient(closest-side,var(--guardian-aura),transparent);
+}
+.challenge-web-page .chapter-finale-heading .finale-title-group {min-width:0;text-align:start}
+.challenge-web-page .chapter-finale-heading #guardianChapter {
+    display:inline-flex;align-items:center;gap:10px;
+    padding:0;background:none;border:0;
+    color:#ffdb8f;font-size:.85rem;letter-spacing:.13em;text-transform:uppercase;
+}
+.challenge-web-page .chapter-finale-heading #guardianChapter::before {
+    content:"";width:9px;height:9px;transform:rotate(45deg);
+    background:var(--guardian-light);box-shadow:0 0 12px var(--guardian-light);
+}
+.challenge-web-page .chapter-finale-heading #challengeChapterTitle {
+    color:#fff3d7;margin:10px 0 12px;line-height:1.07;
+    font-size:clamp(2rem,4vw,3.25rem);text-align:inherit;text-wrap:balance;
+}
+.challenge-web-page .chapter-finale-heading #guardianPrompt {
+    margin:0;max-width:42ch;color:#e1eef4;
+    text-align:inherit;font-size:1.08rem;line-height:1.5;text-wrap:pretty;
+}
+.challenge-web-page .guardian-rules {
+    background:#102637;border-bottom:1px solid #365363;text-align:start;
+}
+.challenge-web-page .guardian-rules summary {
+    padding:12px 22px;color:#ffdda0;font-size:1rem;font-weight:700;
+    cursor:pointer;line-height:1.4;outline-offset:-4px;
+}
+.challenge-web-page .guardian-rules summary:hover {background:#1b3a48}
+.challenge-web-page .guardian-rules #guardianTopic:not(:empty) {
+    display:block;padding:0 22px 6px;color:#b6eadb;line-height:1.4;
+}
+.challenge-web-page .guardian-rules #challengeDescription {
+    max-width:68ch;margin:0;padding:0 22px 18px;color:#deedf4;line-height:1.6;font-size:1rem;
+}
+@media(max-width:640px){
+    body.challenge-web-page.lakbay-theme .chapter-challenge-intro:not(.challenge-active) > .chapter-finale-heading {
+        grid-template-columns:1fr;gap:8px;padding:14px 16px 20px;
+        background:linear-gradient(0deg,#081626 2%,#081626e6 45%,#07162655),
+            var(--chapter-finale-art,url("../assets/landing/journey-finale.webp")) center / cover,#0c2432;
+    }
+    .challenge-web-page .guardian-crest {width:clamp(105px,32vw,146px)}
+    .challenge-web-page .chapter-finale-heading .finale-title-group {text-align:center;justify-self:center}
+    .challenge-web-page .chapter-finale-heading #challengeChapterTitle {font-size:1.85rem;margin:6px 0 8px}
+    .challenge-web-page .chapter-finale-heading #guardianChapter {font-size:.75rem;letter-spacing:.08em}
+    .challenge-web-page .chapter-finale-heading #guardianPrompt {font-size:1rem;line-height:1.4}
+}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) [data-finale-ready] .guardian-crest {
+        animation: guardian-arrival .65s cubic-bezier(.2,.75,.25,1) both;
+    }
+    body:not(.lakbay-reduce-motion) [data-finale-ready] #guardianMark {
+        animation: guardian-glow 3.6s ease-in-out infinite alternate;
+    }
+}
+@keyframes guardian-arrival {
+    from {opacity:0;transform:translateY(-12px) scale(.92)}
+    to {opacity:1;transform:none}
+}
+@keyframes guardian-glow {
+    from {filter:drop-shadow(0 0 0 transparent)}
+    to {filter:drop-shadow(0 0 2px var(--guardian-light))}
+}
+
+/* Three-second guardian encounter, independent of mission quiz timings. */
+#chapterCountdown.chapter-countdown {
+    position:fixed;
+    inset:0;
+    width:100%;
+    height:100%;
+    max-width:none;
+    max-height:none;
+    margin:0;
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:#06111d;
+    color:#fff2ce;
+    overflow:auto;
+    overscroll-behavior:contain;
+}
+#chapterCountdown::backdrop {background:#040b14}
+#chapterCountdown .encounter-stage {
+    position:relative;
+    isolation:isolate;
+    display:grid;
+    grid-template-rows:1fr auto;
+    min-height:100%;
+    box-sizing:border-box;
+    padding:clamp(14px,4vh,46px) clamp(16px,5vw,68px) max(20px,env(safe-area-inset-bottom));
+    overflow:hidden;
+}
+#chapterCountdown .encounter-scenery {
+    position:absolute;inset:0;z-index:-2;
+    background:
+        radial-gradient(ellipse at center, #07142255 4%, #030c17a8 70%, #020a12ef),
+        linear-gradient(0deg,#030b17fa, #04101fc9 32%, #0c192934 75%,#020b17aa),
+        var(--chapter-finale-art,url("../assets/landing/journey-finale.webp")) center / cover;
+}
+#chapterCountdown .encounter-stage::before {
+    content:"";position:absolute;inset:0;z-index:-1;
+    background:var(--student-woven-edge) top / 100% 4px no-repeat,
+        radial-gradient(ellipse at 50% 31%,var(--guardian-aura), transparent 44%);
+}
+#chapterCountdown .encounter-content {
+    display:grid;
+    justify-items:center;
+    align-content:center;
+    gap:clamp(8px,1.8vh,22px);
+    text-align:center;
+}
+#chapterCountdown #encounterChapter {
+    display:flex;align-items:center;gap:14px;
+    font-size:clamp(.74rem,1.35vw,.98rem);
+    font-weight:800;
+    color:#ffe0a0;
+    text-transform:uppercase;
+    letter-spacing:.16em;
+    margin:0;
+    text-shadow:0 2px 6px #000;
+}
+#encounterChapter::before,#encounterChapter::after {
+    content:"";width:clamp(22px,7vw,100px);height:1px;
+    background:linear-gradient(90deg,transparent,#e6bb68);
+}
+#encounterChapter::after {transform:scaleX(-1)}
+#chapterCountdown .encounter-guardian {
+    width:min(62vw,38vh,370px);
+    min-width:120px;
+    height:auto;
+    filter:drop-shadow(0 16px 14px #000a);
+}
+#chapterCountdown #encounterName {
+    color:#fff0c7;
+    font:600 clamp(2rem,min(6vw,7vh),4.6rem)/1.07 var(--student-editorial);
+    margin:0;
+    text-wrap:balance;
+    text-shadow:0 4px 22px #000,0 2px 4px #000;
+}
+#chapterCountdown #encounterHint {
+    color:#e2eef4;
+    font-size:clamp(1rem,1.65vw,1.25rem);
+    line-height:1.4;
+    margin:0;
+}
+.encounter-clock {
+    display:grid;place-items:center;position:relative;
+    width:clamp(72px,13vh,116px);aspect-ratio:1;
+    border-radius:50%;background:#081c2ad9;
+    box-shadow:0 0 26px #e9bd5c26;
+}
+.encounter-clock svg {position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.encounter-clock circle {fill:none;stroke:#415664;stroke-width:4}
+.encounter-clock .encounter-time {stroke:#f8cf79;stroke-dasharray:3;stroke-linecap:round}
+#chapterCountdown .encounter-clock strong {
+    font-size:clamp(2.2rem,6vh,3.6rem);
+    color:#ffdfa0;line-height:1;
+    font-variant-numeric:tabular-nums;
+}
+#chapterCountdown .encounter-actions {
+    display:flex;justify-content:center;gap:12px;padding-top:16px;
+}
+#chapterCountdown .encounter-actions button {
+    display:inline-flex;align-items:center;justify-content:center;
+    min-height:46px;padding:10px 20px;
+    border:1px solid #67808d;border-radius:14px;
+    background:#112b3c;color:#e3eef5;
+    font:700 1rem/1.35 var(--lp-font-ui);
+    cursor:pointer;
+}
+#chapterCountdown #skipChapterIntro {background:#f6d28d;color:#102537;border-color:#ffe7ad}
+#chapterCountdown button:hover {filter:brightness(1.14)}
+#chapterCountdown button:focus-visible {outline:3px solid #a2f2dd;outline-offset:4px}
+@media(max-height:520px) and (orientation:landscape){
+    #chapterCountdown .encounter-content {
+        grid-template-columns:32% minmax(0,1fr);
+        grid-template-rows:repeat(4,auto);
+        align-items:center;
+    }
+    #chapterCountdown .encounter-guardian {grid-column:1;grid-row:1 / 5;width:min(30vw,54vh)}
+    #chapterCountdown #encounterChapter {grid-column:2;letter-spacing:.07em}
+    #chapterCountdown #encounterName {font-size:1.7rem}
+    #chapterCountdown .encounter-actions {padding-top:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #chapterCountdown[open] .encounter-scenery {animation:encounter-pan 3s ease-out both}
+    body:not(.lakbay-reduce-motion) #chapterCountdown[open] .encounter-guardian {animation:encounter-rise .55s cubic-bezier(.2,.7,.25,1) both}
+    body:not(.lakbay-reduce-motion) #chapterCountdown[open] #encounterName {animation:encounter-rise .38s .12s ease-out both}
+    body:not(.lakbay-reduce-motion) #chapterCountdown[open] .encounter-time {animation:encounter-time 3s linear both}
+    body:not(.lakbay-reduce-motion) #chapterCountdown[open] .encounter-clock strong {animation:encounter-beat 1s ease-out 3}
+}
+@keyframes encounter-pan {from{transform:scale(1.09);opacity:.3}to{transform:scale(1);opacity:1}}
+@keyframes encounter-rise {from{opacity:0;transform:translateY(12px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes encounter-time {to{stroke-dashoffset:3}}
+@keyframes encounter-beat {from{transform:scale(1.2)}35%,100%{transform:scale(1)}}
+@media(max-width:480px){
+    #chapterCountdown #encounterChapter {letter-spacing:.09em;gap:8px}
+    #encounterChapter::before,#encounterChapter::after {width:14px}
+}
+@media(max-height:620px) and (orientation:portrait){
+    #chapterCountdown .encounter-guardian {width:26vh}
+    #chapterCountdown #encounterName {font-size:1.75rem}
+    #chapterCountdown .encounter-content {gap:8px}
+}
+html:has(#chapterCountdown[open]),body:has(#chapterCountdown[open]) {overflow:hidden}
+
+/* Activity surfaces inside the guardian encounter. */
+#chapterChallengeQuiz #challengeOptions {
+    min-width:0;gap:12px;
+}
+#chapterChallengeQuiz #challengeOptions :is(.matching-instructions,.trade-instructions) {
+    margin:0;padding:10px 14px;
+    border-inline-start:3px solid #8ddac9;
+    background:#0c2638;
+    font-size:1rem;line-height:1.45;
+}
+#chapterChallengeQuiz #challengeOptions .matching-row {
+    padding:12px;gap:8px;background:#122e42;
+    border:1px solid #406174;border-radius:12px;
+}
+#chapterChallengeQuiz #challengeOptions .matching-row:has(option:checked:not([value=""])) {
+    border-color:#75c8af;
+}
+#chapterChallengeQuiz #challengeOptions :is(.matching-select,.evidence-clue-select,.evidence-conclusion-select) {
+    margin:0;width:100%;max-width:100%;min-width:0;
+    min-height:46px;padding:8px 10px;border-radius:10px;
+    font-size:1rem;color:#f0f7ff;background-color:#091f30;
+}
+#chapterChallengeQuiz .trade-simulation {
+    display:grid;gap:12px;margin:0;padding:0;min-width:0;
+}
+#chapterChallengeQuiz .trade-goods-panel {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;
+}
+#chapterChallengeQuiz .trade-goods-card,
+#chapterChallengeQuiz .trade-quantity-panel {
+    min-width:0;margin:0;padding:12px;
+    background:#122e42;border:1px solid #496778;border-radius:12px;
+    overflow-wrap:anywhere;
+}
+#chapterChallengeQuiz .trade-goods-card p {margin:4px 0 0;font-size:1.1rem;line-height:1.35}
+#chapterChallengeQuiz .trade-goods-card strong {font-size:.83rem;line-height:1.3}
+#chapterChallengeQuiz .trade-quantity-controls {margin:10px auto;gap:18px}
+#chapterChallengeQuiz .trade-quantity-button {min-width:46px;min-height:46px;border:1px solid #698b9b}
+#chapterChallengeQuiz .trade-quantity-panel p {margin:0;font-size:1rem;line-height:1.4}
+#chapterChallengeQuiz #challengeOptions[data-activity=evidence] {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:12px;
+}
+#chapterChallengeQuiz #challengeOptions[data-activity=evidence] > :is(h3,p) {margin:0;line-height:1.5}
+#chapterChallengeQuiz #challengeOptions[data-activity=evidence] > label {
+    display:grid;gap:8px;font-weight:700;min-width:0;color:#ffdf9f;
+}
+#chapterChallengeQuiz .challenge-evidence-cards {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin:0;
+}
+#chapterChallengeQuiz .challenge-evidence-card {
+    border-radius:14px;padding:14px;background:#10293b;border:1px solid #45677a;
+    border-block-start:3px solid #c4a363;color:#f3f8fc;
+}
+#chapterChallengeQuiz .challenge-evidence-card h4 {color:#ffdfa0;margin:0;font-size:1.05rem}
+#chapterChallengeQuiz .challenge-evidence-card p {color:#e2eef5;margin:6px 0 0;line-height:1.5}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) .guardian-arena.final-question .arena-crest {
+        animation:arena-final-ready .65s ease-out;
+    }
+}
+@keyframes arena-final-ready {
+    45% {filter:drop-shadow(0 0 12px #ffce70);transform:scale(1.05)}
+}
+body.challenge-web-page .chapter-challenge-intro.challenge-active:has(#chapterChallengeQuiz) {
+    padding:0;background:transparent;
+}
+#chapterChallengeQuiz .guardian-arena {scroll-margin-top:12px}
+@media(max-width:380px) {
+    #chapterChallengeQuiz .guardian-arena.final-question .challenge-question-header {
+        display:grid;grid-template-columns:1fr;gap:6px;
+    }
+    #chapterChallengeQuiz .guardian-arena .challenge-progress-track {width:100%}
+}
+
+/* Each bright arc is one correct answer still needed. */
+#chapterChallengeQuiz .arena-emblem {transform:translate(12px,12px) scale(.9)}
+#chapterChallengeQuiz .guardian-ring circle {
+    fill:none;
+    stroke:var(--guardian-light,#98efdc);
+    stroke-width:10;
+    filter:drop-shadow(0 0 3px var(--guardian-aura,#57daca66));
+}
+#chapterChallengeQuiz .guardian-ring circle.broken {
+    stroke:#425268;
+    stroke-width:5;
+    filter:none;
+}
+#chapterChallengeQuiz .arena-goal:not([hidden]) {
+    display:block;
+    color:var(--guardian-light,#b3eedb);
+    line-height:1.4;
+    font-size:1rem;
+    font-weight:700;
+    margin-top:2px;
+}
+#chapterChallengeQuiz .chapter-heart-tokens .lost {position:relative}
+#chapterChallengeQuiz .chapter-heart-tokens .lost::after {
+    content:"\2665";position:absolute;inset:0;color:#ff958d;opacity:0;
+}
+@media(prefers-reduced-motion:no-preference) {
+    body:not(.lakbay-reduce-motion) #chapterChallengeQuiz .guardian-ring circle {
+        transition:stroke .35s,stroke-width .35s;
+    }
+    body:not(.lakbay-reduce-motion) #chapterChallengeQuiz .chapter-heart-tokens .lost::after {
+        animation:guardian-heart-fade .52s ease-out;
+    }
+}
+@keyframes guardian-heart-fade {
+    from {opacity:1;transform:scale(1.18)}
+    to {opacity:0;transform:translateY(-20px) scale(.55)}
+}
+@media(max-width:760px){
+    #chapterChallengeQuiz .arena-goal:not([hidden]) {font-size:.91rem}
+}
+
+/* A confirmed victory remains navigable while the guardian seal opens. */
+#chapterChallengeResult.passed .challenge-debrief.victory-scene {
+    position:relative;isolation:isolate;overflow:hidden;
+    display:grid;grid-template-columns:clamp(120px,16vw,176px) minmax(0,1fr) auto;
+    align-items:center;gap:clamp(14px,2vw,26px);
+    padding:clamp(18px,3vw,36px);
+    border:1px solid #c9a460;
+    background:
+        linear-gradient(100deg,#09172870,#081b2ee8 39%,#0a2536de),
+        var(--chapter-finale-art,url("../assets/landing/journey-finale.webp")) center 44% / cover,#0e293b;
+}
+.victory-scene::before {
+    content:"";position:absolute;inset:0;z-index:-1;
+    background:radial-gradient(ellipse at 18% 48%,#ffc95755,transparent 50%);
+}
+#chapterChallengeResult .victory-scene .challenge-debrief-title {
+    display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;
+}
+#chapterChallengeResult .victory-scene .victory-label {
+    font-size:.96rem;line-height:1.4;color:#ffdd98;
+    font-weight:750;overflow-wrap:anywhere;text-wrap:pretty;
+}
+#chapterChallengeResult .victory-scene .challenge-result-chapter-name {
+    margin:0;color:#e3eff6;font-size:1rem;line-height:1.45;overflow-wrap:anywhere;
+}
+#chapterChallengeResult .victory-scene .challenge-debrief-score {
+    min-width:0;padding:14px;border:1px solid #e7c47770;background:#081c2de6;
+}
+.victory-emblem {
+    position:relative;isolation:isolate;display:grid;place-items:center;
+    width:100%;aspect-ratio:1;
+}
+.victory-rays {
+    position:absolute;inset:-48%;z-index:-1;
+    background:repeating-conic-gradient(from 5deg,#ffdd854d 0deg 5deg,transparent 6deg 16deg);
+    mask-image:radial-gradient(circle,#000 22%,transparent 70%);
+}
+.victory-prize {
+    display:grid;place-items:center;width:74%;aspect-ratio:1;
+    background:radial-gradient(#285360,#102637);border-radius:50%;
+    box-shadow:0 0 0 2px #ffe5a3,0 0 0 7px #724822,0 0 0 9px #e7c880,0 0 46px #ffcd5ea1;
+}
+.victory-prize .interface-icon {width:54%;height:54%;color:#ffdc89}
+.victory-prize .chapter-badge-medallion {width:100%;max-width:none;height:100%;box-sizing:border-box}
+.victory-fragment {display:none;opacity:0}
+#chapterChallengeResult #chapterBadgeArea:has(.chapter-badge-earned) {
+    width:100%;max-width:none;margin:0;padding:0;
+}
+#chapterChallengeResult #chapterBadgeArea .chapter-badge-earned {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    gap:5px 20px;align-items:center;text-align:start;
+    max-width:none;width:100%;box-sizing:border-box;padding:18px 22px;margin:0;
+    border:1px solid #9a804f;border-radius:15px;
+    background:linear-gradient(110deg,#34483c,#153447 72%);
+    box-shadow:none;animation:none;
+}
+#chapterBadgeArea .chapter-badge-earned > :is(.card-label,h3,p) {
+    grid-column:1;margin:0;justify-self:start;text-align:start;overflow-wrap:anywhere;
+}
+#chapterBadgeArea .chapter-badge-earned .chapter-badge-museum-link {
+    grid-column:2;grid-row:1 / 4;margin:0;font-size:1rem;
+}
+@media(max-width:760px){
+    #chapterChallengeResult.passed .challenge-debrief.victory-scene {
+        grid-template-columns:minmax(0,1fr);justify-items:center;gap:14px;
+        padding:22px 14px 14px;
+    }
+    .victory-emblem {width:114px}
+    .victory-scene::before {background:radial-gradient(ellipse at 50% 20%,#ffce705c,transparent 60%)}
+    #chapterChallengeResult .victory-scene .challenge-debrief-title,
+    #chapterChallengeResult .victory-scene .challenge-debrief-title > * {
+        text-align:center;align-items:center;text-wrap:balance;
+    }
+    #chapterChallengeResult .victory-scene .challenge-debrief-score {
+        display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+        width:100%;box-sizing:border-box;gap:6px 12px;padding:10px;
+    }
+    #chapterChallengeResult #chapterBadgeArea .chapter-badge-earned {
+        grid-template-columns:minmax(0,1fr);padding:16px;gap:8px;
+    }
+    #chapterBadgeArea .chapter-badge-earned .chapter-badge-museum-link {
+        grid-column:1;grid-row:auto;margin-top:4px;
+    }
+}
+@media(prefers-reduced-motion:no-preference) {
+    body:not(.lakbay-reduce-motion) [data-victory=earned] #chapterBadgeArea .chapter-badge-earned {
+        animation:victory-badge-light .85s .82s ease-out;
+    }
+    body:not(.lakbay-reduce-motion) [data-victory=earned] .victory-fragment {
+        display:block;position:absolute;inset:0;width:100%;height:100%;
+        pointer-events:none;clip-path:polygon(0 0,56% 0,45% 44%,55% 53%,42% 100%,0 100%);
+        animation:guardian-split 1.05s ease-in both;
+        --flight:-62%;--tilt:-24deg;
+    }
+    body:not(.lakbay-reduce-motion) [data-victory=earned] .victory-fragment:last-child {
+        clip-path:polygon(56% 0,100% 0,100% 100%,42% 100%,55% 53%,45% 44%);
+        --flight:62%;--tilt:24deg;
+    }
+    body:not(.lakbay-reduce-motion) [data-victory=earned] .victory-prize {
+        animation:guardian-reward .68s .62s cubic-bezier(.2,.75,.25,1) both;
+    }
+    body:not(.lakbay-reduce-motion) [data-victory=earned] .victory-rays {
+        animation:guardian-rays 1.6s .4s ease-out both;
+    }
+}
+@keyframes guardian-split {
+    0%,38% {opacity:1;transform:none}
+    52% {filter:brightness(1.8)}
+    100% {opacity:0;transform:translate(var(--flight),22%) rotate(var(--tilt)) scale(.75)}
+}
+@keyframes guardian-reward {
+    from {opacity:0;transform:scale(.35)}
+    70% {opacity:1;transform:scale(1.09)}
+    to {opacity:1;transform:none}
+}
+@keyframes guardian-rays {
+    from {opacity:0;transform:rotate(-22deg) scale(.5)}
+    50% {opacity:1}
+    to {opacity:.8;transform:none}
+}
+@keyframes victory-badge-light {
+    45% {border-color:#ffe39e;box-shadow:inset 0 0 22px #ffcd6730,0 0 18px #ffcd672d}
+}
+
+/* After a defeat, keep the guardian, score and a single path back into play. */
+#chapterChallengeResult.challenge-game-over .challenge-debrief.guardian-stand {
+    position:relative;isolation:isolate;overflow:hidden;
+    display:grid;grid-template-columns:clamp(100px,14vw,150px) minmax(0,1fr) auto;
+    align-items:center;gap:clamp(14px,2vw,24px);
+    padding:clamp(18px,3vw,30px);
+    border:1px solid #a67655;border-top:3px solid #dfa76f;border-radius:16px;
+    background:
+        radial-gradient(ellipse at 8% 80%,#b24b2944,transparent 52%),
+        linear-gradient(100deg,#16152299,#111d2bee 35%,#101e2be8),
+        var(--chapter-finale-art,url("../assets/landing/journey-finale.webp")) center / cover,#132639;
+    text-align:start;
+}
+.guardian-stand .stand-crest {
+    display:block;width:100%;height:auto;
+    filter:drop-shadow(0 5px 9px #060c16);
+}
+.guardian-stand .stand-guardian {
+    font-size:.97rem;line-height:1.4;color:#ffce95;font-weight:750;
+}
+#chapterChallengeResult.challenge-game-over .guardian-stand .stand-title h2 {
+    color:#fff0d6;line-height:1.12;font-family:var(--student-editorial);
+    font-size:clamp(1.65rem,3vw,2.25rem);
+    margin:6px 0 8px;text-wrap:balance;text-align:start;
+}
+#chapterChallengeResult .guardian-stand .stand-title p {
+    color:#deebef;font-size:1rem;line-height:1.45;text-align:start;margin:0;
+}
+#chapterChallengeResult .guardian-stand .challenge-debrief-score {
+    min-width:0;display:grid;gap:4px;justify-items:center;
+    padding:16px;background:#081c2edb;border:1px solid #b88d699c;
+}
+#chapterChallengeResult .guardian-stand .challenge-debrief-score > * {margin:0}
+#chapterChallengeResult .guardian-stand .challenge-score {color:#ffda9b}
+#chapterChallengeResult .retry-plan {padding:20px 4px 0;text-align:start}
+#chapterChallengeResult .retry-goal {
+    display:flex;justify-content:space-between;flex-wrap:wrap;
+    gap:4px 12px;align-items:baseline;line-height:1.45;
+}
+.retry-goal strong {color:#fff0d6;font-size:1.08rem}
+.retry-goal span {color:#ffdb99;font-weight:700}
+.retry-meter {display:flex;gap:5px;margin:12px 0}
+.retry-meter span {
+    flex:1;height:12px;border:1px solid #65838f;border-radius:4px;background:#173245;
+}
+.retry-meter span.reached {
+    background:linear-gradient(#9de6cf,#58b99e);border-color:#86d4c3;
+}
+#chapterChallengeResult .retry-plan p {
+    margin:0;color:#d4e6ee;font-size:1rem;line-height:1.5;text-align:start;
+}
+#chapterChallengeResult .retry-problem:empty {display:none}
+#chapterChallengeResult .retry-problem:not(:empty) {
+    margin:14px 0 0;padding:12px 16px;color:#ffe2c2;background:#402833;
+    border-left:3px solid #eca879;text-align:start;border-radius:10px;
+}
+#chapterChallengeResult.challenge-game-over .challenge-review-disclosure > summary {text-align:start}
+@media(max-width:760px) {
+    #chapterChallengeResult.challenge-game-over .challenge-debrief.guardian-stand {
+        grid-template-columns:76px minmax(0,1fr);padding:14px;gap:12px;
+    }
+    #chapterChallengeResult .guardian-stand .challenge-debrief-score {
+        grid-column:1 / -1;display:flex;justify-content:center;
+        align-items:center;gap:12px;flex-wrap:wrap;padding:10px;
+    }
+    #chapterChallengeResult.challenge-game-over .guardian-stand .stand-title h2 {font-size:1.5rem}
+    #chapterChallengeResult .retry-plan {padding:14px 2px 0}
+}
+@media(max-width:390px) {
+    #chapterChallengeResult.challenge-game-over .challenge-debrief.guardian-stand {
+        grid-template-columns:58px minmax(0,1fr);gap:10px;
+    }
+    .guardian-stand .stand-title {display:contents}
+    .guardian-stand .stand-crest {grid-row:1 / 3}
+    .guardian-stand .stand-title p {grid-column:1 / -1}
+    #chapterChallengeResult.challenge-game-over .guardian-stand .stand-title h2 {margin:0}
+}
+@media(prefers-reduced-motion:no-preference) {
+    body:not(.lakbay-reduce-motion) [data-defeat=new] .stand-crest {animation:guardian-hold .65s ease-out}
+    body:not(.lakbay-reduce-motion) [data-defeat=new] .retry-meter .reached {
+        transform-origin:left;animation:retry-earned .45s .16s ease-out both;
+    }
+}
+@keyframes guardian-hold {from{opacity:.25;transform:scale(1.14)}to{opacity:1;transform:none}}
+@keyframes retry-earned {from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* Full-length answers remain readable after the native menu closes. */
+#chapterChallengeQuiz .challenge-choice {
+    position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;
+    gap:12px;align-items:center;min-width:0;min-height:48px;
+    box-sizing:border-box;padding:10px 14px;
+    border:1px solid #7091a4;border-radius:11px;background:#0a2032;
+    color:#e4eff7;font-size:1rem;font-weight:500;line-height:1.45;text-align:start;
+}
+#chapterChallengeQuiz .challenge-choice.has-choice {border-color:#87ceb4;background:#10383e;color:#dcfff1}
+#chapterChallengeQuiz .challenge-choice-text {white-space:normal;overflow-wrap:anywhere}
+#chapterChallengeQuiz .challenge-choice::after {
+    content:"";width:8px;height:8px;transform:rotate(45deg);
+    border:solid #ffdc96;border-width:0 2px 2px 0;margin:-4px 3px 0 0;
+}
+#chapterChallengeQuiz #challengeOptions .challenge-choice > select {
+    position:absolute;inset:0;width:100%;height:100%;min-height:0;
+    opacity:0;margin:0;cursor:pointer;
+}
+#chapterChallengeQuiz .challenge-choice:focus-within {outline:3px solid #ffda91;outline-offset:3px}
+@media(forced-colors:active){
+    #chapterChallengeQuiz .challenge-choice {display:block;padding:0}
+    #chapterChallengeQuiz .challenge-choice-text,#chapterChallengeQuiz .challenge-choice::after {display:none}
+    #chapterChallengeQuiz #challengeOptions .challenge-choice > select {position:static;opacity:1}
+}

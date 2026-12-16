@@ -157,6 +157,7 @@ const restartPracticeButton = restartControl(practiceContent,"Start Practice Ove
         practiceDraftStatus.textContent="Could not restart practice. Your current work is still available; try again.";
     }
 });
+restartPracticeButton.classList.add("practice-restart");
 const practiceChoices = document.getElementById("practiceChoices");
 const practiceAnswerHelp = document.getElementById("practiceAnswerHelp");
 const retryPracticeLoadButton = document.getElementById("retryPracticeLoadButton");
@@ -1464,6 +1465,27 @@ if (practiceRetryLink) practiceRetryLink.href = 'quiz.html?' + practiceRoute;
 retryPracticeLoadButton?.addEventListener("click", () => loadPractice());
 
 const learningNavigation=mountLearningNavigation(document.querySelector(".practice-page"), "Adaptive Practice")||{carry:url=>url};
+const practiceNavigation = document.querySelector('.practice-page > .learning-navigation');
+if (practiceNavigation && practiceChoices) {
+    const currentStep = practiceNavigation.querySelector('[aria-current="page"]');
+    if (currentStep) {
+        const heading = document.createElement('h2');
+        heading.className = 'practice-navigation-heading';
+        heading.textContent = currentStep.textContent;
+        heading.setAttribute('aria-current', 'page');
+        const trail = currentStep.closest('ol');
+        currentStep.closest('li')?.remove();
+        trail?.before(heading);
+    }
+    const topicShortcut = practiceNavigation.querySelector('.learning-topic-return');
+    if (topicShortcut && practiceLessonLink) {
+        const icon = topicShortcut.querySelector('.interface-icon');
+        topicShortcut.textContent = 'Review this topic';
+        if (icon) topicShortcut.prepend(icon);
+        practiceLessonLink.replaceWith(topicShortcut);
+    }
+    practiceNavigation.append(practiceChoices);
+}
 const finishReturn = practiceComplete.querySelector('.practice-continue-journey');
 if (finishReturn && learningNavigation.classroomReturn) {
     finishReturn.href = learningNavigation.classroomReturn;

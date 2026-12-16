@@ -427,7 +427,9 @@ async function loadCurrentJourney(userId,sharedProgress=null,progressionSnapshot
             renderJourney(state);
         }
         if(returnPanel){
-            if(reviewAvailable&&results[11].status==='fulfilled'){
+            if(!missionProgress.some(row=>row.userId===userId&&row.completed===true)){
+                returnPanel.textContent='Finish your first mission. Later, you can come back here for a memory challenge.';
+            }else if(reviewAvailable&&results[11].status==='fulfilled'){
                 const activeEras=new Set(eras.filter(era=>era.status==='active').map(era=>era.id));
                 const readyChapters=new Set(chapters.filter(chapter=>chapter.status==='active'&&chapter.contentReady!==false&&(!chapter.eraId||activeEras.has(chapter.eraId))).map(chapter=>chapter.id));
                 try {
@@ -441,16 +443,16 @@ async function loadCurrentJourney(userId,sharedProgress=null,progressionSnapshot
                         renderReturnToLearn(returnPanel,topic,chooseRecallQuestion(topic,practiceQuestions),index<due.length-1?()=>{index++;show();}:null);
                     };
                     show();
-                } catch {returnPanel.textContent='Your memory check is being prepared. Use Refresh Review later.';}
-            }else returnPanel.textContent='Your past learning could not be checked right now. Use Refresh Review to try again.';
+                } catch {returnPanel.textContent='We couldn’t load a question. Choose Check again below to retry.';}
+            }else returnPanel.textContent='We couldn’t check your earlier lessons. Choose Check again below to retry.';
         }
         if(reviewPanel){
             if(reviewAvailable){
                 const activeEras=new Set(eras.filter(era=>era.status==='active').map(era=>era.id));
                 const readyChapters=new Set(chapters.filter(chapter=>chapter.status==='active'&&chapter.contentReady!==false&&(!chapter.eraId||activeEras.has(chapter.eraId))).map(chapter=>chapter.id));
                 const chaptersByMission=new Map(missions.filter(mission=>mission.status==='active'&&readyChapters.has(mission.chapterId)).map(mission=>[mission.id,mission.chapterId]));
-                renderReviewTopics(reviewPanel,topics.filter(topic=>topic.missed>0&&chaptersByMission.has(topic.missionId)),chaptersByMission,'Your saved quizzes and practice currently show no topics needing extra review. Continue learning to build more evidence.');
-            }else reviewPanel.textContent='We could not load your review topics. Try Refresh Review again.';
+                renderReviewTopics(reviewPanel,topics.filter(topic=>topic.missed>0&&chaptersByMission.has(topic.missionId)),chaptersByMission,'Nothing to practice right now. Your next quiz will help us find topics to try again.');
+            }else reviewPanel.textContent='We couldn’t load your topics. Choose Check again to retry.';
         }
     } catch (error) {
         console.warn("Journey loading failed:",error);
@@ -460,8 +462,8 @@ async function loadCurrentJourney(userId,sharedProgress=null,progressionSnapshot
             const desk=document.getElementById('explorerDesk');
             if(desk?.replaceChildren)renderExplorerDesk(desk,{});
             if(trail)trail.textContent='Your lessons could not load. Retry from Continue Journey.';
-            if(reviewPanel)reviewPanel.textContent='We could not load your review topics. Try Refresh Review again.';
-            if(returnPanel)returnPanel.textContent='Your past learning could not be checked right now. Use Refresh Review to try again.';
+            if(reviewPanel)reviewPanel.textContent='We couldn’t load your topics. Choose Check again to retry.';
+            if(returnPanel)returnPanel.textContent='We couldn’t check your earlier lessons. Choose Check again below to retry.';
         }
     } finally {
         if(isCurrent()&&reviewReload)reviewReload.disabled=false;

@@ -42,36 +42,87 @@
 
     <main class="chapter-challenge-page">
         <div class="learning-view-controls" aria-label="Learning view"><button type="button" data-learning-fullscreen hidden>Full screen</button><span role="status" data-learning-fullscreen-status></span></div>
-        <dialog id="chapterCountdown" class="quiz-countdown chapter-countdown" aria-label="Starting Chapter Challenge">
-            <span class="interface-icon interface-icon--compass" aria-hidden="true"></span>
-            <p>Starting Chapter Challenge</p>
-            <strong aria-hidden="true"></strong>
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+            <defs>
+                <linearGradient id="guardianGold" x2="0.35" y2="1">
+                    <stop stop-color="#fff1b5"/><stop offset=".46" stop-color="#e9b659"/>
+                    <stop offset=".7" stop-color="#a46128"/><stop offset="1" stop-color="#ffe39a"/>
+                </linearGradient>
+                <g id="guardianWing" stroke="#f9cf7b" stroke-linejoin="round">
+                    <path fill="#132837" d="M112 83 65 61 7 39 28 92 48 102 28 100 50 136 63 140 51 144 83 182 112 164Z"/>
+                    <path fill="url(#guardianGold)" d="M100 93 17 49 34 84 90 110 42 96 56 119 91 134 60 128 78 153 107 167Z"/>
+                    <path fill="#5a3922" stroke="none" d="M27 63 93 101 39 76ZM50 105 94 128 58 115ZM69 135 95 151 79 146Z"/>
+                </g>
+            </defs>
+        </svg>
+        <dialog id="chapterCountdown" class="chapter-countdown" aria-labelledby="encounterName" aria-describedby="encounterHint">
+            <div class="encounter-stage">
+                <div class="encounter-scenery" aria-hidden="true"></div>
+                <div class="encounter-content">
+                    <p id="encounterChapter"></p>
+                    <svg class="encounter-guardian" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+                        <use href="#guardianArtwork"/>
+                    </svg>
+                    <h2 id="encounterName"></h2>
+                    <p id="encounterHint">Get ready for the first question</p>
+                    <div class="encounter-clock" aria-hidden="true">
+                        <svg viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="45"/>
+                            <circle class="encounter-time" cx="50" cy="50" r="45" pathLength="3"/>
+                        </svg>
+                        <strong>3</strong>
+                    </div>
+                </div>
+                <div class="encounter-actions">
+                    <button id="cancelChapterIntro" type="button">Back</button>
+                    <button id="skipChapterIntro" type="button" autofocus>Skip intro &rarr;</button>
+                </div>
+            </div>
         </dialog>
 
         <section class="chapter-challenge-intro" aria-labelledby="challengeChapterTitle">
             <header class="chapter-finale-heading">
-                <div class="finale-crest" aria-hidden="true">
-                    <div class="chapter-challenge-icon"><span class="interface-icon interface-icon--compass"></span></div>
-                </div>
+                <svg class="guardian-crest" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+                    <g id="guardianArtwork">
+                    <circle cx="120" cy="114" r="101" fill="#071523" fill-opacity=".62" stroke="#dfb360" stroke-opacity=".6"/>
+                    <circle cx="120" cy="114" r="94" fill="none" stroke="#ffd47d" stroke-dasharray="2 6.2" stroke-width="3"/>
+                    <use href="#guardianWing"/><use href="#guardianWing" transform="translate(240 0) scale(-1 1)"/>
+                    <g stroke="url(#guardianGold)" stroke-width="3" stroke-linejoin="round">
+                        <path fill="#0c2131" d="M120 12 139 45 173 30 161 91 120 129 79 91 67 30 101 45Z"/>
+                        <path fill="url(#guardianGold)" d="M120 13 137 55 120 79 103 55Z"/>
+                        <path fill="#2d4650" d="M120 30 128 54 120 66 112 54Z"/>
+                        <path fill="#664021" d="M72 49 120 83 168 49 154 78 120 100 86 78Z"/>
+                        <path fill="var(--guardian-light,#83ebda)" stroke="none" d="M84 78 110 92 93 90ZM156 78 130 92 147 90Z"/>
+                        <path fill="#0d2332" d="M120 105 177 94 172 157Q166 191 120 226Q74 191 68 157L63 94Z"/>
+                        <path fill="var(--guardian-dark,#13444a)" d="M120 116 167 106 162 155Q158 183 120 213Q82 183 78 155L73 106Z"/>
+                        <path fill="url(#guardianGold)" d="M120 82 133 96 120 121 107 96Z"/>
+                    </g>
+                    <circle cx="120" cy="158" r="34" fill="#091d2c" stroke="#edc273" stroke-width="2"/>
+                    <path id="guardianMark" transform="translate(96 134) scale(2)" fill="none" stroke="var(--guardian-light,#83ebda)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="M12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9Z"/>
+                    </g>
+                </svg>
 
                 <div class="finale-title-group">
-                    <span class="card-label">CHAPTER CHALLENGE</span>
+                    <span class="card-label" id="guardianChapter">Chapter Challenge</span>
                     <h1 id="challengeChapterTitle">Loading Chapter...</h1>
-                    <p id="challengeDescription">
-                        Every mission led to this final challenge. Bring your discoveries together and earn your chapter reward.
-                    </p>
+                    <p id="guardianPrompt"></p>
                 </div>
             </header>
+            <details class="guardian-rules" hidden>
+                <summary>Challenge rules</summary>
+                <strong id="guardianTopic"></strong>
+                <p id="challengeDescription"></p>
+            </details>
 
             <div class="chapter-challenge-info" role="group" aria-label="Chapter Challenge requirements">
                 <div><strong>Loading</strong><span>Questions</span></div>
-                <div><strong>Loading</strong><span>Passing Score</span></div>
-                <div><strong>Chapter badge</strong><span>Earned on first pass</span></div>
+                <div><strong>Loading</strong><span>Passing goal</span></div>
+                <div><strong>Chapter badge</strong><span>Yours when you pass</span></div>
             </div>
-            <p class="chapter-finale-instructions">Choose your answers using clues from the lessons. After you finish, review your answers and explanations.</p>
+            <p class="chapter-finale-instructions">Use clues from your lessons. You can review your answers at the end.</p>
 
             <footer class="chapter-finale-actions">
-                <button id="beginChallengeButton" class="lp-button lp-button-primary" type="button" disabled>Begin Chapter Challenge &rarr;</button>
+                <button id="beginChallengeButton" class="lp-button lp-button-primary" type="button" disabled>Enter challenge &rarr;</button>
                 <button id="backToMissionsButton" class="lp-button lp-button-secondary" type="button">&larr; Back to Missions</button>
                 <button id="retryChapterLoadButton" class="lp-button lp-button-secondary" type="button" hidden>Try Loading Again</button>
             </footer>

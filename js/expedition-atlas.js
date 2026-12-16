@@ -1,6 +1,6 @@
 import {auth,db} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
-import {collection,getDocs,query,where} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
+import {collection,getDocs,limit,query,where} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {instructionalSnapshot} from './instructional-snapshot.js';
 import {loadEras} from './chapters.js';
 
@@ -21,18 +21,70 @@ const islandArtByEra = new Map([
  ['resistance-national-consciousness', 'floating-island-reform.png']
 ]);
 function preview(era,chapters,trigger){
- content.replaceChildren();returnFocus=trigger;
- const title=node('h2',era.title||'Historical destination');title.id='atlasPreviewTitle';content.append(title);
- if(era.dateRange)content.append(node('p',era.dateRange,'atlas-period'));
- if(era.description)content.append(node('p',era.description));
- content.append(node('h3','Chapters in this destination'));
- const list=node('ol','');for(const chapter of chapters)list.append(node('li',chapter.title||'Historical chapter'));content.append(list);
+ returnFocus=trigger;
+ const header=node('div','','unlock-banner');
+ const art=trigger.querySelector('.atlas-island-art').cloneNode();
+ art.className='unlock-art';
+ const stage=trigger.querySelector('.atlas-island-stage').textContent;
+ const title=node('h2',era.title||'Historical destination');
+ title.id='atlasPreviewTitle';
+ header.append(art,node('span',stage+' · Locked','unlock-label'),title);
+ const body=node('div','','unlock-body');
+ body.tabIndex=0;
+ body.setAttribute('role','region');
+ body.setAttribute('aria-label','How to unlock');
+ const ids=[...new Set(Array.isArray(era.requiredChapterIds)?era.requiredChapterIds:[])];
+ const remaining=ids.filter(id=>!catalog.completed.has(id));
+ const next=catalog.chapters.find(chapter=>chapter.id===remaining[0]);
+ const done=ids.length-remaining.length;
+ body.append(node('h3','How to unlock this island'));
+ if(remaining.length){
+  const meter=node('progress','');
+  meter.max=ids.length;meter.value=done;
+  meter.setAttribute('aria-label','Required chapters finished');
+  body.append(node('p',done+' of '+ids.length+' required chapters finished','unlock-count'),meter);
+  if(next?.title){
+   const step=node('div','','unlock-next');
+   step.append(node('span','Next chapter'),node('strong',next.title));
+   body.append(step);
+  }
+  const checklist=node('details','');
+  const list=node('ol','','unlock-list');
+  for(const id of ids){
+   const item=node('li','');
+   const finished=catalog.completed.has(id);
+   item.dataset.done=String(finished);
+   const mark=node('span',finished?'✓':String(list.children.length+1));
+   if(finished)mark.setAttribute('aria-label','Finished');
+   item.append(mark,node('span',catalog.chapters.find(c=>c.id===id)?.title||'Chapter information unavailable'));
+   list.append(item);
+  }
+  checklist.append(node('summary','All required chapters ('+ids.length+')'),list);
+  body.append(checklist);
+ }else body.append(node('p',era.unlockMessage||'Finish the earlier chapters to open this island.'));
+ const about=node('details','','unlock-about');
+ about.append(node('summary','What’s on this island?'));
+ if(era.dateRange)about.append(node('p',era.dateRange,'atlas-period'));
+ if(era.description)about.append(node('p',era.description));
  const goals=Array.isArray(era.learningObjectives)?era.learningObjectives.filter(item=>typeof item==='string'&&item.trim()):[];
- if(goals.length){content.append(node('h3','Learning objectives'));const objectives=node('ul','');for(const goal of goals)objectives.append(node('li',goal));content.append(objectives);}
- content.append(node('h3','Unlocking requirements'),node('p',era.unlockMessage||'Complete the required chapters before opening restricted lessons.'));
- const requirements=era.requiredChapterIds;
- if(Array.isArray(requirements)&&requirements.length){const required=node('ul','');for(const id of requirements)required.append(node('li',catalog.chapters.find(chapter=>chapter.id===id)?.title||'Required chapter information unavailable'));content.append(required);}
- content.append(node('p','This preview does not unlock lessons, change progress, or award XP.','atlas-preview-note'));
+ for(const [label,items] of [['Chapters',chapters.map(c=>c.title||'Historical chapter')],['What you’ll learn',goals]]){
+  if(!items.length)continue;
+  const list=node('ul','');
+  for(const item of items)list.append(node('li',item));
+  about.append(node('strong',label),list);
+ }
+ if(about.children.length>1)body.append(about);
+ const actions=node('div','','unlock-actions');
+ const back=node('button','Back to map');
+ back.type='button';back.onclick=()=>dialog.close();
+ actions.append(back);
+ const current=atlas.querySelector('a[aria-current="step"]');
+ if(current){
+  const go=node('a','Go to '+current.querySelector('.atlas-era-number').textContent+' →');
+  go.href=current.href;
+  actions.append(go);
+ }
+ content.replaceChildren(header,body,actions);
  if(!dialog.open)dialog.showModal();
 }
 function makeIslandGate() {
@@ -43,7 +95,11 @@ function makeIslandGate() {
 }
 
 const svgNode = name => document.createElementNS('http://www.w3.org/2000/svg', name);
-let routeObserver, shownCurrentEra;
+let routeObserver, mapPositionEvents, shownCurrentEra;
+function stopMapLayout() {
+ routeObserver?.disconnect();
+ mapPositionEvents?.abort();
+}
 
 function markSeaCheckpoint(layer, point) {
  const mark = svgNode('path');
@@ -180,23 +236,59 @@ function mountSeaRoutes(islands) {
  sailing = Boolean(animation);
  const current = islands.find(({island}) => island.hasAttribute('aria-current'));
  const currentKey = current ? catalog.uid + ':' + current.era.id : null;
+ const bar = document.querySelector('.topbar');
+ const events = new AbortController();
+ mapPositionEvents = events;
+ const {signal} = events;
  const showCurrent = () => {
-  if (!current || !current.island.isConnected || shownCurrentEra === currentKey) return;
+  if (signal.aborted || sailing || !current?.island.isConnected || dialog.open) return;
+  const box = current.island.getBoundingClientRect();
+  if (!box.height) return;
+  const top = Math.max(0, bar?.getBoundingClientRect().bottom || 0) + 16;
+  const room = window.innerHeight - top - 16;
+  // Center in the space below the sticky header. On short screens keep the action visible.
+  const target = top + Math.min((room - box.height) / 2, room - box.height);
+  const offset = box.top - target;
+  if (Math.abs(offset) > 1) window.scrollBy({top:offset,behavior:'instant'});
   shownCurrentEra = currentKey;
-  current.island.scrollIntoView({block: 'nearest', behavior: 'instant'});
  };
- if (animation) animation.finally(() => { sailing = false; redraw(); showCurrent(); });
- else {
-  redraw();
-  requestAnimationFrame(showCurrent);
+ if (!current || currentKey === shownCurrentEra) events.abort();
+ // Once the learner takes control, resizing must not pull them away from another island.
+ const release = () => events.abort();
+ for (const type of ['wheel','touchmove','pointerdown']) {
+  window.addEventListener(type,release,{signal,passive:true});
  }
- routeObserver = new ResizeObserver(redraw);
+ window.addEventListener('keydown',event => {
+  if (['Tab','ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key)) release();
+ },{signal});
+ window.addEventListener('resize',showCurrent,{signal});
+ if (animation) animation.finally(() => { sailing = false; redraw(); showCurrent(); });
+ else requestAnimationFrame(showCurrent);
+ routeObserver = new ResizeObserver(() => { redraw(); showCurrent(); });
  routeObserver.observe(atlas);
+ if (bar) routeObserver.observe(bar);
+ if (current) routeObserver.observe(current.island);
+}
+
+function currentAction(started) {
+ return started === null ? 'Explore' : started ? 'Continue' : 'Start Exploring';
+}
+
+// An unfinished first chapter may already contain saved lessons or quiz attempts.
+// Keep these optional reads separate so the map can still open if they fail.
+async function checkFirstVisit(snapshot) {
+ const history = await Promise.allSettled(['studentProgress','studentLearningDrafts','studentQuizAttempts']
+  .map(name => getDocs(query(collection(db,name),where('userId','==',snapshot.uid),limit(1)))));
+ if (catalog !== snapshot || auth.currentUser?.uid !== snapshot.uid) return;
+ if (history.some(result => result.status === 'fulfilled' && !result.value.empty)) snapshot.started = true;
+ else if (history.every(result => result.status === 'fulfilled' && !result.value.metadata.fromCache)) snapshot.started = false;
+ const action = atlas.querySelector('[aria-current="step"] .atlas-island-status');
+ if (action) action.textContent = currentAction(snapshot.started);
 }
 
 function enhance() {
  if (!catalog || auth.currentUser?.uid !== catalog.uid) return;
- routeObserver?.disconnect();
+ stopMapLayout();
  atlas.replaceChildren();
  const eras = catalog.eras.filter(era => era.status === 'active')
   .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
@@ -231,21 +323,32 @@ function enhance() {
   image.addEventListener('error', () => { image.src = fallback; }, {once: true});
   const terrain = node('span', '', 'atlas-island-terrain');
   terrain.append(image);
-  terrain.append(node('span', `Era ${index + 1}`, 'atlas-island-stage'));
+  const stage = node('span', '', 'atlas-island-stage');
+  stage.append(node('span','Era ' + (index + 1),'atlas-era-number'));
+  if (current || (complete && !locked)) {
+   stage.append(node('span', current ? 'You are here' : 'Complete', 'atlas-island-marker'));
+  }
+  terrain.append(stage);
   if (locked) terrain.append(makeIslandGate());
 
   const label = node('span', '', 'atlas-island-label');
   const requirements = Array.isArray(era.requiredChapterIds) ? era.requiredChapterIds : [];
-  const prerequisite = locked && requirements.find(id => !catalog.completed.has(id));
-  const requiredChapter = prerequisite && catalog.chapters.find(chapter => chapter.id === prerequisite);
-  const requiredEra = requiredChapter && eras.find(entry => entry.id === requiredChapter.eraId);
+  const left = requirements.filter(id => !catalog.completed.has(id)).length;
   const detail = locked
-   ? requiredEra?.title ? 'Finish ' + requiredEra.title + ' to unlock' : 'Earlier chapters required'
+   ? left ? left + (left === 1 ? ' chapter left to unlock' : ' chapters left to unlock') : 'Earlier chapters required'
    : finished + ' of ' + chapters.length + ' chapters finished';
-  const status = locked ? 'View Unlock Details' : complete ? 'Finished \u00b7 Revisit' : current ? 'Continue' : 'Explore';
+  const status = locked ? 'How to unlock' : complete ? 'Revisit' : current ? currentAction(catalog.started) : 'Explore';
   label.append(node('strong', era.title || 'Historical era'),
    node('span', detail, 'atlas-island-count'),
    node('span', status, 'atlas-island-status'));
+  if (!locked && chapters.length) {
+   const meter = node('progress','','atlas-chapter-meter');
+   meter.max = chapters.length;
+   meter.value = finished;
+   // The chapter count directly above already names the exact progress.
+   meter.setAttribute('aria-hidden','true');
+   label.lastElementChild.before(meter);
+  }
   island.append(terrain, label);
   atlas.append(island);
   islands.push({era, locked, island, terrain});
@@ -257,7 +360,7 @@ function enhance() {
  if (ready) mountSeaRoutes(islands);
 }
 function resetAtlas() {
- routeObserver?.disconnect();
+ stopMapLayout();
  atlas.replaceChildren();
  atlas.removeAttribute('data-island-map');
  atlas.removeAttribute('data-four-islands');
@@ -274,7 +377,10 @@ async function loadAtlas(user){
   instructionalSnapshot('eras',()=>getDocs(collection(db,'eras'))),instructionalSnapshot('chapters',()=>getDocs(collection(db,'chapters'))),
   getDocs(query(collection(db,'studentChapterProgress'),where('userId','==',user.uid)))
  ]);if(request!==generation||auth.currentUser?.uid!==user.uid)return;
- catalog={uid:user.uid,eras:rows(eras),chapters:rows(chapters),completed:new Set(rows(progress).filter(row=>row.userId===user.uid&&row.completed===true).map(row=>row.chapterId))};enhance();
+ const completed = new Set(rows(progress).filter(row=>row.userId===user.uid&&row.completed===true).map(row=>row.chapterId));
+ catalog={uid:user.uid,eras:rows(eras),chapters:rows(chapters),completed,started:completed.size ? true : null};
+ enhance();
+ if (!completed.size) void checkFirstVisit(catalog);
  }catch{
   if(request!==generation||auth.currentUser?.uid!==user.uid)return;
   const notice=node('p',cards.querySelector('.era-card')
@@ -301,5 +407,5 @@ async function loadAtlas(user){
 onAuthStateChanged(auth,loadAtlas);
 window.addEventListener('pageshow',event=>{if(event.persisted)loadAtlas(auth.currentUser);});
 document.getElementById('closeAtlasPreview').addEventListener('click',()=>dialog.close());
-dialog.addEventListener('close',()=>returnFocus?.isConnected&&returnFocus.focus());
+dialog.addEventListener('close',()=>returnFocus?.isConnected&&returnFocus.focus({preventScroll:true}));
 window.addEventListener('pagehide',()=>{generation++;catalog=null;resetAtlas();if(dialog.open)dialog.close();});

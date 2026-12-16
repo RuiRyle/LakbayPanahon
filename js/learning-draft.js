@@ -227,14 +227,16 @@ export function draftStatus(container) {
     return status;
 }
 
-export function restartControl(container, label, restart) {
+export function restartControl(container, label, restart, confirmMessage) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "text-button";
     button.textContent = label;
     button.hidden = true;
     button.addEventListener("click", async () => {
-        if (button.disabled || !(await appConfirm("Start this activity over? Your unfinished answers will reset. Completed missions and earned rewards will stay saved."))) return;
+        if (button.disabled) return;
+        const message = confirmMessage?.() || "Start this activity over? Your unfinished answers will reset. Completed missions and earned rewards will stay saved.";
+        if (!(await appConfirm(message, confirmMessage ? {title:"Start the quiz over?", confirmLabel:"Start Over"} : {}))) return;
         button.disabled = true;
         container.inert = true;
         try { await restart(); }

@@ -99,7 +99,17 @@ function weeklyLeaderboardKey(now) {
   return (localDay - (localDay + 3) % 7) * 10001;
 }
 
-async function recordLeaderboardCompletion(tx, uid, profile, level, now) {
+async function recordLeaderboardCompletion(tx, uid, profile, level, now, firstCompletion) {
+  // A later perfect score can level up a classmate without adding another win.
+  if (!firstCompletion) {
+    const slot = await tx.get('studentClassSlots/' + uid);
+    if (!id(slot?.classId)) return;
+    const path = 'classes/' + slot.classId + '/classmates/' + uid;
+    const member = await tx.get('classMembers/' + own(uid, slot.classId));
+    if (member?.userId === uid && member.status === 'active' && member.classId === slot.classId &&
+        active(await tx.get('classes/' + slot.classId)) && await tx.get(path)) tx.update(path,{level});
+    return;
+  }
   const scorePath = 'studentLeaderboardScores/' + uid;
   const score = await tx.get(scorePath);
   const week = weeklyLeaderboardKey(now);
@@ -203,7 +213,7 @@ function createAssessmentService(store, {
     const practice = kind === 'mission' ? (await tx.list('practiceQuestions', 'missionId', mission.id)).filter(active).sort((a, b) => a.id.localeCompare(b.id)) : [];
     if (mission && !integer(mission.xpReward)) fail('assessment/content-unavailable');
     const classroom=await verifyClassroom(tx,uid,input);
-    return {chapter,mission,activity,bank,practice,collection,threshold:activity.passingScore,reward:mission?mission.xpReward:0,classroom};
+    return {ownMission,chapter,mission,activity,bank,practice,collection,threshold:activity.passingScore,reward:mission?mission.xpReward:0,classroom};
   }
   async function verifyClassroom(tx,uid,input){
     if(!input.classroom)return null;
@@ -221,6 +231,25 @@ function createAssessmentService(store, {
     if(input.issuedAt!==undefined&&(request.version!==context.version||request.joinedAtKey!==context.joinedAtKey||request.assignedAt!==context.assignedAt||input.issuedAt<=Math.max(joined,assigned)))fail('assessment/classroom-changed');
     return context;
   }
+  function availableRewards(ctx, firstTry) {
+    const bonus = Math.round(ctx.reward / 10);
+    return {
+      base: ctx.ownMission ? 0 : ctx.reward,
+      firstTry: !ctx.ownMission && firstTry ? bonus : 0,
+      perfect: ctx.ownMission?.bestScore === 100 ? 0 : bonus
+    };
+  }
+
+  // Another tab may have claimed a bonus since this briefing was issued.
+  async function reopenedView(tx, {a,ctx}) {
+    if (a.kind !== 'mission' || a.result) return view(a);
+    const history = await tx.get('serverAssessmentHistory/' + own(a.userId, a.missionId));
+    if (history && history.userId !== a.userId) fail('assessment/record-conflict');
+    const firstTry = a.attemptNumber === 1 &&
+      (history ? history.firstAttemptId === a.attemptId : a.revision === 0);
+    return view({...a, missionRewards:availableRewards(ctx, firstTry)});
+  }
+
   async function issuanceContext(tx, uid, input, shared) {
     const ctx = await verificationContext(tx, uid, input, shared);
     if (input.kind !== 'mission') return {...ctx,mastery:{},seen:[],previous:[],seenAdaptive:[]};
@@ -242,6 +271,7 @@ function createAssessmentService(store, {
       ...ctx,
       mastery,
       attemptNumber:past.length+1,
+      missionRewards: availableRewards(ctx, !history && !past.length),
       seen: [...new Set([...(history?.seenQuestionIds || []), ...past.flatMap(a => a.questionIds || [])])],
       previous: history?.lastQuestionIds || past.sort((a, b) => (b.completedAt?.toMillis?.() || 0) - (a.completedAt?.toMillis?.() || 0))[0]?.questionIds || [],
       seenAdaptive: [...new Set([...(history?.seenAdaptiveIds || []), ...past.flatMap(a => a.response?.adaptiveFollowup?.questionIds || [])])]
@@ -277,6 +307,15 @@ function createAssessmentService(store, {
     return (endedEarly(a) ? answeredQuestions(a) : a.questions)
       .map(q => publicQuestion(q, true));
   }
+  function validRewards(a,r,passed,score) {
+    if (a.missionBaseXp === undefined) return !r.xpBreakdown && (r.firstCompletion || r.xpReward === 0);
+    const b = r.xpBreakdown, bonus = Math.round(a.missionBaseXp / 10);
+    return a.kind === 'mission' && integer(a.missionBaseXp) && object(b) &&
+      b.base === (r.firstCompletion ? a.missionBaseXp : 0) &&
+      (b.firstTry === 0 || (r.firstCompletion && a.attemptNumber === 1 && b.firstTry === bonus)) &&
+      (b.perfect === 0 || (passed && score === 100 && b.perfect === bonus)) &&
+      r.xpReward === b.base + b.firstTry + b.perfect;
+  }
   function validateReceipt(a,shared) {
     const r=a.result;
     if(!['mission','chapter','daily'].includes(a.kind)||!Array.isArray(a.questions)||!a.questions.length||
@@ -298,7 +337,7 @@ function createAssessmentService(store, {
     const score=Math.round(correct/a.questions.length*100),passed=!endedEarly(a)&&score>=a.threshold;
     if(r.score!==score||r.correctAnswers!==correct||r.totalQuestions!==a.questions.length||r.passed!==passed||
        typeof r.firstCompletion!=='boolean'||!integer(r.xpReward)||!integer(r.totalXp)||r.totalXp<r.xpReward||
-       (!r.firstCompletion&&r.xpReward!==0)||(!passed&&(r.firstCompletion||r.xpReward!==0))||
+       !validRewards(a,r,passed,score)||(!passed&&(r.firstCompletion||r.xpReward!==0))||
        (a.kind==='chapter'&&r.xpReward!==0)||!Number.isFinite(r.bestScore)||r.bestScore<score||r.bestScore>100||
        !integer(r.level,1)||!integer(r.learningStreak)||!Array.isArray(r.topicsForReview)||!Array.isArray(r.reviewQuestions)||
        digest(r.reviewQuestions)!==digest(reviewQuestions(a))||
@@ -324,6 +363,7 @@ function createAssessmentService(store, {
     return {
       attemptId: a.attemptId,
       attemptNumber:a.attemptNumber,
+      ...(a.missionRewards ? {missionRewards:a.missionRewards} : {}),
       repeatedQuestions:a.repeatedQuestions,
       revision: a.revision,
       kind: a.kind,
@@ -449,12 +489,7 @@ function createAssessmentService(store, {
           requestHash = digest(input);
         if (existing) {
           if (existing.userId !== uid || existing.requestHash !== requestHash) fail('assessment/request-conflict');
-          const {
-            a
-          } = await loadAttempt(tx, uid, {
-            attemptId: existing.attemptId
-          }, shared);
-          return view(a);
+          return reopenedView(tx, await loadAttempt(tx, uid, {attemptId:existing.attemptId}, shared));
         }
         const ctx = await issuanceContext(tx, uid, input, shared),
           date = shared.learningDateKey(new Date(clock())),
@@ -473,6 +508,7 @@ function createAssessmentService(store, {
           userId: uid,
           attemptId,
           attemptNumber:ctx.attemptNumber||1,
+          ...(ctx.missionRewards ? {missionRewards:ctx.missionRewards} : {}),
           repeatedQuestions:selected.filter(q=>ctx.seen.includes(q.id)).length,
           revision: 0,
           questions: selected,
@@ -511,10 +547,7 @@ function createAssessmentService(store, {
     resume: (uid, input) => {
       if (!exact(input, ['attemptId'])) fail('assessment/invalid-request');
       return transact(uid, async (tx, profile, policy, shared) => {
-        const {
-          a
-        } = await loadAttempt(tx, uid, input, shared);
-        return view(a);
+        return reopenedView(tx, await loadAttempt(tx, uid, input, shared));
       });
     },
     advance: (uid, input) => {
@@ -592,6 +625,14 @@ function createAssessmentService(store, {
           for (const q of a.questions) mark(q, input.answers[q.id]);
           a.answers = input.answers;
         } else fail('assessment/invalid-request');
+        // Opening the briefing is free. The first accepted answer or lifeline
+        // reserves this mission's first try across tabs, reloads and restarts.
+        if (a.kind === 'mission' && a.revision === 0 && a.attemptNumber === 1) {
+          const path = 'serverAssessmentHistory/' + own(uid, a.missionId);
+          const history = await tx.get(path);
+          if (!history) tx.set(path, {userId:uid, firstAttemptId:a.attemptId});
+          else if (a.missionRewards) a.missionRewards.firstTry = 0;
+        }
         a.actions[input.requestId] = signature;
         a.revision++;
         tx.set(p, a);
@@ -638,8 +679,21 @@ function createAssessmentService(store, {
           progress = await tx.get(progressPath);
         if (progress && (!complete(progress, uid) || a.kind !== 'daily' && progress.chapterId !== a.chapterId || a.kind === 'mission' && progress.missionId !== a.missionId || !Number.isFinite(progress.bestScore) || progress.bestScore < 0 || progress.bestScore > 100)) fail('assessment/record-conflict');
         if (!integer(profile.xp ?? 0)) fail('assessment/record-conflict');
-        const firstCompletion = passed && !progress,
-          xpReward = firstCompletion ? ctx.reward : 0,
+        const historyPath = a.kind === 'mission' ? 'serverAssessmentHistory/' + own(uid, a.missionId) : null;
+        const old = historyPath ? await tx.get(historyPath) : null;
+        if (old && old.userId !== uid) fail('assessment/record-conflict');
+        const firstCompletion = passed && !progress;
+        const xpBreakdown = a.kind === 'mission' ? {base:0,firstTry:0,perfect:0} : null;
+        if (xpBreakdown) {
+          a.missionBaseXp = ctx.reward;
+          a.missionRewards = availableRewards(ctx, a.attemptNumber === 1 && old?.firstAttemptId === a.attemptId);
+          if (passed) {
+            xpBreakdown.base = a.missionRewards.base;
+            xpBreakdown.firstTry = a.missionRewards.firstTry;
+            if (correctAnswers === a.questions.length) xpBreakdown.perfect = a.missionRewards.perfect;
+          }
+        }
+        const xpReward = xpBreakdown ? xpBreakdown.base + xpBreakdown.firstTry + xpBreakdown.perfect : firstCompletion ? ctx.reward : 0,
           totalXp = (profile.xp ?? 0) + xpReward,
           progressionPolicy = shared.requireProgressionPolicy(await tx.get('learningSettings/progression')),
           level = shared.progressionState(totalXp, progressionPolicy).level;
@@ -653,7 +707,9 @@ function createAssessmentService(store, {
           bestScore = Math.max(progress?.bestScore || 0, score),
           timestamp = tx.stamp();
         let streak = integer(profile.learningStreak) ? profile.learningStreak : 0;
-        if (firstCompletion && a.kind === 'mission') await recordLeaderboardCompletion(tx, uid, profile, level, clock());
+        if (a.kind === 'mission' && (firstCompletion || (xpReward > 0 && level !== profile.level))) {
+          await recordLeaderboardCompletion(tx, uid, profile, level, clock(), firstCompletion);
+        }
         if (firstCompletion) {
           const record = {
             userId: uid,
@@ -696,10 +752,15 @@ function createAssessmentService(store, {
             });
             tx.update('users/' + uid, update);
           }
-        } else if (passed && a.kind !== 'daily') tx.update(progressPath, {
-          bestScore,
-          updatedAt: timestamp
-        });
+        } else if (passed && a.kind !== 'daily') {
+          const update = {bestScore, updatedAt:timestamp};
+          if (xpReward > 0) {
+            if (!integer(progress.xpEarned ?? ctx.reward)) fail('assessment/record-conflict');
+            update.xpEarned = (progress.xpEarned ?? ctx.reward) + xpReward;
+            tx.update('users/' + uid, {xp:totalXp, level, updatedAt:timestamp, lastRewardKind:a.kind, lastRewardId:recordId});
+          }
+          tx.update(progressPath, update);
+        }
         if (newlyEarned) tx.create(ownershipPath, {
           userId: uid,
           chapterId: a.chapterId,
@@ -735,6 +796,7 @@ function createAssessmentService(store, {
           passed,
           topicsForReview: review,
           firstCompletion,
+          ...(xpBreakdown ? {xpBreakdown} : {}),
           xpReward,
           totalXp,
           level,
@@ -769,10 +831,7 @@ function createAssessmentService(store, {
             completedAt: timestamp,
             response: result
           });
-          const historyPath = 'serverAssessmentHistory/' + own(uid, a.missionId),
-            old = await tx.get(historyPath),
-            mastery = structuredClone(old?.topicMastery || {});
-          if (old && old.userId !== uid) fail('assessment/record-conflict');
+          const mastery = structuredClone(old?.topicMastery || {});
           for (const q of answeredQuestions(a)) {
             const state = mastery[q.topic] || {
               attempted: 0,

@@ -156,6 +156,22 @@ service cloud.firestore {
     match /studentNameAlerts/{teacherId}/items/{studentId} {
       allow read: if activeTeacher() && request.auth.uid == teacherId;
     }
+    match /accountDeletions/{uid} {
+      allow read: if activeAdmin() && resource.data.completedBy == request.auth.uid;
+    }
+    match /adminNameDecisions/{eventId} {
+      allow read: if activeAdmin() && resource.data.actorId == request.auth.uid;
+      allow create: if activeAdmin() && validNameAudit(request.resource.data);
+      function validNameAudit(data) {
+        let path = /databases/$(database)/documents/teacherNameRequests/$(data.userId);
+        let after = getAfter(path).data;
+        return data.keys().hasOnly(['userId','actorId','reason','decision','createdAt'])
+          && data.actorId == request.auth.uid && data.createdAt == request.time
+          && get(path).data.status == 'pending' && get(path).data.reason == data.reason
+          && after.reviewId == eventId && after.reviewedBy == data.actorId
+          && after.status == data.decision && after.reviewedAt == request.time;
+      }
+    }
     match /teacherNameRequests/{uid} {
       function validRequest() {
         let data = request.resource.data;
@@ -170,7 +186,9 @@ service cloud.firestore {
       allow create: if validRequest();
       allow update: if resource.data.status != 'pending' && validRequest();
       allow update: if activeAdmin() && resource.data.status == 'pending'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt','reviewId'])
+        && getAfter(/databases/$(database)/documents/adminNameDecisions/$(request.resource.data.reviewId)).data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/adminNameDecisions/$(request.resource.data.reviewId)).data.userId == uid
         && request.resource.data.reviewedBy == request.auth.uid && request.resource.data.reviewedAt == request.time
         && (request.resource.data.status == 'declined' || (request.resource.data.status == 'approved'
           && getAfter(/databases/$(database)/documents/teacherApplications/$(uid)).data.nameCorrection.name == resource.data.name

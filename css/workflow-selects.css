@@ -1,0 +1,126 @@
+/* Native single-choice controls in account and classroom workflows.
+   Quiz, story and challenge answer controls retain their own feedback styles. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+    body.student-settings-page.lakbay-theme[data-role="student"] select#studentReadingSize:not([hidden]) {
+        display: flex;
+    }
+    body.lakbay-theme select:is(#studentRecoveryQuestion,#studentAccessQuestion):not([hidden]) {
+        height: auto;
+        min-height: 49px;
+        padding-block: .65rem;
+    }
+    body.lakbay-theme :is(
+        .teacher-workspace select,
+        .classroom-refined-page select,
+        .student-settings-page select,
+        .explorer-journal-page select,
+        .timeline-expedition-page select,
+        #studentNameSuffix, #studentAccessQuestion, #studentRecoveryQuestion
+    ):not([multiple],[size],[hidden]) {
+        appearance: base-select;
+        align-items: center;
+        box-sizing: border-box;
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        min-block-size: 44px;
+        gap: .55rem;
+        padding-inline: .85rem;
+        border-radius: 11px;
+        border: 1px solid #55818b;
+        background: linear-gradient(110deg,#1b414b,#112d40);
+        color: #edf6f6;
+        line-height: 1.35;
+        text-align: start;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+
+        &:enabled:is(:hover,:open,:focus-visible) {
+            border-color: #ebca89;
+            box-shadow: 0 0 0 3px #e7c17a20;
+        }
+        &:disabled { cursor: not-allowed; border-color: #456270; color: #adc2cb; }
+        &:is([aria-invalid="true"],:user-invalid) { border-color: #ffad99; }
+        &::picker-icon {
+            content: "";
+            flex: none;
+            width: .48rem;
+            height: .48rem;
+            margin-inline: auto .25rem;
+            border: solid currentColor;
+            border-width: 0 2px 2px 0;
+            rotate: 45deg;
+            translate: 0 -2px;
+        }
+        &:open::picker-icon { rotate: 225deg; translate: 0 2px; color: #ffdb94; }
+        &::picker(select) {
+            appearance: base-select;
+            box-sizing: border-box;
+            margin-block: 6px;
+            padding: 7px;
+            inline-size: anchor-size(width);
+            min-inline-size: min(10rem,calc(100dvw - 1.5rem));
+            max-inline-size: calc(100dvw - 1rem);
+            max-block-size: min(28rem,65dvh);
+            overflow: auto;
+            overscroll-behavior: contain;
+            scrollbar-color: #628b93 #102938;
+            background: #102938;
+            color: #eef6fa;
+            border: 1px solid #577b88;
+            border-radius: 15px;
+            box-shadow: 0 16px 36px #030e1bb3, inset 0 1px #ffffff12;
+        }
+        & optgroup {
+            margin-top: 6px;
+            padding: 10px 0 0;
+            border-top: 1px solid #315564;
+            background: transparent;
+            color: #b4cdd7;
+            font: 700 .8rem/1.5 system-ui,sans-serif;
+            letter-spacing: .035em;
+        }
+        & option:not([hidden]) {
+            display: flex;
+            align-items: center;
+            gap: .7rem;
+            min-height: 44px;
+            padding: .58rem .8rem;
+            border: 1px solid transparent;
+            border-radius: 9px;
+            background: transparent;
+            color: #e0edf1;
+            font: 500 max(.94rem,1em)/1.4 system-ui,sans-serif;
+            letter-spacing: normal;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            cursor: pointer;
+        }
+        & option::before {
+            content: "";
+            flex: none;
+            width: .48rem;
+            height: .48rem;
+            border-radius: 50%;
+            background: var(--stage-dot,#95c7d3);
+            box-shadow: 0 0 0 4px color-mix(in srgb,var(--stage-dot,#95c7d3) 12%,transparent);
+        }
+        & option:is([value="active"],[value="published"],[value="approved"]) { --stage-dot: #88dfbf; }
+        & option:is([value="pending"],[value="draft"]) { --stage-dot: #f6cd7d; }
+        & option:is([value="inactive"],[value="declined"]) { --stage-dot: #f6b89c; }
+        & option::checkmark { order: 1; margin-inline-start: auto; color: #ffdb90; }
+        & option:checked { background: #29484b; border-color: #827d57; color: #ffe3aa; }
+        & option:enabled:is(:hover,:focus-visible) { background: #245068; border-color: #81b6c1; }
+        & option:focus-visible { outline: 2px solid #ffda92; outline-offset: -2px; }
+        & option:disabled { color: #9baeba; cursor: not-allowed; }
+        @media (prefers-reduced-motion: no-preference) {
+            &:not(.lakbay-reduce-motion *)::picker-icon { transition: rotate .18s ease; }
+            &:not(.lakbay-reduce-motion *):open::picker(select) { animation: workflow-picker-in .16s ease-out; }
+        }
+        @media (forced-colors: active) {
+            & option:checked { border-color: Highlight; }
+        }
+    }
+}
+@keyframes workflow-picker-in {
+    from { opacity: 0; translate: 0 -4px; }
+}

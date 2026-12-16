@@ -133,7 +133,7 @@
                 </a>
                 <a href="settings.html" class="nav-link settings-nav-link"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2M3 12h2m14 0h2M6 6l1.5 1.5m9 9L18 18M6 18l1.5-1.5m9-9L18 6"/></svg></span><span>Settings</span></a>
 
-            <a href="history-timeline.html" class="nav-link"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 3v18M5 6h14M5 12h10M5 18h14" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><span>Historical Timeline</span></a>
+
 </nav>
 
 
@@ -324,14 +324,18 @@
                         <span id="missionStatusLabel" class="mission-number">YOUR NEXT MISSION</span>
                         <h2 id="missionTitle">Mission</h2>
                         <p id="missionResumePosition" class="mission-resume-position" hidden></p>
+                        <div class="mission-launch">
                         <button type="button" id="beginMissionButton" class="begin-mission-button lp-button lp-button-primary">Start Story</button>
+                        <span id="missionReward" hidden><strong id="missionXp"></strong> first time you pass the quiz</span>
+                        </div>
                         <details id="missionBriefingDetails" class="chapter-about">
-                            <summary>About this mission</summary>
+                            <summary><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span>About this mission</summary>
+                            <div id="missionLearningCompass" class="mission-learning-compass" hidden></div>
                             <p id="missionIntroduction" class="mission-introduction-text"></p>
                             <div id="missionLearningGoal" class="mission-learning-goal" hidden><div class="mission-learning-goal-content"><span>What you will learn</span><div id="missionLearningObjective"></div></div></div>
-                            <div id="missionLearningCompass" class="mission-learning-compass" hidden></div>
-                            <p><strong id="missionXp">+0 XP</strong> for passing the quiz the first time.</p>
-                            <details class="mission-how-to-play"><summary>How does a mission work?</summary><ol class="simple-mission-steps"><li>Read or listen to the story.</li><li>Look for clues and answer the practice questions.</li><li>Pass the quiz to finish the mission.</li></ol></details>
+
+
+                            <details class="mission-how-to-play"><summary>How to finish this mission</summary><ol class="simple-mission-steps"><li>Read or listen to the story.</li><li>Look for clues and try the practice questions.</li><li>Pass the quiz to finish the mission.</li></ol></details>
                         </details>
                     </section>
 
@@ -341,7 +345,7 @@
                     ================================== -->
 
                     <details id="allMissions" class="mission-path-section">
-                        <summary>See All Missions</summary>
+                        <summary><span class="interface-icon interface-icon--compass" aria-hidden="true"></span>Mission trail <span class="trail-toggle"><span>Show missions</span><span>Hide missions</span></span></summary>
                         <div id="missionPath" class="mission-path"></div>
                     </details>
                     <details id="missionDiscovery" class="discovery-panel" hidden><summary>Try a History Detective Case (optional)</summary><p>Look at the clues, compare the past with today, and explain what you learned.</p><div data-discovery-activity></div></details>

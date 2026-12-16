@@ -880,7 +880,7 @@ body.admin-workspace.lakbay-theme[data-admin-page="accounts"] #adminDirectory #a
 .admin-workspace.lakbay-theme #adminEnvironment .administration-tile-arrow { color: var(--admin-tool-accent, var(--admin-gold)); }
 
 @keyframes admin-panel-enter {
-    from { opacity: .84; translate: 0 7px; }
+    from { opacity: .45; translate: 0 12px; }
     to { opacity: 1; translate: 0 0; }
 }
 
@@ -893,13 +893,14 @@ body.admin-workspace.lakbay-theme[data-admin-page="accounts"] #adminDirectory #a
 
 /* Only animate the visible workspace and newly opened panels. */
 @media (prefers-reduced-motion: no-preference) {
-    body.admin-workspace.lakbay-theme[data-admin-page]:not(.lakbay-reduce-motion) #admin-main :is(
+    body.admin-workspace.lakbay-theme[data-admin-page]:not(.lakbay-reduce-motion,.workspace-loading) #admin-main :is(
         .admin-welcome, .admin-work-queue-card, .admin-overview-column > section, #adminHeroSnapshot .admin-metric,
         .admin-account-banner, .admin-account-toolbar, #adminAccountsView[data-workspace="accounts"] #adminAccountDetail,
         .decision-banner, .decision-list-panel, .decision-detail-panel > .decision-reason,
+        .ar-banner, .admin-application-toolbar, .administration-tile, .billing-overview-title,
         .administration-banner, .admin-recovery-guide, .administration-platform, .administration-recovery-context .admin-tool-card
     ) {
-        animation: admin-panel-enter 260ms var(--admin-motion) backwards;
+        animation: admin-panel-enter 380ms var(--admin-motion) backwards;
         animation-delay: var(--admin-entrance-delay, 0ms);
     }
 
@@ -907,8 +908,8 @@ body.admin-workspace.lakbay-theme[data-admin-page="accounts"] #adminDirectory #a
     .admin-workspace :is(.admin-work-queue-card, .administration-tile):nth-child(3) { --admin-entrance-delay: 70ms; }
     .admin-workspace :is(.admin-work-queue-card, .administration-tile):nth-child(4) { --admin-entrance-delay: 105ms; }
 
-    body.admin-workspace.lakbay-theme[data-admin-page="accounts"]:not(.lakbay-reduce-motion) #adminAccounts button[data-user-id]:nth-child(-n+6) {
-        animation: admin-panel-enter 220ms var(--admin-motion) backwards;
+    body.admin-workspace[data-admin-page="accounts"]:not(.lakbay-reduce-motion,.workspace-loading) #adminDirectory #adminAccounts button[data-user-id]:nth-child(-n+6) {
+        animation: admin-panel-enter 300ms var(--admin-motion) backwards;
     }
 
     body.admin-workspace.lakbay-theme:not(.lakbay-reduce-motion) :is(
@@ -1260,43 +1261,11 @@ body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin
         var(--desk-coast) right center / cover #173c4b;
 }
 
-body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, max-content));
-    justify-items: start;
-    inline-size: fit-content;
-    row-gap: .35rem;
-    column-gap: 1rem;
-    margin-top: 1.05rem;
-}
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions[hidden] { display: none; }
 
 body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions .admin-hero-action {
     grid-column: 1 / -1;
     text-align: start;
-}
-
-body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :is(.workspace-hero-secondary, .system-dashboard-action) {
-    min-height: 44px;
-    height: auto;
-    margin: 0;
-    padding: .35rem 0;
-    border: 0;
-    background: transparent;
-    color: #d7e7eb;
-    box-shadow: none;
-    text-decoration: underline;
-    text-decoration-color: #88a6ae;
-    text-underline-offset: .22em;
-    white-space: normal;
-    text-align: start;
-    transform: none;
-    translate: none;
-}
-
-body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :is(.workspace-hero-secondary, .system-dashboard-action):hover {
-    color: #f7d89e;
-    background: transparent;
-    outline: none;
 }
 
 body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :focus-visible {
@@ -1367,29 +1336,7 @@ body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin
     background: linear-gradient(95deg,#102838 8%,#123540f5 38%,#12354033 95%),
         var(--desk-coast) right center / cover #123243;
 }
-body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .65rem;
-    inline-size: auto;
-}
-body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :is(.workspace-hero-secondary,.system-dashboard-action) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: .65rem .9rem;
-    border: 1px solid #60858d;
-    border-radius: 12px;
-    color: #ecf6f5;
-    background: #102d3edb;
-    font: 650 .9rem/1.4 system-ui,sans-serif;
-    text-decoration: none;
-}
-body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions :is(.workspace-hero-secondary,.system-dashboard-action):hover {
-    background: #25515b;
-    border-color: #a2cdc9;
-}
+body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-banner-actions { display: flex; margin-top: 1.1rem; }
 #adminOverview .admin-work-queue { container-type: inline-size; }
 body.admin-workspace.lakbay-theme[data-admin-page="overview"] #admin-main .admin-work-queue-card {
     padding: clamp(16px, 1.6vw, 24px);
@@ -1449,4 +1396,170 @@ body.admin-workspace[data-admin-view="overview"] #admin-main .admin-queue-row .a
         transition: translate .18s ease, border-color .18s ease, box-shadow .18s ease;
     }
     body:not(.lakbay-reduce-motion) #adminOverview .admin-work-queue-card:hover { translate: 0 -2px; }
+}
+
+/* Dashboard status and decision cues */
+#adminGreeting:not([hidden]) {
+    display: block;
+    margin-bottom: .55rem;
+    color: #f6da99;
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+#adminOverview .admin-queue-view-all[hidden] { display: none; }
+#adminOverview .admin-work-queue-card[data-has-items="true"]:is([data-work-category="ready"],[data-work-category="activation"]) .admin-work-queue-count {
+    color: var(--queue-accent);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+#adminOverview .admin-work-queue-card[data-has-items="true"]:is([data-work-category="ready"],[data-work-category="activation"]) {
+    box-shadow: inset 0 3px var(--queue-accent);
+}
+#adminOverview .admin-queue-time,
+#adminOverview .admin-activity-time,
+#adminOverview .admin-activity-scope {
+    display: block;
+    margin-top: .4rem;
+    color: #b8ced8;
+    font-size: .83rem;
+    line-height: 1.5;
+}
+#adminOverview .admin-queue-row[data-work-category="ready"] { --stage: #f7d58f; }
+#adminOverview .admin-queue-row[data-work-category="activation"] { --stage: #a4e5cc; }
+body.admin-workspace[data-admin-view="overview"] #admin-main #adminOverview .admin-queue-status {
+    color: var(--stage,#c4ddea);
+    background: #0d2432;
+    border: 1px solid color-mix(in srgb,currentColor 40%,transparent);
+    padding: .23rem .62rem;
+    line-height: 1.4;
+}
+#adminRecentActivity .admin-activity-row {
+    --outcome: #f4d394;
+    padding-block: 1rem;
+    gap: .8rem;
+    border-color: #385866;
+}
+#adminRecentActivity [data-status="active"] { --outcome: #a6e6c9; }
+#adminRecentActivity [data-status="inactive"] { --outcome: #ffc0ad; }
+#adminRecentActivity .admin-activity-mark {
+    background: color-mix(in srgb,var(--outcome) 12%,#10283a);
+    color: var(--outcome);
+    border: 1px solid color-mix(in srgb,currentColor 38%,transparent);
+    font-weight: 750;
+}
+#adminRecentActivity .admin-activity-content h3 { color: var(--outcome); font-size: 1rem; line-height: 1.4; }
+#adminRecentActivity .admin-activity-content p { font-size: .88rem; line-height: 1.5; }
+#adminRecentActivity .admin-activity-content .admin-activity-account { font-size: .8rem; }
+#adminRecentActivity .admin-activity-reason {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+#adminRecentActivity .admin-activity-link { font-size: .9rem; font-weight: 650; }
+#adminOverview :is(.admin-queue-empty,.admin-activity-empty) { text-wrap: pretty; line-height: 1.55; }
+
+
+#adminOverview #adminNextStep { margin: 0; text-wrap: pretty; }
+#adminOverview #adminNextStep[data-state="clear"] {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    color: #d8f3e7;
+    max-width: 46ch;
+}
+#adminNextStep[data-state="clear"]::before {
+    content: "";
+    flex: 0 0 1.65rem;
+    height: 1.65rem;
+    border-radius: 50%;
+    background: #224f49 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 5 5 9-10' fill='none' stroke='%23c1f4d9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 72% no-repeat;
+    border: 1px solid #72ad97;
+}
+@media (prefers-reduced-motion:no-preference) {
+    body:not(.lakbay-reduce-motion) #adminNextAction [aria-hidden] { transition: transform .18s ease; }
+    body:not(.lakbay-reduce-motion) #adminNextAction:is(:hover,:focus-visible) [aria-hidden] { transform: translateX(3px); }
+}
+
+/* Shared motion for authenticated admin pages. Keep the navigation rail stationary. */
+@keyframes admin-current-glow {
+    from { box-shadow:inset 0 0 #ffda91,0 0 0 #ffda9100 }
+    45% { box-shadow:inset 5px 0 #ffda91,0 0 16px #ffda912b }
+}
+@keyframes admin-icon-arrive {
+    from { opacity:.4;scale:.78;rotate:-9deg }
+    65% { scale:1.08;rotate:3deg }
+    to { opacity:1;scale:1;rotate:0deg }
+}
+@keyframes admin-copy-enter {
+    from { opacity:.25;translate:-12px 0 }
+    to { opacity:1;translate:0 0 }
+}
+@keyframes admin-refresh-cycle {to {rotate:360deg}}
+@keyframes admin-surface-open {
+    from {opacity:.35;translate:0 -6px}
+    to {opacity:1;translate:0 0}
+}
+@media (prefers-reduced-motion:no-preference) {
+    body.admin-workspace.authenticated:not(.workspace-loading,.lakbay-reduce-motion) {
+        & #adminNavigation .teacher-tabs a[aria-current="page"] {
+            animation:admin-current-glow .65s ease-out;
+        }
+        & #adminNavigation .teacher-tabs a svg {
+            transform-origin:center;
+            transition:translate .22s var(--admin-motion),scale .22s var(--admin-motion),color .18s;
+        }
+        & #adminNavigation .teacher-tabs a[aria-current="page"] svg,
+        & #adminQueueBadge:not([hidden]), & .student-page-title-icon {
+            animation:admin-icon-arrive .46s var(--admin-motion) backwards;
+        }
+        & #adminNavigation .teacher-tabs a:focus-visible svg {translate:3px 0;scale:1.08}
+        & #adminNavigation .teacher-tabs a:active svg {scale:.9}
+        & #admin-main :is(.admin-welcome,.teacher-intro,.ar-banner,.administration-banner,.admin-workflow-purpose) :is(h1,h2) {
+            animation:admin-copy-enter .42s var(--admin-motion) .04s backwards;
+        }
+        & #admin-main :is(.admin-welcome,.teacher-intro,.ar-banner,.administration-banner,.admin-workflow-purpose) > p {
+            animation:admin-copy-enter .42s var(--admin-motion) .11s backwards;
+        }
+        & #admin-main :is(.admin-application-toolbar,.billing-overview-title) {--admin-entrance-delay:65ms}
+        & #admin-main :is(.decision-list-panel,.admin-overview-column > section) {--admin-entrance-delay:120ms}
+        & #admin-main :is(.administration-tile,.admin-work-queue-card,#adminHeroSnapshot .admin-metric):nth-child(2) {--admin-entrance-delay:65ms}
+        & #admin-main :is(.administration-tile,.admin-work-queue-card,#adminHeroSnapshot .admin-metric):nth-child(3) {--admin-entrance-delay:120ms}
+        & #admin-main :is(.administration-tile,.admin-work-queue-card,#adminHeroSnapshot .admin-metric):nth-child(4) {--admin-entrance-delay:165ms}
+        /* Animate stable containers, never individual records recreated by search. */
+        & #admin-main :is(.subscription-overview,.ar-metrics,.admin-account-toolbar,.admin-application-toolbar) > :is(label,div) {
+            animation:admin-panel-enter .37s var(--admin-motion) backwards;
+        }
+        & #admin-main :is(.subscription-overview,.ar-metrics,.admin-account-toolbar,.admin-application-toolbar) > :nth-child(2) {animation-delay:45ms}
+        & #admin-main :is(.subscription-overview,.ar-metrics,.admin-account-toolbar,.admin-application-toolbar) > :nth-child(3) {animation-delay:90ms}
+        & #admin-main :is(.subscription-overview,.ar-metrics,.admin-account-toolbar,.admin-application-toolbar) > :nth-child(4) {animation-delay:135ms}
+        & #admin-main :is(.administration-recovery-step,.administration-platform,.admin-history-audit,.ar-drawer details,.admin-account-history-details)[open] > :not(summary) {
+            animation:admin-surface-open .26s var(--admin-motion) backwards;
+        }
+        & #admin-main :is(.billing-drawer,.ar-drawer) > :is(.billing-profile,.ar-person,.ar-block,.chosen,dl) {
+            animation:admin-panel-enter .32s var(--admin-motion) .07s backwards;
+        }
+        & #admin-main :is(.billing-drawer,.ar-drawer) > :is(.ar-block,.chosen,dl) {animation-delay:.13s}
+        & #admin-main :is(input[type="search"],select,textarea) {
+            transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease;
+        }
+        & #admin-main :is(input[type="search"],select,textarea):focus-visible {box-shadow:0 0 0 4px #f7d08e1c}
+        & :is(.teacher-topbar,#admin-main) button:not(:disabled):active {scale:.98}
+        & #admin-main :is(.ar-row,.bill-row,button[data-user-id],.administration-tile) :is(.ar-avatar,.bill-avatar,.administration-tile-icon) {
+            transition:scale .2s var(--admin-motion),border-color .2s ease,background-color .2s ease;
+        }
+        & #admin-main .ar-row::after {transition:translate .2s var(--admin-motion)}
+        & #admin-main .ar-row:is(:hover,:focus-visible)::after {translate:3px 0}
+        & #loadAdminOverview[aria-busy=true] svg {animation:admin-refresh-cycle .88s linear infinite}
+        & #admin-main #adminDirectory:has(input:focus,select:focus) #adminAccounts button[data-user-id] {animation-duration:0s;animation-delay:0s}
+        & #admin-main .qualification-form-feedback:not(:empty) {animation:admin-surface-open .22s ease-out}
+        @media (hover:hover) and (pointer:fine) {
+            & #adminNavigation .teacher-tabs a:hover:not(:active) svg {scale:1.1;color:#ffe0a1}
+            & #admin-main :is(.ar-row,.administration-tile):hover :is(.ar-avatar,.administration-tile-icon) {scale:1.06;border-color:var(--admin-gold)}
+            & #admin-main :is(.admin-quick-action,.administration-tile,.admin-work-queue-card):hover:not(:active) {
+                box-shadow:0 7px 16px #04111e40,inset 0 1px #ffe4ad30;
+            }
+        }
+    }
 }

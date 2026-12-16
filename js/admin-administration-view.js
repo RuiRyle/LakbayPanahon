@@ -1,4 +1,4 @@
-export function mountAdministration(root, { environment = null } = {}) {
+export function mountAdministration(root) {
     const add = (tag, copy, parent, className) => {
         const node = document.createElement(tag);
         if (copy) node.textContent = copy;
@@ -18,38 +18,33 @@ export function mountAdministration(root, { environment = null } = {}) {
     };
     const headingId = root.getAttribute('aria-labelledby');
     const banner = add('header', null, null, 'administration-banner');
+    const access=add('div',null,banner,'ops-access');
+    const badge=add('strong','Checking site access…',access,'ops-state');
+    badge.setAttribute('role','status');
+    const countdown=add('span',null,access,'ops-countdown');
+    countdown.setAttribute('role','timer');
     const title = add('h1', 'Admin Tools', banner);
     title.id = headingId;
-    add('p', 'Find a decision, check an interrupted save, or go straight to approved teachers waiting for access.', banner);
+    add('p', 'Post announcements, manage registration and schedule maintenance.', banner);
     const art = add('img', null, banner);
     art.src = '../assets/brand/administration-landscape.svg';
     art.alt = '';
 
     const tools = add('div', null, null, 'admin-tools-content');
-    const shortcuts = add('section', null, tools);
-    const shortcutTitle = add('h2', 'Go to a task', shortcuts, 'admin-tools-heading');
-    shortcutTitle.id = 'adminToolShortcuts';
-    shortcuts.setAttribute('aria-labelledby', shortcutTitle.id);
-    const grid = add('div', null, shortcuts, 'administration-tool-grid');
-    for (const [key, label, description, href, shape] of [
-        ['logs', 'Find a saved decision', 'Search your recent reviews and access changes.', 'admin-decisions.html',
-            'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z'],
-        ['status', 'Check an account', 'Look up a student or teacher and open their full decision history.', 'admin-accounts.html',
-            'M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 21v-3a8 8 0 0 1 12-7m1 7 2 2 4-4'],
-        ['recovery', 'Activate approved teachers', 'Open applications that are approved and still need classroom access.', 'admin-applications.html?category=activation',
-            'M9 3H5v18h14v-8M9 2h6v4H9zM9 13l3 3 8-8']
-    ]) {
-        const tile = add('a', null, grid, 'administration-tile');
-        tile.href = href;
-        tile.dataset.tool = key;
-        icon(add('span', null, tile, 'administration-tile-icon'), shape);
-        const copy = add('span', null, tile, 'administration-tile-copy');
-        add('strong', label, copy);
-        add('span', description, copy, 'administration-tile-description');
-        add('span', '›', tile, 'administration-tile-arrow').setAttribute('aria-hidden', 'true');
-    }
 
-    const guide = add('section', null, tools, 'admin-recovery-guide');
+    const notices=add('section',null,tools,'ops-card ops-notices');
+    notices.innerHTML=`<header><div class="ops-notice-heading"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l11-5v16L8 15H3zM8 9v6m-4 0 2 6h3l-2-6m15-5v4"/></svg><div><h2>System announcements</h2><p>Send updates to teachers and students through Notifications.</p></div></div><button type="button" disabled aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New announcement</button></header>
+        <div class="ops-tabs" role="group" aria-label="Announcement status"><button data-list="Active" aria-pressed="true">Active</button><button data-list="Scheduled" aria-pressed="false">Scheduled</button><button data-list="History" aria-pressed="false">History</button></div>
+        <p role="status">Checking announcements...</p><div class="ops-feed"></div>`;
+    const registration=add('section',null,tools,'ops-card ops-registration');
+    registration.innerHTML=`<h2>Registration controls</h2><p>Choose who can create a new account.</p>
+        <div>Student registration <strong data-role="student">Checking…</strong></div>
+        <div>Teacher registration <strong data-role="teacher">Checking…</strong></div>
+        <p role="status"></p><button type="button" disabled>Manage registration</button>`;
+    const log=add('section',null,tools,'ops-card ops-log');
+    log.innerHTML='<header><div><h2>Recent system activity</h2><p>Latest changes by administrators &middot; Philippine time</p></div></header><ol></ol><button hidden type="button">View more activity</button>';
+    const guide = add('details', null, tools, 'admin-recovery-guide');
+    add('summary','Help & recovery',guide);
     const guideHeading = add('div', null, guide, 'administration-guide-heading');
     icon(guideHeading, 'M5 7h14v14H5zM8 7V4h8v3M9 14l2 2 4-4', 'administration-guide-icon');
     const guideTitle = add('h2', 'Check whether a decision saved', guideHeading);
@@ -69,19 +64,16 @@ export function mountAdministration(root, { environment = null } = {}) {
     add('li', 'Teacher approval and classroom activation may have separate records. Confirm the step you were saving before submitting again.', steps);
     add('a', 'Open User Accounts', history, 'administration-disclosure-link').href = 'admin-accounts.html';
 
-    const info = add('details', null, tools, 'administration-platform');
-    add('summary', 'What administrators can manage', info);
-    const facts = add('dl', null, info);
-    for (const [label, value] of [
-        ['Teacher applications', 'Review qualifications, request changes, or record approval or decline.'],
-        ['Account access', 'Manage access for students and approved teachers.'],
-        ['Decision history', 'Check saved reasons, access changes, and timestamps.'],
-        ['Environment', environment?.mode === 'emulator' ? 'Local test environment' : 'LakbayPanahon website']
-    ]) {
-        const row = add('div', null, facts);
-        add('dt', label, row);
-        add('dd', value, row);
+    for(const [question,answer] of [
+        ['Did my announcement go out?','Look under Active and check the audience. Scheduled notices appear automatically at the selected Philippine time. Check History for expired or withdrawn messages.'],
+        ['How do I restore access?','Choose Reopen site under Maintenance mode. If the countdown is still running, choose Cancel countdown instead.'],
+        ['How do I reopen registration?','Choose Manage registration, select Open for the affected role, then review and confirm. Ending maintenance does not change these settings.']
+    ]){
+        const help=add('details',null,guide,'administration-recovery-step');
+        add('summary',question,help);add('p',answer,help);
     }
+    const panel=root.querySelector('.maintenance-control');
     root.replaceChildren(banner, tools);
+    if(panel){registration.after(panel);badge.textContent=panel.dataset.label||badge.textContent;countdown.textContent=panel.dataset.countdown||'';}
     root.classList.add('administration-reference');
 }

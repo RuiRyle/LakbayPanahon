@@ -267,14 +267,14 @@ async function loadJourneyPage() {
         decorateExplorerJournal(state,user);
         renderOverallProgress(groups, state, nextAction.querySelector('a.journey-action-button')?.getAttribute('href'));
         const reviewPanel=document.getElementById('journeyReviewTopics');
-        reviewPanel.closest('.journey-review').hidden = reviewAvailable && !review.length;
+        reviewPanel.closest('.journey-review').hidden = reviewAvailable && !topicStates.length;
         if(reviewAvailable)renderTopicStatuses(reviewPanel,topicStates,accessible);
         else {reviewPanel.replaceChildren(text('p','We could not load your review topics. You can still continue your mission.'));}
         status.textContent=state.optionalGuidanceUnavailable?'You can still open your chapters. Some progress or review details could not load.':'';
         stats.hidden=false;page.hidden=false;
     } catch(error) {
         if(!current())return;
-        console.warn('Journey page unavailable:',error);status.textContent=studentLoadMessage(error,'We could not load your journey. Use Refresh Progress to try again.');
+        console.warn('Journey page unavailable:',error);status.textContent=studentLoadMessage(error,'We could not load your journey. Choose Retry Loading Journey to try again.');
         renderStudentJourney(nextAction,{kind:'error'},loadJourneyPage);
     } finally {if(current()){nextAction.setAttribute('aria-busy','false');}}
 }

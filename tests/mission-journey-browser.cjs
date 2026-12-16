@@ -7,24 +7,29 @@ let html = fs.readFileSync(path.join(root, 'pages/mission.html'), 'utf8')
 const source = fs.readFileSync(path.join(root, 'js/mission.js'), 'utf8').replace(/import[\s\S]*?from\s+"[^"]+";/g, '').replace(/window\.location\.href\s*=/g,'fixtureNavigation =');
 const styles = ['student.css', 'mission.css','navy-gold-theme.css','student-layout.css','era-mission-simple.css'].map(name => fs.readFileSync(path.join(root, 'css', name), 'utf8')).join('\n');
 const script = `
+const navigatePage=url=>{fixtureNavigation=url};
 let receivedMissionGuide;document.addEventListener('lakbay:mission-guide',event=>receivedMissionGuide=event.detail);
 const instructionalSnapshot=(_,load)=>load();
 const auth={currentUser:{uid:'student'}}, db={};
 const fixtureChapterId=${JSON.stringify(hostileId)};let fixtureNavigation='';
 class LearningAccessError extends Error {}
 const requireLearningAccess=async()=>{};
-let listener, fail=false, gate=null, completed=new Set();
+let draftKind,listener, fail=false, gate=null, completed=new Set();
 const onAuthStateChanged=(_,fn)=>{listener=fn;queueMicrotask(()=>fn(auth.currentUser));};
 const doc=(_,name,id)=>({name,id}),collection=(_,name)=>({name});
 const where=(field,op,value)=>({field,value}),query=(ref,...filters)=>({...ref,filters});
 const getDoc=async ref=>{
  if(gate) await gate;
  if(fail) throw Error('Offline');
+ if(draftKind && ref.name==='studentLearningDrafts' && ref.id==='student_'+draftKind+'_m3'){
+    return {exists:()=>true,data:()=>({userId:'student',kind:draftKind,missionId:'m3',chapterId:fixtureChapterId,
+       state:draftKind==='story'?{sceneId:'s2'}:{started:true,attemptId:'attempt3',index:1,questionIds:['q1','q2']}})};
+ }
  return {exists:()=>ref.name==='chapters',data:()=>({title:'Chapter',status:'active',contentReady:true})};
 };
 const getDocs=async ref=>{
  if(ref.name==='missions'&&!(ref.filters||[]).some(filter=>filter.field==='chapterId'&&filter.value))throw Error('Unscoped catalog read');
- const rows=ref.name==='missions'?[{id:'m1',chapterId:fixtureChapterId,title:'First <img src=x onerror=alert(1)>',learningObjectives:['Explain cooperation','Compare roles <img src=x>'],description:'Mission description fallback',status:'active',order:1,xpReward:25},{id:'m2',chapterId:fixtureChapterId,title:'Second',learningObjective:'Legacy objective',status:'active',order:2,xpReward:25}]
+ const rows=ref.name==='missions'?[{id:'m1',chapterId:fixtureChapterId,title:'First <img src=x onerror=alert(1)>',learningObjectives:['Explain cooperation','Compare roles <img src=x>'],description:'Mission description fallback',status:'active',order:1,xpReward:25},{id:'m2',chapterId:fixtureChapterId,title:'Second',learningObjective:'Legacy objective',status:'active',order:2,xpReward:25},{id:'m3',chapterId:fixtureChapterId,title:'Third',status:'active',order:3,xpReward:25}]
  :[...completed].map(missionId=>({missionId,userId:'student',completed:true}));
  const docs=rows.filter(row=>(ref.filters||[]).every(filter=>row[filter.field]===filter.value)).map(row=>({id:row.id,data:()=>row}));return {docs,forEach:fn=>docs.forEach(fn)};
 };
@@ -46,9 +51,28 @@ const check=(ok,message)=>{if(!ok)throw Error(message);};
  check(selectedMissionId==='m2','Returning from quiz did not unlock next mission');check(receivedMissionGuide?.mission.id==='m2','Companion retained old mission');
  check(missionLearningObjective.textContent==='Legacy objective','Legacy objective fallback missing');
  missionPath.children[0].dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
- check(selectedMissionId==='m1'&&beginMissionButton.textContent.includes('Review'),'Completed mission review unavailable');
- check(document.activeElement===missionTitle&&missionPath.children[0].getAttribute('aria-pressed')==='true','Mission selection lost focus or accessible selection state');
- completed.add('m2');await loadMissionPage();
+ const route=()=>new URL(fixtureNavigation,'https://example.test');
+ check(route().searchParams.get('mission')==='m1'&&selectedMissionId==='m2','Keyboard review lost current mission');
+ recentlyCompletedMission='m2';completed.add('m2');await loadMissionPage();await tick();
+ check(document.getElementById('missionCelebration')?.textContent.includes('Mission 3 unlocked'),'Missing unlock feedback');
+ check(selectedMissionId==='m3','Mission 3 should be next');
+ missionPath.children[2].click();
+ check(route().pathname.endsWith('story.html')&&route().searchParams.get('mission')==='m3','Direct start failed');
+ missionPath.children[0].click();
+ check(route().searchParams.get('mission')==='m1'&&selectedMissionId==='m3','Review lost Mission 3');
+ check(completed.size===2&&missionPath.querySelector('.chapter-challenge.locked'),'Review changed progress');
+ window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));await tick();
+ check(!document.getElementById('missionCelebration'),'Repeated unlock animation');
+ check(selectedMissionId==='m3','Back from review lost Mission 3');
+ for (const kind of ['story','quiz']) {
+    draftKind=kind;fixtureNavigation='';await loadMissionPage();
+    missionPath.children[2].click();await tick();
+    check(route().pathname.endsWith(kind+'.html')&&route().searchParams.get('mission')==='m3','Failed to resume '+kind);
+    check(missionPath.children[2].querySelector('small').textContent===beginMissionButton.textContent,'Resume label mismatch');
+ }
+ draftKind=null;
+ recentlyCompletedMission='m3';completed.add('m3');await loadMissionPage();
+ check(document.getElementById('missionCelebration')?.textContent.includes('Chapter challenge unlocked'),'Missing challenge feedback');
  check(missionPath.querySelector('.chapter-challenge').getAttribute('role')==='button','All missions did not unlock challenge');
  missionPath.querySelector('.chapter-challenge').click();
  const challengeTarget=new URL(fixtureNavigation,'https://example.test/pages/');
