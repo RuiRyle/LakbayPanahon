@@ -64,7 +64,6 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false,simulate
         samples[1].example='MM/YY';
         samples[3].example='Full name';
     }
-    if(simulated)add(form,'p','Simulated checkout · Use the sample details shown below. No money will be charged.','teacher-payment-hint');
     const fields=add(form,'div',null,'teacher-payment-fields');
     const inputs=samples.map(({name,example,pattern,hint,requiredHint,wide,format},index)=>{
         const field=add(fields,'div',null,wide?'teacher-payment-field teacher-payment-field-wide':'teacher-payment-field');
