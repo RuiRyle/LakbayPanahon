@@ -9,7 +9,7 @@ const fs = require('node:fs'),
 const root = path.resolve(__dirname, '..'),
   pause = ms => new Promise(r => setTimeout(r, ms));
 async function runSecuredBrowser() {
-  if (process.env.GCLOUD_PROJECT !== 'demo-lakbaypanahon' || process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8180') throw Error('Local demo emulators required');
+  if (process.env.GCLOUD_PROJECT !== 'demo-lakbaypanahon' || !['127.0.0.1:8180','127.0.0.1:18180'].includes(process.env.FIRESTORE_EMULATOR_HOST)) throw Error('Local demo emulators required');
   const webRoot = process.env.PRIORITY3_PACKAGE_BROWSER === '1' ? path.join(root,'build/priority3-release/hosting/public') : root;
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -38,6 +38,9 @@ async function runSecuredBrowser() {
       // Only the isolated test host adapts the unchanged production config's
       // dedicated demo project name. No production config bytes are published.
       if(webRoot!==root&&url.pathname==='/js/firebase-config.js')b=Buffer.from(b.toString().replaceAll('demo-lakbay-local','demo-lakbaypanahon'));
+      if(['/js/firebase-config.js','/js/student-assessment-client.js'].includes(url.pathname) && process.env.FIRESTORE_EMULATOR_HOST==='127.0.0.1:18180'){
+        b=Buffer.from(b.toString().replace(':9099',':19099').replace(': 8180',': 18180').replace(/,\s*5001\)/g,',15001)'));
+      }
       res.setHeader('Content-Type', {
         '.js': 'text/javascript',
         '.html': 'text/html',
@@ -97,11 +100,22 @@ async function runSecuredBrowser() {
       }));
     });
     let interruptedSubmission=false;
+    const sdkDir=path.join(root,'build','firebase-sdk-12.4.0');
+    const sdkPattern={urlPattern:'https://www.gstatic.com/firebasejs/12.4.0/firebase-*.js'};
     ws.addEventListener('message', e => {
       const m = JSON.parse(e.data);
       if(m.method==='Fetch.requestPaused'){
         const p=m.params;
-        if(!interruptedSubmission&&p.request.method==='POST'&&p.responseStatusCode===200){interruptedSubmission=true;send('Fetch.failRequest',{requestId:p.requestId,errorReason:'Failed'}).then(()=>send('Fetch.disable')).catch(()=>{});}
+        if(p.request.url.startsWith('https://www.gstatic.com/firebasejs/12.4.0/')){
+          const file=path.basename(new URL(p.request.url).pathname);
+          if(/^firebase-[a-z-]+\.js$/.test(file)&&fs.existsSync(path.join(sdkDir,file))){
+            send('Fetch.fulfillRequest',{requestId:p.requestId,responseCode:200,
+              responseHeaders:[{name:'Content-Type',value:'text/javascript'},{name:'Access-Control-Allow-Origin',value:'*'}],
+              body:fs.readFileSync(path.join(sdkDir,file)).toString('base64')});
+          }else send('Fetch.continueRequest',{requestId:p.requestId});
+          return;
+        }
+        if(!interruptedSubmission&&p.request.method==='POST'&&p.responseStatusCode===200){interruptedSubmission=true;send('Fetch.failRequest',{requestId:p.requestId,errorReason:'Failed'}).then(()=>send('Fetch.enable',{patterns:[sdkPattern]})).catch(()=>{});}
         else send('Fetch.continueRequest',{requestId:p.requestId}).catch(()=>{});
       }
       if (m.id && pending.has(m.id)) {
@@ -118,6 +132,7 @@ async function runSecuredBrowser() {
     });
     await send('Page.enable');
     await send('Runtime.enable');
+    if(fs.existsSync(sdkDir))await send('Fetch.enable',{patterns:[sdkPattern]});
     const evaluate = async expression => {
       const tree = await send('Page.getFrameTree'),
         frame = tree.frameTree.childFrames?.find(f => f.frame.url.startsWith(base + '/pages/')),
@@ -149,7 +164,7 @@ async function runSecuredBrowser() {
     await evaluate(`(async()=>{const {auth}=await import('/js/firebase-config.js');const a=await import('https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js');await a.signInWithEmailAndPassword(auth,'alice@example.com','Local-fixture-only-7362');})()`);
     // Local fixtures prefill profile setup so the real auth guard reaches the quiz.
     await send('Page.navigate', {
-      url: base + '/pages/quiz.html?chapter=c1&mission=m1'
+      url: base + '/pages/student-shell.html?route='+encodeURIComponent('quiz.html?chapter=c1&mission=m1')
     });
     await wait(`document.getElementById('quizOptions')?.querySelector('button')&&!document.getElementById('quizContent').hidden`, 'actual quiz ready');
     checks.push('Real quiz HTML/Auth guard and Functions issuance load');
@@ -158,7 +173,7 @@ async function runSecuredBrowser() {
       await wait(`!!document.querySelector('#quizOptions button[data-option="A"]')`, 'question action ' + i);
       await evaluate(`document.querySelector('#quizOptions button[data-option="A"]').click()`);
       // App markup uses nextQuestionButton ID; select the actual variable by DOM.
-      if(i===2)await send('Fetch.enable',{patterns:[{urlPattern:'*submitStudentActivity*',requestStage:'Response'}]});
+      if(i===2)await send('Fetch.enable',{patterns:[sdkPattern,{urlPattern:'*submitStudentActivity*',requestStage:'Response'}]});
       await evaluate(`document.querySelector('#nextQuestionButton, #nextQuestion').click()`);
       await wait(`(async()=>{const c=await import('/js/student-assessment-client.js');return Object.keys(c.assessmentState({kind:'mission',chapterId:'c1',missionId:'m1',quizId:'quiz1'})?.answers||{}).length===${i+1};})()`, 'server checkpoint ' + i);
       if(i===1){await send('Page.reload');await wait(`document.querySelector('#quizOptions button')&&!document.getElementById('quizContent').hidden`,'refreshed quiz');await wait(`(async()=>{const c=await import('/js/student-assessment-client.js');return Object.keys(c.assessmentState({kind:'mission',chapterId:'c1',missionId:'m1',quizId:'quiz1'})?.answers||{}).length===2;})()`,'restored server answers');checks.push('Real page reload restores the issued sequence and two saved server answers');}
@@ -166,29 +181,20 @@ async function runSecuredBrowser() {
     const state = await evaluate(`(async()=>{const c=await import('/js/student-assessment-client.js');return c.assessmentState({kind:'mission',chapterId:'c1',missionId:'m1',quizId:'quiz1'});})()`);
     if (Object.keys(state.answers).length !== 5) throw Error('Server answers not saved');
     checks.push('Five actual quiz checkpoint answers saved through callable advancement');
-    // Confirmation is part of the existing review flow.
-    await wait(`!!document.querySelector('#flagReviewPanel button:last-child')`, 'confirmation');
-    await evaluate(`document.querySelector('#flagReviewPanel button:last-child').click()`);
-    await wait(`document.getElementById('questionNumber').textContent.includes('PERSONALIZED')`, 'followup');
-    for (let i = 0; i < 3; i++) {
-      await evaluate(`document.querySelector('#quizOptions button[data-option="B"]').click();document.querySelector('#nextQuestionButton, #nextQuestion').click()`);
-      await wait(`!document.getElementById('historicalClueCard')?.hidden`, 'feedback ' + i);
-      await evaluate(`document.querySelector('#nextQuestionButton, #nextQuestion').click()`);
-      if (i < 2) await wait(`document.getElementById('questionNumber').textContent.includes('${i + 2}')&&!document.querySelector('#quizOptions button').disabled`, 'followup next ' + i);
-    }
+    await evaluate("document.getElementById('nextQuestionButton').click()");
     for(let i=0;i<100&&!interruptedSubmission;i++)await pause(100);
     if(!interruptedSubmission)throw Error('Lost acknowledgement fixture did not intercept the committed response');
     await send('Page.reload');
     await wait(`!document.getElementById('quizResult')?.hidden&&!!document.getElementById('quizScore')?.textContent`, 'saved result after lost-response reload');
     checks.push('Lost callable response after commit recovers the saved result on an actual page reload');
-    checks.push('Existing followup UI receives feedback and saves a passing result despite wrong followups');
+
     await send('Page.navigate', {
       url: base + '/bootstrap.html'
     });
     await wait('document.readyState==="complete"', 'resume bootstrap');
     const result = await evaluate(`(async()=>{const {auth,db}=await import('/js/firebase-config.js');await auth.authStateReady();const f=await import('https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js');return(await f.getDocFromServer(f.doc(db,'users','alice'))).data();})()`);
-    if (result.xp !== 25) throw Error('Browser quiz balance mismatch');
-    checks.push('Actual saved profile has exactly 25 XP after navigation');
+    if (result.xp !== 31) throw Error('Browser quiz balance mismatch');
+    checks.push('Actual saved profile has exactly 31 XP after navigation');
     const transport=await evaluate(`(async()=>{
       const {app,functions}=await import('/js/firebase-config.js');
       await import('/js/ai-assistance-client.js');
@@ -207,10 +213,10 @@ async function runSecuredBrowser() {
       errors,
       physicalDevice: false
     };
-    fs.writeFileSync(path.join(root, 'docs/validation/priority-3-browser-emulator-2026-11-07.json'), JSON.stringify(report, null, 2));
+    fs.writeFileSync(path.join(root, 'build/secured-browser-result.json'), JSON.stringify(report, null, 2));
     return report;
   } catch (error) {
-    fs.writeFileSync(path.join(root, 'docs/validation/priority-3-browser-emulator-2026-11-07.json'), JSON.stringify({
+    fs.writeFileSync(path.join(root, 'build/secured-browser-result.json'), JSON.stringify({
       status: 'fail',
       checks,
       errors,

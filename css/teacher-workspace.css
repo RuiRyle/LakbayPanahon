@@ -2985,6 +2985,11 @@ body.teacher-workspace .teacher-payment-dialog {
 }
 .teacher-payment-networks img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .teacher-payment-details { display: grid; gap: .75rem; min-width: 0; }
+#teacher-plan .teacher-payment-dialog[data-embedded] .teacher-payment-preview-form {
+    display:grid;grid-template-columns:minmax(0,1fr);
+}
+#teacher-plan .teacher-payment-dialog[data-embedded] .teacher-payment-confirm :is([hidden],[role=status]:empty) {display:none!important}
+#teacher-plan .teacher-payment-dialog[data-embedded] .teacher-xendit-fields {overflow-wrap:anywhere}
 #teacher-plan .teacher-payment-dialog :is(h3,h4,p,ul) { margin: 0; }
 #teacher-plan .teacher-payment-benefits { color: #233f53; font-size: .97rem; line-height: 1.5; gap: .65rem; }
 #teacher-plan .teacher-payment-terms { border-top: 1px solid #d7cbb2; padding-top: .8rem; font-weight: 650; }

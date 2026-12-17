@@ -17,6 +17,13 @@ test('subscription reporting requires an active administrator',async()=>{
     await assert.rejects(request([],'teacher'));
     await assert.rejects(request([],'admin','inactive'));
 });
+test('legacy Plus activations are visible without inflating payment or failure counts',async()=>{
+    const activation={source:'demo',status:'paid',amount:0,kind:'initial',at:50};
+    const cycle={source:'xendit',status:'paid',amount:19900,kind:'initial',at:100,cycleKey:'cycle'};
+    const {rows:[row]}=await request([activation,activation,cycle]);
+    assert.deepEqual(row.payments.map(p=>[p.status,p.amount]),[['paid',19900],['no_charge',0]]);
+    assert.deepEqual(row.totals,{amount:19900,paid:1,failed:0});
+});
 test('local checkout and admin report agree through failure, payment, cancellation and renewal',async()=>{
     const email='teacher@example.test';
     const records={

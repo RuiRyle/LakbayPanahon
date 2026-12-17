@@ -1,18 +1,46 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),Module=require('module');
-const root=path.resolve(__dirname,'..'),current=require('../functions/student-assessment');
-const old=new Module(path.join(root,'functions/option-a-before-test.js'),module);old.filename=path.join(root,'functions/option-a-before-test.js');old.paths=module.paths;old._compile(fs.readFileSync(path.join(root,'build/priority3-audit/student-assessment.before-option-a.js'),'utf8'),old.filename);
-const decode=v=>'stringValue'in v?v.stringValue:'integerValue'in v?Number(v.integerValue):'doubleValue'in v?v.doubleValue:'booleanValue'in v?v.booleanValue:'arrayValue'in v?(v.arrayValue.values||[]).map(decode):'mapValue'in v?Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,v])=>[k,decode(v)])):'nullValue'in v?null:v.timestampValue;
-function fixture(core){const rows=new Map(),queries=[];for(const [c,list]of Object.entries(JSON.parse(fs.readFileSync(path.join(root,'build/priority3-audit/readiness-catalog.json')))))for(const row of list)rows.set(c+'/'+row.id,{id:row.id,...Object.fromEntries(Object.entries(row._fields).map(([k,v])=>[k,decode(v)]))});
- rows.set('users/a',{role:'student',status:'active',xp:0,level:1});rows.set('studentChapterProgress/a_era1-prologue',{userId:'a',chapterId:'era1-prologue',completed:true,bestScore:100});rows.set('learningSettings/progression',{version:1,xpPerLevel:100});rows.set('learningSettings/securedAssessment',{enabled:true,protocolVersion:1,attemptTtlSeconds:7200,perMinuteAttempts:10,perStudentDailyAttempts:200});
- let sequence=0;const store={run:async fn=>{const writes=[];const result=await fn({get:async p=>rows.has(p)?structuredClone(rows.get(p)):null,list:async(c,k,v,filters=[])=>{queries.push(c);return [...rows].filter(([p,d])=>p.startsWith(c+'/')&&d[k]===v&&filters.every(([k,v])=>d[k]===v)).map(([p,d])=>({id:p.split('/')[1],...structuredClone(d)}));},stamp:()=>({seconds:100,nanoseconds:0}),create:(p,d)=>writes.push(()=>{assert.ok(!rows.has(p));rows.set(p,structuredClone(d));}),set:(p,d)=>writes.push(()=>rows.set(p,structuredClone(d))),update:(p,d)=>writes.push(()=>rows.set(p,{...rows.get(p),...structuredClone(d)}))});for(const w of writes)w();return result;}};
- const service=core.createAssessmentService(store,{clock:()=>Date.parse('2026-11-07T03:00:00Z'),random:()=>.25,newId:()=>`00000000-0000-4000-8000-${String(++sequence).padStart(12,'0')}`});return{rows,queries,service};}
-const identity={kind:'mission',chapterId:'chapter-1',missionId:'mission-1',quizId:'quiz-1'},request=n=>`11111111-1111-4111-8111-${String(n).padStart(12,'0')}`;
-async function run(f,n){let s=await f.service.start('a',{...identity,requestId:request(n*100)});const issuance=structuredClone(s);for(let i=0;i<5;i++){const q=s.questions[i];s=await f.service.advance('a',{attemptId:s.attemptId,revision:s.revision,requestId:request(n*100+i+1),action:'answer',questionId:q.id,answer:i===0?'B':f.rows.get('questions/'+q.id).correctAnswer});}s=await f.service.advance('a',{attemptId:s.attemptId,revision:s.revision,requestId:request(n*100+10),action:'followupStart'});for(let i=0;i<s.followupLimit;i++){const q=s.followupQuestions.at(-1);s=await f.service.advance('a',{attemptId:s.attemptId,revision:s.revision,requestId:request(n*100+11+i*2),action:'followupAnswer',questionId:q.id,answer:f.rows.get('practiceQuestions/'+q.id).correctAnswer});if(i+1<s.followupLimit)s=await f.service.advance('a',{attemptId:s.attemptId,revision:s.revision,requestId:request(n*100+12+i*2),action:'followupNext'});}const result=await f.service.submit('a',{attemptId:s.attemptId,revision:s.revision});return{issuance,s,result};}
-test('Option A retains exact issuance, adaptive sequence and reward writes across first attempt and history-informed replay',async()=>{const a=fixture(old.exports),b=fixture(current);for(let n=1;n<=2;n++){assert.deepEqual(await run(a,n),await run(b,n));assert.deepEqual([...a.rows],[...b.rows]);}assert.ok(a.queries.filter(c=>c==='studentQuizAttempts').length>b.queries.filter(c=>c==='studentQuizAttempts').length);assert.equal(b.queries.filter(c=>c==='studentQuizAttempts').length,2);});
-test('Option A chapter and daily issuance retain the original empty history state',async()=>{
- const a=fixture(old.exports),b=fixture(current);for(const f of [a,b])for(const [p,m]of f.rows)if(p.startsWith('missions/')&&m.chapterId==='chapter-1')f.rows.set('studentProgress/a_'+m.id,{userId:'a',missionId:m.id,chapterId:'chapter-1',completed:true,bestScore:100});
- const challenge=[...a.rows].find(([p,c])=>p.startsWith('chapterChallenges/')&&c.chapterId==='chapter-1'&&c.status==='active')[1];const chapter={kind:'chapter',chapterId:'chapter-1',challengeId:challenge.id,requestId:request(900)};
- assert.deepEqual(await a.service.start('a',chapter),await b.service.start('a',chapter));
- const daily=await import('../functions/assessment-shared/daily-policy.mjs'),q=daily.selectDailyChallenge([...a.rows].filter(([p])=>p.startsWith('dailyChallenges/')).map(([,v])=>v),new Date('2026-11-07T03:00:00Z')),input={kind:'daily',challengeId:q.id,requestId:request(901)};
- assert.deepEqual(await a.service.start('a',input),await b.service.start('a',input));
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {fixture}=require('./roadmap-assessment-fixture.cjs');
+const mission={kind:'mission',chapterId:'chapter-3',missionId:'chapter3-mission1',quizId:'chapter3-quiz1'};
+
+test('mission history informs replay while answer checkpoints avoid repeated history scans',async()=>{
+    const {start,finish,submit,queries,rows}=fixture();
+    const issued=await start(mission);
+    assert.equal(issued.expedition.hearts,3);
+    assert.equal(issued.questions.length,5);
+    assert.ok(issued.questions.every(q=>!('correctAnswer' in q)));
+    const first=await finish(issued,true);
+    assert.equal(first.state.expedition.hearts,2);
+    assert.equal(first.result.score,80);
+    assert.deepEqual(first.result.xpBreakdown,{base:100,firstTry:10,perfect:0});
+    assert.equal((await submit(first.state)).xpReward,110);
+    assert.equal(rows.get('users/a').xp,110);
+    const replay=await start(mission);
+    assert.equal(replay.attemptNumber,2);
+    assert.equal(replay.topicMastery[issued.questions[0].topic].missed,1);
+    assert.notDeepEqual(replay.questions.map(q=>q.id),first.state.questions.map(q=>q.id));
+    const second=await finish(replay);
+    assert.deepEqual(second.result.xpBreakdown,{base:0,firstTry:0,perfect:10});
+    assert.equal(rows.get('users/a').xp,120);
+    assert.equal(queries.filter(c=>c==='studentQuizAttempts').length,2);
+});
+
+test('chapter and daily issuance start with empty answers and no mission history',async()=>{
+    const {rows,start,queries}=fixture();
+    for(const [key,m] of rows)if(key.startsWith('missions/')&&m.chapterId==='chapter-3'){
+        const missionId=key.split('/')[1];
+        rows.set('studentProgress/a_'+missionId,{userId:'a',missionId,chapterId:m.chapterId,completed:true,bestScore:100});
+    }
+    const chapter=await start({kind:'chapter',chapterId:'chapter-3',challengeId:'challenge-3'});
+    const daily=await start({kind:'daily',challengeId:'d1'});
+    assert.equal(chapter.chapterHearts.remaining,5);
+    assert.equal(chapter.questions.length,10);
+    assert.equal(daily.questions.length,1);
+    for(const attempt of [chapter,daily]){
+        assert.deepEqual(attempt.answers,{});
+        assert.deepEqual(attempt.topicMastery,{});
+        assert.equal(attempt.result,null);
+        assert.equal(attempt.expedition,null);
+    }
+    assert.equal(queries.includes('studentQuizAttempts'),false);
 });

@@ -19,8 +19,8 @@ const pageSize=10;
 const money=cents=>pesos.format(cents/100);
 const date=ms=>ms?philippinesDate.format(ms):'—';
 const stamp=new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'});
-const paymentLabels={paid:'Successful',failed:'Failed'};
-const type=p=>p.kind==='renewal'?'Renewal':'Initial payment';
+const paymentLabels={paid:'Successful',failed:'Failed',no_charge:'No charge'};
+const type=p=>p.kind==='activation'?'Plus activation':p.kind==='renewal'?'Renewal':'Initial payment';
 const name=r=>r.name||r.email||'Unavailable teacher';
 const active=r=>['active','ending'].includes(r.state)&&r.periodEnd>Date.now();
 const state=r=>!active(r)&&['active','ending'].includes(r.state)?'expired':r.state;
@@ -159,7 +159,7 @@ function openDetails(dialog,t,chosen){
         add(heading,'strong',type(chosen));badge(heading,paymentLabels[chosen.status],chosen.status);
         add(receipt,'strong',money(chosen.amount),'receipt-value');
         add(receipt,'small',chosen.scheduled?date(chosen.at)+' · Cycle date':stamp.format(chosen.at)+' PH');
-        add(receipt,'small',chosen.status==='paid'?'Simulated payment · No real charge':'Payment failed · No charge');
+        add(receipt,'small',chosen.status==='no_charge'?'Plus activated without payment':chosen.status==='paid'?'Simulated payment · No real charge':'Payment failed · No charge');
         if(chosen.reference)add(receipt,'small','Test record key · '+chosen.reference);
         add(body,'h3','Current subscription');
     }
@@ -241,14 +241,15 @@ export function mountSubscriptions(root){
         const activeCount=teachers.filter(active).length;
         const cents=successful.reduce((n,e)=>n+e.payment.amount,0);
         const total=money(cents);
-        const metricKey=[period.value,activeCount,entries.length,successful.length,total].join(':');
+        const failures=entries.filter(e=>e.payment.status==='failed').length;
+        const metricKey=[period.value,activeCount,failures,successful.length,total].join(':');
         if(!overview.childElementCount||overview.dataset.metrics!==metricKey){
             overview.dataset.metrics=metricKey;
             overview.replaceChildren();
             for(const [label,value,context,icon] of [
                 ['Active Plus',activeCount,'Right now','M3 6l5 4 4-6 4 6 5-4-2 12H5zM6 21h12'],
                 ['Successful payments',successful.length,range,'M4 12l5 5L20 6'],
-                ['Failed attempts',entries.length-successful.length,range,'M12 3L2 21h20zM12 10v4m0 3v.2'],
+                ['Failed attempts',failures,range,'M12 3L2 21h20zM12 10v4m0 3v.2'],
                 ['Total earnings',total,range,'M8 21V4h6a5 5 0 0 1 0 10H8M4 8h18M4 11h18']
             ]){
                 const tile=add(overview,'div','');
@@ -299,7 +300,7 @@ export function mountSubscriptions(root){
         prev.parentElement.hidden=matches.length<=pageSize;csv.disabled=!matches.length;
         results.replaceChildren();
         const count=matches.length;
-        const noun=history?'payment attempt':'subscription';
+        const noun=history?'history record':'subscription';
         const amount=count>pageSize?'Showing '+(start+1)+'–'+Math.min(start+pageSize,count)+' of '+count:count;
         status.textContent=count?amount+' '+noun+(count===1?'':'s')+(history?' · '+range:''):'';
         if(!matches.length){

@@ -26,19 +26,22 @@ const rf = createRequire(path.join(__dirname, '../functions/package.json')),
     getAuth
   } = rf('firebase-admin/auth');
 const project = 'demo-lakbaypanahon';
+const isolated = process.env.FIRESTORE_EMULATOR_HOST === '127.0.0.1:18180';
+const firestore = isolated ? '127.0.0.1:18180' : '127.0.0.1:8180';
+const authHost = isolated ? '127.0.0.1:19099' : '127.0.0.1:9099';
 assert.equal(process.env.GCLOUD_PROJECT, project);
-assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8180');
-assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099');
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST, firestore);
+assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, authHost);
 const app = initializeApp({
     projectId: project
   }),
   db = getFirestore(app),
   adminAuth = getAuth(app),
-  base = `http://127.0.0.1:8180/v1/projects/${project}/databases/(default)/documents`;
+  base = `http://${firestore}/v1/projects/${project}/databases/(default)/documents`;
 let token, otherToken;
 const password = 'Local-fixture-only-7362';
 async function signIn(email) {
-  const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=local-test', {
+  const r = await fetch('http://'+authHost+'/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=local-test', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
@@ -234,7 +237,7 @@ for (const mission of ['m1', 'm2', 'm3']) {
   }
 }
 beforeEach(async () => {
-  const r = await fetch(`http://127.0.0.1:8180/emulator/v1/projects/${project}/databases/(default)/documents`, {
+  const r = await fetch(`http://${firestore}/emulator/v1/projects/${project}/databases/(default)/documents`, {
     method: 'DELETE'
   });
   assert.equal(r.status, 200);
@@ -247,7 +250,7 @@ after(async () => {
   await deleteApp(app);
 });
 async function callable(name, data, identity = token) {
-  const r = await fetch(`http://127.0.0.1:5001/${project}/asia-southeast1/${name}`, {
+  const r = await fetch(`http://127.0.0.1:${isolated?15001:5001}/${project}/asia-southeast1/${name}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -344,7 +347,7 @@ test('legitimate first completion uses five issued questions and authoritative X
   assert.equal(r.totalXp, 31);
   assert.equal(r.level, 1);
   assert.equal((await db.collection('studentArtifacts').get()).size, 1);
-  assert.equal(r.adaptiveFollowup.score, 0);
+  assert.equal(r.adaptiveFollowup, undefined);
   assert.equal(r.passed, true);
 });
 test('failed attempts followed by successful retry retain both attempts and award only once', async () => {
@@ -578,32 +581,14 @@ test('action retries are idempotent; stale revisions and changed answer reset la
   assert.equal(Object.keys(s.answers).length, 1);
   assert.equal(s.followupQuestions.length, 0);
 });
-test('adaptive followups reinforce weak topics at easy difficulty without changing main score', async () => {
-  let s = await start();
-  for (let i = 0; i < 5; i++) s = await action(s, {
-    action: 'answer',
-    questionId: s.questions[i].id,
-    answer: i === 0 ? 'B' : 'A'
-  });
-  const weak = s.questions[0].topic;
-  s = await action(s, {
-    action: 'followupStart'
-  });
-  assert.equal(s.followupQuestions[0].topic, weak);
-  assert.equal(s.followupQuestions[0].difficulty, 'easy');
-  for (let i = 0; i < s.followupLimit; i++) {
-    s = await action(s, {
-      action: 'followupAnswer',
-      questionId: s.followupQuestions.at(-1).id,
-      answer: 'B'
-    });
-    if (i + 1 < s.followupLimit) s = await action(s, {
-      action: 'followupNext'
-    });
-  }
-  const r = await submit(s);
-  assert.equal(r.score, 80);
-  assert.equal(r.adaptiveFollowup.score, 0);
+test('missed topics are recorded for separate practice without changing the main score', async () => {
+  const s=await answered(await start(),4);
+  const r=await submit(s);
+  assert.equal(r.score,80);
+  assert.equal(r.adaptiveFollowup,undefined);
+  assert.equal(s.followupLimit,0);
+  const history=(await db.doc('serverAssessmentHistory/alice_m1').get()).data();
+  assert.equal(history.topicMastery[s.questions[4].topic].missed,1);
 });
 test('daily grading uses server date and reward/streak paid once with no client amounts', async () => {
   let d = await callable('startStudentAssessment', {
@@ -634,7 +619,7 @@ test('content changes and disabled users cannot finalize old issued results', as
   });
   await assert.rejects(start(), /forbidden/);
 });
-test('bounded profile names and catalog avatars remain writable; protected fields do not', async () => {
+test('name edits require approval and catalog avatars remain writable; protected fields do not', async () => {
   const save = patch => rest('POST', ':commit', {
     writes: [{
       update: {
@@ -652,7 +637,9 @@ test('bounded profile names and catalog avatars remain writable; protected field
   });
   assert.equal((await save({
     firstName: 'Ana',
-    lastName: 'Dela Cruz',
+    lastName: 'Dela Cruz'
+  })).status, 403);
+  assert.equal((await save({
     avatarId: 'book'
   })).status, 200);
   assert.equal((await save({
@@ -669,7 +656,11 @@ test('bounded profile names and catalog avatars remain writable; protected field
   })).status, 403);
   assert.equal((await rest('GET', 'users/alice', null, otherToken)).status, 403);
 });
-test('actual student interface uses secured callables with followups and saves the unchanged reward', async () => {
+test('actual student interface uses secured callables and recovers a first-try perfect reward', async () => {
+  await db.doc('classes/quizClass').set({status:'active',teacherId:'fixtureTeacher'});
+  await db.doc('classMembers/alice_quizClass').set({
+    classId:'quizClass',userId:'alice',status:'active',joinedAt:FieldValue.serverTimestamp()
+  });
   await db.doc('users/alice').update({
     profileSetupCompletedAt: FieldValue.serverTimestamp()
   });

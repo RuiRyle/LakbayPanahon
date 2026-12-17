@@ -7,11 +7,15 @@ function loadComponents() {
             script.src = 'https://assets.xendit.co/components/v0.0.49/index.umd.js';
             script.crossOrigin = 'anonymous';
             script.integrity = 'sha384-HpoII+86/Ksqnl7J0DKLTLXkwbG+cLMpOw91IxmHDGaWTVmR3vuALlr4OwORrdIe';
+            const timeout=setTimeout(()=>script.onerror(),20000);
             script.onload = () => {
+                clearTimeout(timeout);
                 if (window.Xendit?.XenditComponents) resolve(window.Xendit.XenditComponents);
                 else script.onerror();
             };
             script.onerror = () => {
+                clearTimeout(timeout);
+                script.onerror=script.onload=null;
                 script.remove();
                 sdkReady = undefined;
                 reject(Error('Payment fields could not load.'));
@@ -35,11 +39,33 @@ export function embeddedCardForm(startSession) {
         submit.type = 'button';
         submit.className = 'teacher-payment-primary';
         submit.textContent = 'Subscribe to Plus';
-        parent.append(fields, action, status, submit);
+        const form=document.createElement('div');
+        form.className='teacher-payment-preview-form';
+        const confirm=document.createElement('div');
+        confirm.className='teacher-payment-confirm';
+        const price=document.createElement('dl');
+        price.className='teacher-payment-confirm-amount';
+        price.innerHTML='<dt>Total due today</dt><dd>₱199.00</dd>';
+        const retry=document.createElement('button');
+        retry.type='button';
+        retry.className='teacher-payment-primary';
+        retry.textContent='Reload secure fields';
+        retry.hidden=true;
+        confirm.append(price,status,submit,retry);
+        form.append(fields,action,confirm);
+        parent.append(form);
 
         return async function open() {
             let ready = false;
-            let showingErrors = false;
+            let busy=false, pending=false, complete=false;
+            const sync=()=>{
+                submit.disabled = !ready || busy || pending || complete;
+                form.toggleAttribute('data-ready',!submit.disabled);
+            };
+            retry.hidden=true;
+            status.removeAttribute('data-state');
+            retry.onclick=open;
+            form.removeAttribute('data-ready');
             submit.disabled = true;
             submit.hidden = false;
             status.textContent = 'Loading secure card fields…';
@@ -52,6 +78,7 @@ export function embeddedCardForm(startSession) {
             visibility.observe(dialog, {attributes:true, attributeFilter:['open']});
             visibility.observe(document.body, {childList:true, subtree:true});
             function cleanup() {
+                if(signal.aborted)return;
                 visibility.disconnect();
                 controller.abort();
                 submit.disabled = true;
@@ -61,9 +88,12 @@ export function embeddedCardForm(startSession) {
                 action.replaceChildren();
             }
             function fail(message) {
+                if(signal.aborted)return;
                 cleanup();
                 status.textContent = message;
+                status.dataset.state='error';
                 submit.hidden = true;
+                retry.hidden=false;
             }
             try {
                 const Components = await loadComponents();
@@ -78,36 +108,52 @@ export function embeddedCardForm(startSession) {
                         placeholderStyles: {color:'#526679'}
                     }
                 });
-                const listen = (name, callback) => sdk.addEventListener(name, callback, {signal});
+                const listen = (name, callback) => sdk.addEventListener(name, event=>{
+                    if(!signal.aborted&&!complete)callback(event);
+                }, {signal});
                 listen('init', () => {
-                    submit.disabled = false;
-                    status.textContent = '';
+                    sync();
+                    status.textContent = ready?'':'Complete the secure card fields to continue.';
                     challenge = sdk.createActionContainerComponent();
                     action.replaceChildren(challenge);
                 });
                 listen('action-begin', () => action.scrollIntoView({block:'nearest'}));
                 listen('submission-ready', () => {
                     ready = true;
-                    if (showingErrors) status.textContent = '';
-                    showingErrors = false;
+                    sync();
+                    if(!busy&&!pending)status.textContent = '';
                 });
-                listen('submission-not-ready', () => { ready = false; });
+                listen('submission-not-ready', () => {
+                    ready = false;
+                    sync();
+                    if(!busy&&!pending)status.textContent='Complete the secure card fields to continue.';
+                });
                 listen('submission-begin', () => {
-                    submit.disabled = true;
+                    busy=true;
+                    sync();
                     status.textContent = 'Processing your payment…';
                 });
                 listen('submission-end', event => {
-                    submit.disabled = false;
-                    status.textContent = event.userErrorMessage?.join(' ') || '';
+                    busy=false;
+                    sync();
+                    const message=event?.userErrorMessage;
+                    if(!pending)status.textContent = Array.isArray(message)?message.join(' '):message||'';
                 });
                 listen('session-pending', () => {
-                    submit.disabled = true;
+                    pending=true;
+                    sync();
                     status.textContent = 'Waiting for payment confirmation…';
                 });
-                listen('session-not-pending', () => { submit.disabled = false; });
-                listen('fatal-error', () => fail('Unable to load checkout. Close this window and try again.'));
-                listen('session-expired-or-canceled', () => fail('This checkout ended. Close it and start a new checkout.'));
+                listen('session-not-pending', () => {
+                    pending=false;
+                    sync();
+                    if(!busy)status.textContent=ready?'':'Complete the secure card fields to continue.';
+                });
+                listen('fatal-error', () => fail('Unable to load checkout. Reload the secure fields to try again.'));
+                listen('session-expired-or-canceled', () => fail('This checkout ended. Reload the secure fields to start again.'));
                 listen('session-complete', async () => {
+                    complete=true;
+                    sync();
                     submit.hidden = true;
                     status.textContent = 'Checking your payment…';
                     try {
@@ -119,28 +165,22 @@ export function embeddedCardForm(startSession) {
                 picker = sdk.createChannelPickerComponent();
                 fields.replaceChildren(picker);
                 submit.addEventListener('click', async () => {
-                    if (!ready) {
-                        sdk.showValidationErrors();
-                        showingErrors = true;
-                        status.textContent = 'Check the highlighted fields before subscribing.';
-                        requestAnimationFrame(() => {
-                            const first = fields.querySelector('[aria-invalid="true"], .xendit-error-message');
-                            (first || fields).scrollIntoView({block:'center'});
-                        });
-                        return;
-                    }
+                    if (!ready||busy||pending||complete) return;
                     try {
-                        submit.disabled = true;
+                        busy=true;
+                        sync();
                         await sdk.submit();
                     } catch {
-                        submit.disabled = false;
+                        if(signal.aborted||complete)return;
+                        busy=false;
+                        sync();
                         sdk.showValidationErrors();
                         status.textContent = 'Check your card details and try again.';
                     }
                 }, {signal});
             } catch (error) {
                 if (!signal.aborted) fail(error.code === 'functions/failed-precondition'
-                    ? error.message : 'Unable to open secure checkout. Close this window and try again.');
+                    ? error.message : 'Unable to open secure checkout. Reload the secure fields to try again.');
             }
         };
     };

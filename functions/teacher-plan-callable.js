@@ -58,6 +58,15 @@ function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, ho
                 .filter(entry => ['paid','failed'].includes(entry?.status) && Number.isFinite(entry.at) && Number.isSafeInteger(entry.amount))
                 .sort((a,b) => b.at - a.at)
                 .map(entry => {
+                    if (entry.source === 'demo' && entry.amount === 0 && entry.status === 'paid' &&
+                        entry.kind === 'initial' && report === true) {
+                        const reference = 'activation:' + entry.at;
+                        if (!paidCycles.has(reference)) {
+                            paidCycles.add(reference);
+                            account.payments.push({status:'no_charge',kind:'activation',amount:0,
+                                at:entry.at,scheduled:false,reference});
+                        }
+                    }
                     // Local checkout saves the billing period start as the payment
                     // timestamp. Older sandbox records have no provider or cycle ID.
                     const local = sandboxEnabled && data.provider == null && entry.source == null &&

@@ -7,11 +7,25 @@ test('new teaching scenes map every topic and require usable investigations and 
 test('each new chapter has ten playable challenges, badge and four mission artifacts',()=>{for(const c of [3,4]){const items=plan.writes.filter(w=>w.path.startsWith('chapterChallengeQuestions/')&&w.fields.challengeId==='challenge-'+c);assert.equal(items.length,10);assert.equal(items.filter(w=>w.fields.gameType==='historicalDecision').length,6);for(const w of items.filter(w=>w.fields.gameType==='matching')){assert.equal(w.fields.matchingPairs.length,3);assert.equal(new Set(w.fields.matchingPairs.map(p=>p.left)).size,3);assert.equal(new Set(w.fields.matchingPairs.map(p=>p.right)).size,3);}assert.ok(docs.get('badges/chapter-'+c+'-explorer'));assert.equal(units.filter(m=>m.chapter===c&&docs.has('artifacts/'+m.id+'-artifact')).length,4);}});
 test('chapter readiness and mission prerequisites use the existing journey model',()=>{const chapters=[{id:'chapter-1',eraId:'early-philippine-communities',order:1,status:'active'},...plan.writes.filter(w=>w.path.startsWith('chapters/')).map(w=>({...w.fields,id:w.path.split('/')[1]}))];const missions=plan.writes.filter(w=>w.path.startsWith('missions/')).map(w=>({...w.fields,id:w.path.split('/')[1]}));const data={userId:'learner',eras:[{id:'early-philippine-communities',status:'active'}],chapters,missions,challenges:[],chapterProgress:[],missionProgress:[]};let groups=context.buildJourneyPath(data);let c3=groups.flatMap(e=>e.chapters).find(c=>c.id==='chapter-3');assert.equal(c3.accessible,false);groups=context.buildJourneyPath({...data,chapterProgress:[{userId:'learner',chapterId:'chapter-1',completed:true}]});c3=groups.flatMap(e=>e.chapters).find(c=>c.id==='chapter-3');assert.equal(c3.accessible,true);assert.equal(c3.missions[0].accessible,true);assert.equal(c3.missions[1].accessible,false);});
 
-test('new mission and chapter rewards grade actual roadmap questions and remain one-time',async()=>{
- const records=new Map(plan.writes.map(w=>[w.path,{...w.fields}]));records.set('users/learner',{role:'student',status:'active',xp:0,level:1});records.set('learningSettings/progression',{xpPerLevel:100,version:1});
- const snapshot=key=>({exists:()=>records.has(key),data:()=>records.get(key)});
- const ctx=vm.createContext({console,auth:{currentUser:{uid:'learner'}},db:{},requireLearningAccess:async(chapter,mission)=>records.get('missions/'+mission)||records.get('chapters/'+chapter),requirePassingScore:q=>q.passingScore,collection:(_,name)=>({name}),doc:(_,name,id)=>name+'/'+id,where:(field,op,value)=>({field,value}),query:(ref,...filters)=>({...ref,filters}),getDocs:async ref=>({docs:[...records].filter(([key,row])=>key.startsWith(ref.name+'/')&&(!ref.filters||ref.filters.every(f=>row[f.field]===f.value))).map(([key,row])=>({id:key.split('/')[1],data:()=>row}))}),serverTimestamp:()=>({toMillis:()=>100}),runTransaction:async(_,fn)=>{const writes=[];const result=await fn({get:async key=>snapshot(key),set:(key,value)=>writes.push(()=>records.set(key,value)),update:(key,value)=>writes.push(()=>records.set(key,{...records.get(key),...value}))});writes.forEach(fn=>fn());return result;}});
- vm.runInContext(source('daily-policy.js')+source('progression-policy.js')+source('mission-assessment.js')+source('student-rewards-client.js'),ctx);
- for(const m of units.filter(m=>m.chapter!==2)){const quizId='chapter'+m.chapter+'-quiz'+m.order,quiz=records.get('quizzes/'+quizId),bank=[...records].filter(([key,q])=>key.startsWith('questions/')&&q.quizId===quizId).map(([key,q])=>({...q,id:key.split('/')[1]})),selected=context.selectMissionQuestions(bank,quiz).questions;const input={kind:'mission',chapterId:'chapter-'+m.chapter,missionId:m.id,quizId,attemptId:require('crypto').randomUUID(),questionIds:selected.map(q=>q.id),answers:Object.fromEntries(selected.map(q=>[q.id,q.correctAnswer]))};const result=await ctx.submitStudentActivity(input);assert.equal(result.passed,true);assert.equal(result.xpReward,records.get('missions/'+m.id).xpReward);assert.ok(records.has('studentArtifacts/learner_'+m.id+'-artifact'));assert.equal((await ctx.submitStudentActivity({...input,attemptId:require('crypto').randomUUID()})).xpReward,0);}
- for(const c of [3,4]){const questions=[...records].filter(([key,q])=>key.startsWith('chapterChallengeQuestions/')&&q.challengeId==='challenge-'+c);const answers=Object.fromEntries(questions.map(([key,q])=>[key.split('/')[1],q.gameType==='matching'?{gameType:'matching',matches:Object.fromEntries(q.matchingPairs.map(p=>[p.left,p.right]))}:q.correctAnswer]));const input={kind:'chapter',chapterId:'chapter-'+c,challengeId:'challenge-'+c,answers};const xpBefore=records.get('users/learner').xp;const result=await ctx.submitStudentActivity(input);assert.equal(result.passed,true);assert.equal(records.get('users/learner').xp,xpBefore);assert.ok(result.badgeResult.newlyEarned);assert.ok(!(await ctx.submitStudentActivity(input)).badgeResult.newlyEarned);}
+test('roadmap missions and chapters award XP, artifacts and badges only once',async()=>{
+ const {rows,start,finish}=require('./roadmap-assessment-fixture.cjs').fixture();
+ for(const c of [3,4]){
+  const chapterId='chapter-'+c;
+  for(const m of units.filter(m=>m.chapter===c)){
+   const input={kind:'mission',chapterId,missionId:m.id,quizId:'chapter'+c+'-quiz'+m.order};
+   const {result}=await finish(await start(input));
+   const base=rows.get('missions/'+m.id).xpReward,bonus=Math.round(base/10);
+   assert.equal(result.score,100);
+   assert.equal(result.xpReward,base+2*bonus);
+   assert.ok(rows.has('studentArtifacts/a_'+m.id+'-artifact'));
+   assert.equal((await finish(await start(input))).result.xpReward,0);
+  }
+  const input={kind:'chapter',chapterId,challengeId:'challenge-'+c};
+  const before=rows.get('users/a').xp;
+  const {result}=await finish(await start(input));
+  assert.equal(result.score,100);
+  assert.ok(result.badgeResult.newlyEarned);
+  assert.equal((await finish(await start(input))).result.badgeResult.newlyEarned,false);
+  assert.equal(rows.get('users/a').xp,before);
+ }
 });
