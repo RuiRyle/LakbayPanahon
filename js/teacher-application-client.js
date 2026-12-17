@@ -6,7 +6,9 @@ function applicationSession(){const user=auth.currentUser;if(!user)throw Error('
 async function applicant(s){
  const p=await getDocFromServer(doc(db,'users',s.user.uid));s.check();
  if(!p.exists())throw Object.assign(Error('Finish setting up your teacher account.'),{code:'teacher/profile-missing'});
- if(p.data().role!=='teacher')throw Error('A teacher applicant account is required.');
+ if(p.data().role!=='teacher'||!['pending','active'].includes(p.data().status)){
+  throw Object.assign(Error('This account cannot access teacher applications.'),{code:'teacher/access-denied'});
+ }
  return p.data();
 }
 export async function refreshTeacherEmail(){const s=applicationSession();await reload(s.user);s.check();await getIdToken(s.user,true);s.check();return s.user.emailVerified===true;}
@@ -64,7 +66,7 @@ export async function readTeacherEvidence(uid,application){
 export async function saveTeacherApplication(values,{submit=false,file=null,removeEvidence=false,expectedRevision=0,expectedStatus=null,expectedReviewId=null}={}){
  const fields=applicationFields(values,submit),s=applicationSession();
  const profile=await applicant(s);
- if(submit)await refreshTeacherEmail();
+ if(submit&&!(await refreshTeacherEmail()))throw Object.assign(Error('Confirm your email before submitting your application.'),{code:'teacher/email-required'});
  s.check();
  let evidence=null;
  if(file){safeEvidence(file);const bytes=new Uint8Array(await file.arrayBuffer());s.check();let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);evidence={mime:file.type,data:btoa(binary),name:file.name.slice(0,100)};}
@@ -73,6 +75,7 @@ export async function saveTeacherApplication(values,{submit=false,file=null,remo
  try{await runTransaction(db,async tx=>{
   intended=undefined;
   const old=await tx.get(ref);s.check();const previous=old.exists()?old.data():null;
+  if(previous?.status==='approved')throw Object.assign(Error('Your application is already approved.'),{code:'teacher/stale-application'});
   if((previous?.revision||0)!==expectedRevision||(previous?.status||null)!==expectedStatus||(previous?.reviewId||null)!==expectedReviewId){
    throw Object.assign(Error('Your saved application changed while you were editing.'),{code:'teacher/stale-application'});
   }

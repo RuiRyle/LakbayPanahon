@@ -14,7 +14,12 @@ async function approved(s,{includeApplication=false}={}) {
     const [snapshot,application] = await Promise.all([getDocFromServer(doc(db,'users',s.user.uid)),getDocFromServer(doc(db,'teacherApplications',s.user.uid))]);
     s.check();
     if (!snapshot.exists() || snapshot.data().role !== 'teacher' || snapshot.data().status !== 'active') throw Error('An approved teacher account is required.');
-    if(s.user.emailVerified!==true||!application.exists()||application.data().status!=='approved'||application.data().revision!==snapshot.data().teacherVerifiedRevision)throw Error('Complete your verified-email teacher application before opening classroom tools.');
+    const approval=application.data(),revision=snapshot.data().teacherVerifiedRevision;
+    if(s.user.emailVerified!==true || !Number.isSafeInteger(revision) || revision<1 ||
+        !application.exists() || approval?.status!=='approved' || approval.emailVerified!==true ||
+        approval.revision!==revision || approval.email!==s.user.email){
+        throw Object.assign(Error('Complete your verified-email teacher application before opening classroom tools.'),{code:'failed-precondition'});
+    }
     return includeApplication?{profile:snapshot.data(),application:application.data()}:snapshot.data();
 }
 function refFor(name, id) {
@@ -420,6 +425,7 @@ async function prepareReviewPublication(s,classId,fields,userIds,excludedIds,con
     s.check();
     const duplicates=fields.status==='published'?activeReviewDuplicates(existing,classId,fields.missionId,userIds,excludedIds):[];
     if(duplicates.length&&!(typeof confirmNewRound==='function'&&await confirmNewRound(duplicates)))throw reviewPublishError('No new reviews were submitted. Open the existing review, or confirm a new round. Your instructions are preserved.');
+    s.check();
     return {ref,version:state.exists()?state.data().revision:0};
 }
 async function checkReviewPublication(tx,prepared){
@@ -472,6 +478,7 @@ export async function saveTeacherPublication(classId, kind, values, id = null, c
     s.check(); return ref.id;
 }
 export async function createTeacherReviews(classId,values,userIds,recordIds=null,confirmNewRound=null){
+    if(!['draft','published'].includes(values.status))throw reviewPublishError('New reviews must be saved as drafts or published.');
     if(!Array.isArray(userIds)||!userIds.length||userIds.length>10||new Set(userIds).size!==userIds.length)throw Error('Choose 1 to 10 students for this review.');
     if(recordIds&&(userIds.some(userId=>typeof recordIds[userId]!=='string'||!recordIds[userId]||recordIds[userId].includes('/'))||new Set(userIds.map(userId=>recordIds[userId])).size!==userIds.length))throw Error('Invalid review request IDs.');
     const s=session();await owned(s,classId);const fields={...publishedDetails('assignment',values),...reviewTeachingFields(values)},deadline=assignmentDueMillis(values.dueDate);

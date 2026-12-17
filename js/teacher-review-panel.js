@@ -13,7 +13,8 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  root.replaceChildren();
  const add=(tag,text,parent=root)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;};
  const focusedReview=Boolean(document.getElementById('adminApplicationStage'));
- const heading=focusedReview?null:add('header','');
+ const accountView=document.body.dataset.adminPage==='accounts'&&document.body.dataset.adminView==='accounts'&&!focusedReview;
+ const heading=focusedReview||accountView?null:add('header','');
  if(heading){heading.className='qualification-review-heading';add('h3','Teacher Application',heading);add('p','Review the applicant’s information and qualifications before recording a decision.',heading);}
  const hasApplication=snapshot.exists();
  const application=hasApplication?snapshot.data():{status:'not_submitted',email:profile.email||''};
@@ -102,7 +103,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   if(request?.status==='pending'){
    const panel=add('section','');panel.className='qualification-name-correction';root.before(panel);
    add('h3','Name correction request',panel);
-   add('p','Current approved name ? '+approvedTeacherName(application,profile),panel);
+   add('p','Current approved name · '+approvedTeacherName(application,profile),panel);
    add('p','Requested name · '+request.name,panel);
    add('p',request.reason,panel).className='teacher-note';
    const actions=add('div','',panel);actions.className='teacher-actions';
@@ -155,12 +156,32 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
    const item=add('div','',details);add('dt',label,item);add('dd',value,item);details.prepend(item);
   }
  }
+ if(accountView){
+  // Use the account banner for identity and keep application-specific data here.
+  const rows=[[nameLabel,reviewedName||accountName],['Applicant type',type.textContent],
+   [emailLabel,primaryEmail],['Last updated',application.updatedAt?.toDate?updated.textContent.replace(/^Application updated: /,''):''],
+   ['Submission',application.revision?'#'+application.revision:'']];
+  for(const [label,value] of rows.reverse()){
+   if(!value)continue;
+   const row=add('div','',details);add('dt',label,row);add('dd',value,row);details.prepend(row);
+  }
+  factsPanel.querySelector('h4').textContent='Applicant information';
+  name.remove();type.remove();updated.remove();emailHeading.remove();person.querySelector('.qualification-email-label').remove();
+  while(person.firstChild)factsPanel.append(person.firstChild);
+  identity.remove();
+  workflow.querySelector('h4').textContent='Application status';
+  side.setAttribute('aria-label','Application status and proof');
+  side.prepend(workflow);
+  if(application.status==='submitted'&&emailVerified)nextStep.textContent='Open the teacher application to review the submission and record a decision.';
+  if(verified&&profile.status==='active')nextStep.remove();
+ }
  if(!details.childElementCount&&general)add('p','No note from the applicant.',factsPanel);
  if(!details.childElementCount&&!general){for(const label of ['Institution','Location','Teaching role','Teaching statement']){const item=add('div','',details);add('dt',label,item);add('dd','Not provided',item);}}
  const summary=add('section','',side);summary.className='qualification-summary-panel';add('h4','Application summary',summary);
  for(const [label,available]of [['Applicant details',!!application.legalName],...(general?[]:[['Institution',!!application.institution]]),[general?'Optional note':'Teaching statement',!!application.statement],['Verified email',application.emailVerified===true],['Supporting evidence',!!application.evidenceRevision]]){const row=add('p','',summary);row.className='qualification-summary-item';row.dataset.available=String(available);const mark=add('span',available?'\u2713':'\u2014',row);mark.setAttribute('aria-hidden','true');add('span',label+': '+(available?'Provided':'Not recorded'),row);}
  add('p','Provided data is not proof of verification.',summary).className='teacher-note';
- const documents=add('section','',main);documents.className='qualification-documents-panel';add('h4','Proof of teaching',documents);
+ if(accountView)summary.remove();
+ const documents=add('section','',accountView?side:main);documents.className='qualification-documents-panel';add('h4','Proof of teaching',documents);
  const reviewed=['approved','declined','needs_changes'].includes(application.status);
  const expired=!!application.evidenceRevision && teacherEvidenceExpired(application.evidenceUploadedAt);
  const available=!!application.evidenceRevision&&!expired;
@@ -214,7 +235,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   add('li','Confirm a teaching role or qualification. Independent educators can provide an instructor profile, course listing or workshop program.',list);
  }
  if(available&&application.applicantType==='licensed_teacher'){const link=add('a','Verify a Philippine PRC ID ↗',evidenceHelp);link.href='https://verification.prc.gov.ph/Verification';link.target='_blank';link.rel='noopener noreferrer';link.className='qualification-source-link';}
- if(!general)add('p','Use an independently obtained institutional contact. A school email, an uploaded ID or a PRC record alone does not prove the applicant owns those credentials. Do not record unnecessary sensitive information.',evidenceHelp).className='teacher-note';
+ if(!general&&(!accountView||application.status==='submitted'))add('p','Use an independently obtained institutional contact. A school email, an uploaded ID or a PRC record alone does not prove the applicant owns those credentials. Do not record unnecessary sensitive information.',evidenceHelp).className='teacher-note';
  if(application.status!=='submitted')return;
  if(application.applicantType==='school_teacher')add('p','For school affiliation, verify identity and current institutional affiliation. This review does not establish professional licensure.',evidenceHelp).className='teacher-note';
  const decisionHeading=focusedReview?add('h2','Review decision'):null;
@@ -226,8 +247,9 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  form.innerHTML='<label>Decision<select name="decision"><option value="needs_changes">Request more information</option><option value="approved">Approve & Activate</option><option value="declined">Decline application</option></select></label><label class="application-check"><input type="checkbox" name="identity">I checked that the applicant owns the claimed identity.</label><label class="application-check"><input type="checkbox" name="affiliation">I independently confirmed the current institutional affiliation.</label><label class="application-check"><input type="checkbox" name="prc">Licensed route: I checked the PRC record and current credential details.</label><label class="application-check"><input type="checkbox" name="endorsement">Student-teacher/facilitator route: I confirmed the supervisor/organization endorsement.</label><label>Institution verification reference (admin only)<textarea name="affiliationReference" maxlength="500" placeholder="Record the independent contact method and result."></textarea></label><label>PRC or endorsement reference (only for those routes)<textarea name="credentialReference" maxlength="500" placeholder="Record the checked source/result, without unnecessary personal details."></textarea></label><label>Reason / next steps shown to the applicant<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button type="submit">Review &amp; confirm decision</button>';
  form.elements.decision.querySelector('option[value="approved"]').disabled=approvalBlocked;
  if(general){
-  form.elements.identity.closest('label').lastChild.textContent='I checked the applicant’s name and confirmed their teaching role or qualification.';
-  for (const name of ['affiliation','affiliationReference']) form.elements[name].closest('label').hidden=true;
+  form.elements.identity.closest('label').lastChild.textContent='The name on the proof matches the applicant’s name.';
+  form.elements.affiliation.closest('label').lastChild.textContent='The proof confirms a teaching role or qualification.';
+  form.elements.affiliationReference.closest('label').hidden=true;
  }
  if(general||application.applicantType==='school_teacher')for(const name of ['prc','endorsement','credentialReference'])form.elements[name].closest('label').hidden=true;
  if(application.applicantType==='licensed_teacher')form.elements.endorsement.closest('label').hidden=true;
@@ -343,7 +365,10 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   catch{if(active())feedback.textContent='Could not reload the application. Try again when connected.';}
   finally{saving=false;if(active())lock();}
  });
- const refreshSaved=async(mailStatus)=>{
+ let savedMailStatus;
+ const refreshSaved=async(mailStatus=savedMailStatus)=>{
+  if(!active())return;
+  savedMailStatus=mailStatus;
   saved=true;uncertain=null;recovery.textContent='Refresh saved review';notice.textContent='Qualification decision saved with its audit record.';
   qualificationStage.textContent=statusNames[confirmedValues.decision];
   const activationComplete=confirmedValues.decision==='approved'&&profile.status!=='inactive';
@@ -356,14 +381,18 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  };
  recovery.addEventListener('click',async()=>{
   if(saving||!active())return;saving=true;recovery.disabled=true;lock();
-  try{if(saved||(uncertain&&await uncertain.checkDecision()))await refreshSaved(await uncertain?.notifyApproval?.());else notice.textContent='The decision is still unconfirmed. Check again when connected; do not submit another review.';}
+  try{
+   const confirmed=saved||(uncertain&&await uncertain.checkDecision());
+   if(!active())return;
+   if(confirmed)await refreshSaved(await uncertain?.notifyApproval?.());
+   else notice.textContent='The decision is still unconfirmed. Check again when connected; do not submit another review.';
+  }
   catch(error){if(active())notice.textContent=error.message;}
   finally{saving=false;if(active()){recovery.disabled=false;lock();}}
  });
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(saving||saved||uncertain||stale||!form.elements.decision.value)return;
   const values=Object.fromEntries(new FormData(form));for(const key of ['identity','affiliation','prc','endorsement'])values[key]=form.elements[key].checked;
-  if(general&&values.decision==='approved')values.affiliation=values.identity;
   try{values.reason=reviewFields(application,values).reason;}catch(error){feedback.textContent=error.message;feedback.focus();return;}
   feedback.textContent='';
   const submitter=event.submitter;

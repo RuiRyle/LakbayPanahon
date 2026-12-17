@@ -19,10 +19,26 @@ const context=vm.createContext({console,auth:{currentUser:{uid:'t',emailVerified
  }
 });
 for(const f of ['js/teacher-class-policy.js','js/classroom-submission-policy.js','js/teacher-class-client.js'])vm.runInContext(fs.readFileSync(f,'utf8').replace(/import[\s\S]*?from\s*['"][^'"]+['"];?/g,'').replace(/export /g,''),context);
-records.set('users/t',{role:'teacher',status:'active',teacherVerifiedRevision:1});records.set('teacherApplications/t',{status:'approved',revision:1});records.set('classes/c',{teacherId:'t',status:'active'});records.set('classMembers/s_c',{userId:'s',classId:'c',status:'active'});
+records.set('users/t',{role:'teacher',status:'active',teacherVerifiedRevision:1});records.set('teacherApplications/t',{status:'approved',revision:1,emailVerified:true});records.set('classes/c',{teacherId:'t',status:'active'});records.set('classMembers/s_c',{userId:'s',classId:'c',status:'active'});
 const values={assignmentType:'targeted-review',userId:'s',missionId:'m',chapterId:'ch',title:'Clues',instructions:'Explain the clue.',status:'published',reflectionQuestion:'What is your clue?'},checks=[];
 (async()=>{
+ const approval=records.get('teacherApplications/t'),profile=records.get('users/t');
+ for(const patch of [{emailVerified:false},{revision:0},{revision:'1'},{email:'old@example.com'}]){
+  records.set('teacherApplications/t',{...approval,...patch});
+  records.set('users/t',{...profile,teacherVerifiedRevision:patch.revision??1});
+  await assert.rejects(()=>context.createTeacherReviews('c',values,['s'],{s:'blocked'}),{code:'failed-precondition'});
+  assert(!records.has('classReviewAssignments/blocked'));
+ }
+ records.set('teacherApplications/t',approval);records.set('users/t',profile);
+ await assert.rejects(()=>context.createTeacherReviews('c',{...values,status:'closed'},['s']),{code:'failed-precondition'});
  await context.createTeacherReviews('c',values,['s'],{s:'first'});assert.equal(records.get('classReviewPublicationState/c').revision,1);checks.push('new review and publication revision commit together');
+ const originalUser=context.auth.currentUser;
+ let started=false;beforeTransaction=()=>{started=true;};
+ await assert.rejects(()=>context.createTeacherReviews('c',values,['s'],{s:'switched'},()=>{
+  context.auth.currentUser={...originalUser};return true;
+ }),/session changed/);
+ context.auth.currentUser=originalUser;beforeTransaction=null;
+ assert(!started&&!records.has('classReviewAssignments/switched'));checks.push('session replacement during confirmation stops publication before the transaction');
  await assert.rejects(()=>context.createTeacherReviews('c',values,['s'],{s:'cancel'},()=>false),{code:'failed-precondition'});assert(!records.has('classReviewAssignments/cancel'));checks.push('cancel preserves existing round without a write');
  await context.createTeacherReviews('c',values,['s'],{s:'intentional'},()=>true);checks.push('explicit additional round preserves earlier review');
  records.set('classReviewAssignments/draft',{...values,classId:'c',status:'draft',assignedAt:null});const draft=records.get('classReviewAssignments/draft'),edit={...values,expectedVersion:context.publicationVersion(draft)};

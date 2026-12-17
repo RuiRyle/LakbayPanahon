@@ -29,7 +29,11 @@ export function invitationCode(random = crypto) {
     return result;
 }
 export function publishedDetails(kind, values) {
-    const result = {title: textField(values.title, 'Title', 120), status: kind==='assignment'&&['closed','withdrawn'].includes(values.status)?values.status:values.status === 'draft' ? 'draft' : 'published'};
+    if (!['announcement','assignment'].includes(kind) ||
+        !(['draft','published'].includes(values.status) || (kind==='assignment' && ['closed','withdrawn'].includes(values.status)))) {
+        throw Object.assign(Error('Choose a valid publication status before saving.'),{code:'invalid-argument'});
+    }
+    const result = {title: textField(values.title, 'Title', 120), status: values.status};
     if (kind === 'announcement') result.body = textField(values.body, 'Message', 3000);
     else {
         result.instructions = textField(values.instructions, 'Instructions', 1500, true);

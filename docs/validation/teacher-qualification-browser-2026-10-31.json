@@ -1,35 +1,35 @@
 {
   "mode": "local-browser-real-modules-mocked-firebase",
-  "verifiedAt": "2026-11-10T05:09:00.542Z",
+  "verifiedAt": "2026-12-17T04:36:48.846Z",
   "pass": true,
   "sources": [
     {
       "file": "js/teacher-application.js",
-      "sha256": "b766e75ab7fde08f2545d7f1ff0574fb6cf92677903e8f74bfd5ddec6d47fed1"
+      "sha256": "0186092a3b750e935bd41f6b5f9f1067514c88b8ae07c9da71172acee77968f3"
     },
     {
       "file": "js/teacher-application-client.js",
-      "sha256": "42b614d412d7a859d890c24c99ce216fb9b13aa1a08c0a24629f018d34bc0dd7"
+      "sha256": "e9fdb95e9b683f5ee88730ca8f7b27e9ac2e7e65fe63d87f3f4968568420ad7c"
     },
     {
       "file": "js/teacher-application-review.js",
-      "sha256": "9efd9ab169122e535ea5612dce7daaec4a08446f0cf5621de57832861dcb39e3"
+      "sha256": "de5c31b1e2469f2d9614cbe66a4c6dfa429a0ab7a43e2f32ee6de1b0fd31b5d2"
     },
     {
       "file": "js/teacher-review-panel.js",
-      "sha256": "2fee783c5e2597b2704f9ce45890bc1848a955e72156ff2a92a6e3e80bcc8044"
+      "sha256": "e8180533cfc3154e4409e0df00863bcc7635bfe233d1806edf502926be9d34b0"
     },
     {
       "file": "js/teacher-evidence-viewer.js",
-      "sha256": "5eb38fc8242ce40b7bf55fc6684767d160c2b0c9ffcaa11f0882e23f0ab3937d"
+      "sha256": "71c896d6c3928db655d9ed92dae7bd896ff0cf619eb51bea59a29f018db3d015"
     },
     {
       "file": "pages/teacher-application.html",
-      "sha256": "4dd59d425d4a81953b33d5d98b16aa8cedc3af87e1672e4b5796d3be1dc7bc01"
+      "sha256": "8b642aa395fa0a65d00e570cb403396ad47620596a815f068acc299f1e6898e7"
     },
     {
       "file": "css/teacher-application.css",
-      "sha256": "3bf23537cde69743d7b29cd9e85a6e284fc5564d5809fdb19e98fa8cc01fd05e"
+      "sha256": "4b8f7872f0d7b3332906a38d68cca64fd6607957e65c8322184885d45e2fb3e2"
     }
   ],
   "results": [
@@ -38,34 +38,25 @@
       "width": 390,
       "checks": [
         "application uses the full page without an empty sidebar",
-        "form has three sections and the correct initial step",
-        "default school route asks for no PRC or supervisor details",
-        "only three profile fields are required and extras start collapsed",
-        "new setup reuses the registered teacher name",
-        "unverified teacher sees one clear verification action",
-        "unverified email cannot submit",
-        "draft saves complete form values while controls are disabled",
-        "email action has resend cooldown",
-        "email status refresh preserves unsaved application details",
-        "verification feedback uses the refreshed email state",
+        "pending teacher starts with email verification and registered name",
+        "cannot submit before verification",
+        "resend cooldown",
+        "verified account can submit general proof",
         "verified application and private image save together",
         "submitted application highlights administrator review",
-        "submitted teacher is told to wait rather than fill in another form",
-        "submitted setup shows review status instead of an open application form",
+        "submitted teacher sees review status and email guidance",
         "submitted application waits for administrator review",
         "evidence opens as a private image without public download URL",
         "evidence dialog is centered in the visible viewport",
         "closing evidence clears private image URL",
-        "revision request shows reason and editable fields",
-        "resubmission advances application revision",
-        "qualification approval explains the final administrator step without implying dashboard access",
-        "outdated approval cannot present a ready dashboard action",
-        "approved teacher gets classroom action",
-        "editing approval returns to draft and pauses classroom access",
-        "expired evidence is physically removed when application is opened",
+        "review feedback opens the editable form",
+        "concurrent approval prevents saving stale edits",
+        "approved record replaces editor without offering another submission",
+        "evidence can reopen",
+        "revocation clears the application and private file",
+        "inactive account stays locked after retry",
         "no horizontal overflow at 390px",
-        "sign out clears next-step guidance",
-        "sign out clears application identity and fields"
+        "sign out clears identity and returns to registration"
       ]
     },
     {
@@ -73,34 +64,25 @@
       "width": 1280,
       "checks": [
         "application uses the full page without an empty sidebar",
-        "form has three sections and the correct initial step",
-        "default school route asks for no PRC or supervisor details",
-        "only three profile fields are required and extras start collapsed",
-        "new setup reuses the registered teacher name",
-        "unverified teacher sees one clear verification action",
-        "unverified email cannot submit",
-        "draft saves complete form values while controls are disabled",
-        "email action has resend cooldown",
-        "email status refresh preserves unsaved application details",
-        "verification feedback uses the refreshed email state",
+        "pending teacher starts with email verification and registered name",
+        "cannot submit before verification",
+        "resend cooldown",
+        "verified account can submit general proof",
         "verified application and private image save together",
         "submitted application highlights administrator review",
-        "submitted teacher is told to wait rather than fill in another form",
-        "submitted setup shows review status instead of an open application form",
+        "submitted teacher sees review status and email guidance",
         "submitted application waits for administrator review",
         "evidence opens as a private image without public download URL",
         "evidence dialog is centered in the visible viewport",
         "closing evidence clears private image URL",
-        "revision request shows reason and editable fields",
-        "resubmission advances application revision",
-        "qualification approval explains the final administrator step without implying dashboard access",
-        "outdated approval cannot present a ready dashboard action",
-        "approved teacher gets classroom action",
-        "editing approval returns to draft and pauses classroom access",
-        "expired evidence is physically removed when application is opened",
+        "review feedback opens the editable form",
+        "concurrent approval prevents saving stale edits",
+        "approved record replaces editor without offering another submission",
+        "evidence can reopen",
+        "revocation clears the application and private file",
+        "inactive account stays locked after retry",
         "no horizontal overflow at 1280px",
-        "sign out clears next-step guidance",
-        "sign out clears application identity and fields"
+        "sign out clears identity and returns to registration"
       ]
     }
   ]

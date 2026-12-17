@@ -1,4 +1,4 @@
-const {teacherBillingSandbox,sandboxAccessUntil}=require('./teacher-billing-sandbox');
+const {teacherBillingSandbox,sandboxAccessUntil,sandboxAmount}=require('./teacher-billing-sandbox');
 const {teacherXenditTest}=require('./teacher-xendit-test');
 const {approvedTeacherName}=require('./approved-teacher-name');
 
@@ -58,15 +58,22 @@ function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, ho
                 .filter(entry => ['paid','failed'].includes(entry?.status) && Number.isFinite(entry.at) && Number.isSafeInteger(entry.amount))
                 .sort((a,b) => b.at - a.at)
                 .map(entry => {
-                    if (entry.source === 'xendit' && entry.cycleKey && entry.amount >= 0) {
-                        if(report===true && (entry.status==='failed'||!paidCycles.has(entry.cycleKey))){
+                    // Local checkout saves the billing period start as the payment
+                    // timestamp. Older sandbox records have no provider or cycle ID.
+                    const local = sandboxEnabled && data.provider == null && entry.source == null &&
+                        entry.cycleKey == null && entry.amount === sandboxAmount && Number.isSafeInteger(entry.at) &&
+                        entry.at > 0 && ['initial','renewal'].includes(entry.kind);
+                    const cycle = local ? `sandbox:${entry.kind}:${entry.at}` :
+                        entry.source === 'xendit' && entry.cycleKey && entry.amount >= 0 ? `xendit:${entry.cycleKey}` : null;
+                    if (cycle) {
+                        if(report===true && (entry.status==='failed'||!paidCycles.has(cycle))){
                             const {status,kind,amount,at,scheduled,key}=entry;
                             account.payments.push({status,kind:kind==='renewal'?'renewal':'initial',amount,at,
-                                scheduled:scheduled===true,reference:typeof key==='string'?key:''});
+                                scheduled:scheduled===true,reference:local?cycle:typeof key==='string'?key:''});
                         }
                         if (entry.status === 'failed') totals.failed++;
-                        else if (!paidCycles.has(entry.cycleKey)) {
-                            paidCycles.add(entry.cycleKey);
+                        else if (!paidCycles.has(cycle)) {
+                            paidCycles.add(cycle);
                             totals.paid++;
                             totals.amount += entry.amount;
                         }

@@ -26,10 +26,11 @@ function add(parent,tag,text,className) {
 }
 
 function validSampleCard(number) {
+    if(!/^[0-9]{16}$/.test(number))return false;
     const prefix=Number(number.slice(0,4));
-    const visa=number.startsWith('4')&&[16,19].includes(number.length);
-    const mastercard=number.length===16&&((prefix>=5100&&prefix<=5599)||(prefix>=2221&&prefix<=2720));
-    const jcb=prefix>=3528&&prefix<=3589&&number.length>=16&&number.length<=19;
+    const visa=number.startsWith('4');
+    const mastercard=(prefix>=5100&&prefix<=5599)||(prefix>=2221&&prefix<=2720);
+    const jcb=prefix>=3528&&prefix<=3589;
     if(!visa&&!mastercard&&!jcb)return false;
     let total=0;
     for(let i=0;i<number.length;i++){
@@ -48,13 +49,13 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
     const form=add(parent,'form',null,'teacher-payment-preview-form');
     form.autocomplete='off';
     const samples=[
-        {name:'Card number',example:'4000 0000 0000 1000',pattern:'(?:[0-9] ?){16,19}',hint:'Enter the full card number, usually 16 digits.',requiredHint:'Enter the card number.',wide:true,format:'card'},
+        {name:'Card number',example:'4000 0000 0000 1000',pattern:'(?:[0-9]{4} ){3}[0-9]{4}',hint:'Enter exactly 16 digits.',requiredHint:'Enter the card number.',wide:true,format:'card'},
         {name:'Expiration date',example:'02/30',pattern:'(?:0[1-9]|1[0-2])\\/?[0-9]{2}',hint:'Enter a valid month and year, such as 02/30.',requiredHint:'Enter the expiration date.',format:'expiry'},
         {name:'Security code',example:'123',pattern:'[0-9]{3}',hint:'Enter the 3-digit code on the back of the card.',requiredHint:'Enter the security code.'},
         {name:'Cardholder name',example:'Alex Rivera',requiredHint:'Enter the name shown on the card.',wide:true,format:'name'}
     ];
     if(demo){
-        Object.assign(samples[0],{example:'0000 0000 0000 0000',pattern:'(?:[0-9] ?){16}',hint:'Enter exactly 16 digits.'});
+        samples[0].example='0000 0000 0000 0000';
         Object.assign(samples[2],{example:'CVV',hint:'Enter any three digits.'});
         samples[1].example='MM/YY';
         samples[3].example='Full name';
@@ -69,12 +70,24 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
         input.type='text';
         input.placeholder=example;
         input.required=true;
+        let tooLong=false;
+        if(format==='card')input.addEventListener('beforeinput',event=>{
+            if(event.inputType!=='insertText'||event.data?.length!==1)return;
+            const remaining=input.value.slice(0,input.selectionStart)+input.value.slice(input.selectionEnd);
+            if(remaining.replace(/\D/g,'').length>=16)event.preventDefault();
+        });
         if(format==='card'||format==='expiry'){
             input.addEventListener('input',event=>{
                 const value=input.value;
                 const isExpiry=format==='expiry';
                 const rawDigits=value.replace(/\D/g,'');
-                const digits=demo&&!isExpiry?rawDigits.slice(0,16):rawDigits;
+                tooLong=!isExpiry&&rawDigits.length>16;
+                if(tooLong){
+                    input.value='';
+                    touched=true;
+                    return;
+                }
+                const digits=rawDigits;
                 const addSlash=isExpiry&&digits.length===2&&!event.inputType?.startsWith('delete');
                 const splitMonth=isExpiry&&(digits.length>2||addSlash);
                 const formatted=isExpiry
@@ -103,6 +116,7 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
         let touched=false;
         if(demo)form.addEventListener('reset',()=>{
             touched=false;
+            tooLong=false;
             input.setCustomValidity('');
             input.removeAttribute('aria-invalid');
             field.removeAttribute('data-complete');
@@ -112,7 +126,8 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
         function validate(){
             const value=input.value.trim();
             let error='';
-            if(!value)error=requiredHint;
+            if(tooLong)error='That number is too long. Enter exactly 16 digits.';
+            else if(!value)error=requiredHint;
             else if(input.validity.patternMismatch)error=hint;
             else if(format==='card'){
                 const number=value.replaceAll(' ','');

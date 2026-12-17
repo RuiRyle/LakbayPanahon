@@ -202,16 +202,16 @@
 
 #adminAccountDetail .admin-detail-avatar img {width:100%;height:100%;object-fit:cover;border-radius:50%;min-width:0}
 /* Student account overview */
-#admin-main #adminAccountDetail.student-record .admin-detail-heading {
+#admin-main #adminAccountDetail.account-record .admin-detail-heading {
     padding:clamp(20px,3.3cqi,36px);gap:5px 22px;
     background:linear-gradient(95deg,#103346 4%,#113b48ed 42%,#102e40ad 71%,#0b23385c),
         url('../assets/landing/hero-coastal-dawn.webp') center 54% / cover !important;
     border-color:#587878;
 }
-#admin-main #adminAccountDetail.student-record #adminDetailRole {font-size:.78rem;letter-spacing:.11em;text-transform:uppercase}
-#admin-main #adminAccountDetail.student-record #accountName {font:700 clamp(1.6rem,3.7cqi,2.6rem)/1.16 var(--workspace-serif,Georgia,serif);color:#fff4de}
-#admin-main #adminAccountDetail.student-record .admin-detail-avatar {grid-row:1/5;overflow:hidden}
-#admin-main #adminAccountDetail.student-record #accountCurrentStatus {grid-row:1/5;box-shadow:0 3px 12px #06162344}
+#admin-main #adminAccountDetail.account-record #adminDetailRole {font-size:.78rem;letter-spacing:.11em;text-transform:uppercase}
+#admin-main #adminAccountDetail.account-record #accountName {font:700 clamp(1.6rem,3.7cqi,2.6rem)/1.16 var(--workspace-serif,Georgia,serif);color:#fff4de}
+#admin-main #adminAccountDetail.account-record .admin-detail-avatar {grid-row:1/5;overflow:hidden}
+#admin-main #adminAccountDetail.account-record #accountCurrentStatus {grid-row:1/5;box-shadow:0 3px 12px #06162344}
 #adminAccountDetail .student-number {grid-area:4/2;color:#c6dfe5;font-size:.9rem;overflow-wrap:anywhere}
 #adminStudentOverview {
     display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:16px;margin:18px 0;
@@ -253,10 +253,10 @@
 #adminStudentOverview .needs-review strong {color:#ffda8c}
 #adminStudentOverview > p {grid-column:1/-1;margin:0}
 #adminStudentOverview > button {width:max-content}
-#admin-main #studentRecordDetails {border:1px solid #416479;border-radius:14px;background:#102b40}
-#admin-main #studentRecordDetails summary {cursor:pointer;padding:17px 20px;font-weight:700;color:#e5f2f5;font-size:1.02rem}
-#admin-main #studentRecordDetails summary:hover {color:#ffdc96}
-#admin-main #studentRecordDetails #adminAccountMetadata {margin:0 14px 14px}
+#admin-main #accountRecordDetails {border:1px solid #416479;border-radius:14px;background:#102b40}
+#admin-main #accountRecordDetails summary {cursor:pointer;padding:17px 20px;font-weight:700;color:#e5f2f5;font-size:1.02rem}
+#admin-main #accountRecordDetails summary:hover {color:#ffdc96}
+#admin-main #accountRecordDetails #adminAccountMetadata {margin:0 14px 14px}
 @media(prefers-reduced-motion:no-preference){
     body:not(.lakbay-reduce-motion) #adminStudentOverview > section {animation:student-panel-in .26s ease-out backwards}
     body:not(.lakbay-reduce-motion) #adminStudentOverview .student-learning {animation-delay:50ms}
@@ -270,36 +270,36 @@
     #adminStudentOverview .student-support .student-fact {border:0;padding:0}
 }
 @container account (max-width:35rem){
-    #admin-main #adminAccountDetail.student-record .admin-detail-heading {gap:8px 12px}
-    #admin-main #adminAccountDetail.student-record .admin-detail-avatar {grid-row:1/3}
-    #admin-main #adminAccountDetail.student-record #accountCurrentStatus {grid-row:5}
+    #admin-main #adminAccountDetail.account-record .admin-detail-heading {gap:8px 12px}
+    #admin-main #adminAccountDetail.account-record .admin-detail-avatar {grid-row:1/3}
+    #admin-main #adminAccountDetail.account-record #accountCurrentStatus {grid-row:5}
     #adminAccountDetail .student-number {grid-area:4/1/5/-1}
     #adminStudentOverview .student-support {grid-template-columns:minmax(0,1fr)}
 }
 
 /* Student account disclosures retain native keyboard and expanded states. */
-#admin-main #adminAccountDetail.student-record > :is(#studentRecordDetails,#adminAccessPanel,#adminHistoryPanel) {
+#admin-main #adminAccountDetail.account-record > :is(#accountRecordDetails,#adminAccessPanel,#adminHistoryPanel) {
     --accent:#a1d9f4;
     margin:14px 0 0;padding:0;border:1px solid color-mix(in srgb,var(--accent) 28%,#183246);border-radius:18px;
     overflow:clip;background:#10293b;
     box-shadow:0 4px 12px #05182420;
 }
-#admin-main #adminAccountDetail.student-record > #adminAccessPanel {--accent:#ffda8b}
-#admin-main #adminAccountDetail.student-record > #adminHistoryPanel {--accent:#95e1cc}
-#admin-main #adminAccountDetail.student-record > :is(#studentRecordDetails,#adminAccessPanel,#adminHistoryPanel)>summary {
+#admin-main #adminAccountDetail.account-record > #adminAccessPanel {--accent:#ffda8b}
+#admin-main #adminAccountDetail.account-record > #adminHistoryPanel {--accent:#95e1cc}
+#admin-main #adminAccountDetail.account-record > :is(#accountRecordDetails,#adminAccessPanel,#adminHistoryPanel)>summary {
     display:grid;grid-template-columns:46px minmax(0,1fr) 34px;align-items:center;
     gap:18px;list-style:none;cursor:pointer;margin:0;padding:19px 22px;
     background:radial-gradient(ellipse 220px 140px at 0 50%,color-mix(in srgb,var(--accent) 14%,transparent),transparent),
         linear-gradient(108deg,#15354a,#102c40);border:0;border-radius:0;
     box-shadow:inset 0 1px #ffffff0d;
 }
-#adminAccountDetail.student-record .student-action-copy {display:grid;gap:4px;text-align:left;line-height:1.4}
-#admin-main #adminAccountDetail.student-record .student-action-copy strong {color:#fff5df;font:700 1.17rem/1.35 var(--workspace-serif,Georgia,serif)}
-#admin-main #adminAccountDetail.student-record .student-action-copy span {color:#bbd1df;font-size:.91rem;font-weight:400}
-#adminAccountDetail.student-record summary:has(.student-action-copy)::-webkit-details-marker {display:none}
-#admin-main #adminAccountDetail.student-record summary:has(.student-action-copy)::before,
-#admin-main #adminAccountDetail.student-record summary:has(.student-action-copy)::after {content:none}
-#adminAccountDetail.student-record summary:has(.student-action-copy) svg {
+#adminAccountDetail.account-record .student-action-copy {display:grid;gap:4px;text-align:left;line-height:1.4}
+#admin-main #adminAccountDetail.account-record .student-action-copy strong {color:#fff5df;font:700 1.17rem/1.35 var(--workspace-serif,Georgia,serif)}
+#admin-main #adminAccountDetail.account-record .student-action-copy span {color:#bbd1df;font-size:.91rem;font-weight:400}
+#adminAccountDetail.account-record summary:has(.student-action-copy)::-webkit-details-marker {display:none}
+#admin-main #adminAccountDetail.account-record summary:has(.student-action-copy)::before,
+#admin-main #adminAccountDetail.account-record summary:has(.student-action-copy)::after {content:none}
+#adminAccountDetail.account-record summary:has(.student-action-copy) svg {
     width:46px;height:46px;box-sizing:border-box;padding:10px;stroke:var(--accent);
     stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;border-radius:14px;
     background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 17%,#122e41),#10293d);
@@ -314,124 +314,124 @@
     content:'';width:8px;height:8px;border-bottom:2px solid;border-right:2px solid;
     transform:translateY(-2px) rotate(45deg);
 }
-#admin-main #adminAccountDetail.student-record > details[open]>summary:has(.student-action-copy),
-#admin-main #adminAccountDetail.student-record > details>summary:has(.student-action-copy):hover {
+#admin-main #adminAccountDetail.account-record > details[open]>summary:has(.student-action-copy),
+#admin-main #adminAccountDetail.account-record > details>summary:has(.student-action-copy):hover {
     background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 15%,#102f42),#123249);
     box-shadow:inset 4px 0 var(--accent);
 }
-#admin-main #adminAccountDetail.student-record > details>summary:has(.student-action-copy):focus-visible {outline:2px solid #ffdf98;outline-offset:-4px}
-#adminAccountDetail.student-record > details[open]>summary .student-action-arrow {transform:rotate(180deg);background:var(--accent);color:#102c40}
+#admin-main #adminAccountDetail.account-record > details>summary:has(.student-action-copy):focus-visible {outline:2px solid #ffdf98;outline-offset:-4px}
+#adminAccountDetail.account-record > details[open]>summary .student-action-arrow {transform:rotate(180deg);background:var(--accent);color:#102c40}
 
 @media(prefers-reduced-motion:no-preference){
     body:not(.lakbay-reduce-motion) #adminAccountDetail .student-action-arrow {transition:transform .32s cubic-bezier(.2,.7,.25,1),background-color .2s,color .2s}
-    body:not(.lakbay-reduce-motion) #adminAccountDetail.student-record > details:has(.student-action-copy) {
+    body:not(.lakbay-reduce-motion) #adminAccountDetail.account-record > details:has(.student-action-copy) {
         transition:border-color .2s,box-shadow .2s;
         animation:student-panel-in .36s ease-out backwards;
     }
-    body:not(.lakbay-reduce-motion) #adminAccountDetail.student-record > #adminAccessPanel {animation-delay:65ms}
-    body:not(.lakbay-reduce-motion) #adminAccountDetail.student-record > #adminHistoryPanel {animation-delay:130ms}
-    body:not(.lakbay-reduce-motion) #adminAccountDetail.student-record summary:has(.student-action-copy) svg {transition:transform .24s ease,stroke .2s}
-    body:not(.lakbay-reduce-motion) #adminAccountDetail.student-record summary:has(.student-action-copy):active svg {transform:scale(.94)}
+    body:not(.lakbay-reduce-motion) #adminAccountDetail.account-record > #adminAccessPanel {animation-delay:65ms}
+    body:not(.lakbay-reduce-motion) #adminAccountDetail.account-record > #adminHistoryPanel {animation-delay:130ms}
+    body:not(.lakbay-reduce-motion) #adminAccountDetail.account-record summary:has(.student-action-copy) svg {transition:transform .24s ease,stroke .2s}
+    body:not(.lakbay-reduce-motion) #adminAccountDetail.account-record summary:has(.student-action-copy):active svg {transform:scale(.94)}
     @media (hover:hover) {
-        body:not(.lakbay-reduce-motion) #adminAccountDetail.student-record summary:has(.student-action-copy):hover:not(:active) svg {transform:translateY(-2px) scale(1.06)}
+        body:not(.lakbay-reduce-motion) #adminAccountDetail.account-record summary:has(.student-action-copy):hover:not(:active) svg {transform:translateY(-2px) scale(1.06)}
     }
     @supports (interpolate-size:allow-keywords) and selector(details::details-content) {
-        body:not(.lakbay-reduce-motion) #adminAccountDetail.student-record > details:has(.student-action-copy)::details-content {
+        body:not(.lakbay-reduce-motion) #adminAccountDetail.account-record > details:has(.student-action-copy)::details-content {
             interpolate-size:allow-keywords;block-size:0;opacity:0;overflow:clip;
             transition:block-size .32s cubic-bezier(.22,.75,.23,1),opacity .2s,content-visibility .32s allow-discrete;
         }
-        body:not(.lakbay-reduce-motion) #adminAccountDetail.student-record > details[open]:has(.student-action-copy)::details-content {
+        body:not(.lakbay-reduce-motion) #adminAccountDetail.account-record > details[open]:has(.student-action-copy)::details-content {
             block-size:auto;opacity:1;
         }
     }
-    body:not(.lakbay-reduce-motion) #adminAccountDetail.student-record > details[open]:has(.student-action-copy)>:not(summary) {animation:student-panel-in .2s ease-out}
+    body:not(.lakbay-reduce-motion) #adminAccountDetail.account-record > details[open]:has(.student-action-copy)>:not(summary) {animation:student-panel-in .2s ease-out}
 }
 @container account (max-width:32rem){
-    #admin-main #adminAccountDetail.student-record > :is(#studentRecordDetails,#adminAccessPanel,#adminHistoryPanel)>summary {grid-template-columns:36px minmax(0,1fr) 26px;padding:14px 12px;gap:10px}
-    #adminAccountDetail.student-record summary:has(.student-action-copy) svg {width:36px;height:36px;padding:7px;border-radius:11px}
-    #adminAccountDetail.student-record .student-action-arrow {width:26px;height:26px}
+    #admin-main #adminAccountDetail.account-record > :is(#accountRecordDetails,#adminAccessPanel,#adminHistoryPanel)>summary {grid-template-columns:36px minmax(0,1fr) 26px;padding:14px 12px;gap:10px}
+    #adminAccountDetail.account-record summary:has(.student-action-copy) svg {width:36px;height:36px;padding:7px;border-radius:11px}
+    #adminAccountDetail.account-record .student-action-arrow {width:26px;height:26px}
 }
-#admin-main #adminAccountDetail.student-record > details[open]:has(.student-action-copy) {
+#admin-main #adminAccountDetail.account-record > details[open]:has(.student-action-copy) {
     border-color:color-mix(in srgb,var(--accent) 65%,#173145);
     box-shadow:0 8px 18px #04172640;
 }
-#admin-main #adminAccountDetail.student-record > details[open]>summary .student-action-copy strong {color:var(--accent)}
-#admin-main #adminAccountDetail.student-record > details[open]>summary:has(.student-action-copy) svg {background:var(--accent);stroke:#112d40}
-#admin-main #adminAccountDetail.student-record #adminAccessPanel > p,
-#admin-main #adminAccountDetail.student-record #adminAccessPanel > form {margin:18px 22px}
-#admin-main #adminAccountDetail.student-record #moderationForm {display:grid;gap:14px}
-#admin-main #adminAccountDetail.student-record #moderationForm label:not([hidden]) {display:grid;gap:7px;font-weight:650;color:#eaf4f7}
-#admin-main #adminAccountDetail.student-record #moderationReason {padding:14px;border-radius:12px;min-height:108px;width:100%;line-height:1.5}
-#admin-main #adminAccountDetail.student-record #saveAccountStatus {justify-self:start;padding:12px 20px;min-height:46px;border-radius:12px}
-#admin-main #adminAccountDetail.student-record #adminHistoryPanel > section {padding:18px 22px}
-#admin-main #adminAccountDetail.student-record #accountHistory > .teacher-note:only-child {margin:10px 0 0;padding:16px;background:#16374a;border-radius:12px;color:#c3dce6}
+#admin-main #adminAccountDetail.account-record > details[open]>summary .student-action-copy strong {color:var(--accent)}
+#admin-main #adminAccountDetail.account-record > details[open]>summary:has(.student-action-copy) svg {background:var(--accent);stroke:#112d40}
+#admin-main #adminAccountDetail.account-record #adminAccessPanel > p,
+#admin-main #adminAccountDetail.account-record #adminAccessPanel > form {margin:18px 22px}
+#admin-main #adminAccountDetail.account-record #moderationForm {display:grid;gap:14px}
+#admin-main #adminAccountDetail.account-record #moderationForm label:not([hidden]) {display:grid;gap:7px;font-weight:650;color:#eaf4f7}
+#admin-main #adminAccountDetail.account-record #moderationReason {padding:14px;border-radius:12px;min-height:108px;width:100%;line-height:1.5}
+#admin-main #adminAccountDetail.account-record #saveAccountStatus {justify-self:start;padding:12px 20px;min-height:46px;border-radius:12px}
+#admin-main #adminAccountDetail.account-record #adminHistoryPanel > section {padding:18px 22px}
+#admin-main #adminAccountDetail.account-record #accountHistory > .teacher-note:only-child {margin:10px 0 0;padding:16px;background:#16374a;border-radius:12px;color:#c3dce6}
 @container account (max-width:32rem){
-    #admin-main #adminAccountDetail.student-record .student-action-copy strong {font-size:1.02rem}
-    #admin-main #adminAccountDetail.student-record #adminAccessPanel > form {margin:14px}
-    #admin-main #adminAccountDetail.student-record #saveAccountStatus {width:100%}
+    #admin-main #adminAccountDetail.account-record .student-action-copy strong {font-size:1.02rem}
+    #admin-main #adminAccountDetail.account-record #adminAccessPanel > form {margin:14px}
+    #admin-main #adminAccountDetail.account-record #saveAccountStatus {width:100%}
 }
 
 /* Account information. Keep both identifiers together in reading order. */
-#admin-main #studentRecordDetails #adminAccountMetadata {
+#admin-main #accountRecordDetails #adminAccountMetadata {
     display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
     grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:0 18px;
     border:0;border-top:1px solid #406070;border-radius:0;margin:0;
     background:#0e2638;padding:clamp(14px,2.3cqi,24px);
 }
-#admin-main #studentRecordDetails #adminAccountMetadata > div {
+#admin-main #accountRecordDetails #adminAccountMetadata > div {
     --detail-accent:#ffd78e;min-width:0;display:flex;flex-direction:column;justify-content:center;
     gap:6px;padding:17px 19px;background:#163447;border:1px solid #3b5d70;border-block-width:0 1px;
 }
-#admin-main #studentRecordDetails #adminAccountMetadata > div:nth-child(n+4) {
+#admin-main #accountRecordDetails #adminAccountMetadata > div:nth-child(n+4) {
     --detail-accent:#9de5d4;background:#143342;
 }
-#admin-main #studentRecordDetails #adminAccountMetadata > div:nth-child(3n+1) {
+#admin-main #accountRecordDetails #adminAccountMetadata > div:nth-child(3n+1) {
     border-top-width:1px;border-radius:16px 16px 0 0;
     background-image:linear-gradient(105deg,color-mix(in srgb,var(--detail-accent) 9%,transparent),transparent);
 }
-#admin-main #studentRecordDetails #adminAccountMetadata > div:nth-child(3n) {border-radius:0 0 16px 16px}
-#admin-main #studentRecordDetails #adminAccountMetadata dt {
+#admin-main #accountRecordDetails #adminAccountMetadata > div:nth-child(3n) {border-radius:0 0 16px 16px}
+#admin-main #accountRecordDetails #adminAccountMetadata dt {
     display:flex;align-items:center;gap:12px;font-size:.9rem;font-weight:600;color:#bfd8e5;
 }
-#studentRecordDetails #adminAccountMetadata svg {
+#accountRecordDetails #adminAccountMetadata svg {
     width:18px;height:18px;stroke:var(--detail-accent);stroke-width:1.75;fill:none;
     stroke-linejoin:round;stroke-linecap:round;flex:none;
 }
-#studentRecordDetails #adminAccountMetadata dt svg {
+#accountRecordDetails #adminAccountMetadata dt svg {
     box-sizing:border-box;width:36px;height:36px;padding:7px;margin-bottom:-22px;
     background:color-mix(in srgb,var(--detail-accent) 9%,transparent);
     border:1px solid color-mix(in srgb,var(--detail-accent) 28%,transparent);border-radius:11px;
 }
-#admin-main #studentRecordDetails #adminAccountMetadata dd {
+#admin-main #accountRecordDetails #adminAccountMetadata dd {
     margin:0;padding:0 0 0 48px;font-size:1rem;line-height:1.45;font-weight:650;color:#f1f7fb;overflow-wrap:anywhere;
 }
-#admin-main #studentRecordDetails #adminAccountMetadata dd:has(code) {
+#admin-main #accountRecordDetails #adminAccountMetadata dd:has(code) {
     display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;
 }
-#studentRecordDetails code {font:500 .92rem/1.5 Consolas,monospace;color:#e4f1fc;white-space:normal;overflow-wrap:anywhere;user-select:all}
-#admin-main #studentRecordDetails #adminAccountMetadata .account-copy-id {
+#accountRecordDetails code {font:500 .92rem/1.5 Consolas,monospace;color:#e4f1fc;white-space:normal;overflow-wrap:anywhere;user-select:all}
+#admin-main #accountRecordDetails #adminAccountMetadata .account-copy-id {
     display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;
     padding:6px 10px;margin:0;width:auto;border:1px solid #617885;border-radius:10px;
     font-size:.85rem;font-weight:700;background:#0e293a;color:#ffdb93;
 }
 @media(prefers-reduced-motion:no-preference){
-    body:not(.lakbay-reduce-motion) #studentRecordDetails .account-copy-id {transition:background .18s,border-color .18s,transform .18s}
-    body:not(.lakbay-reduce-motion) #studentRecordDetails .account-copy-id:active {transform:scale(.96)}
+    body:not(.lakbay-reduce-motion) #accountRecordDetails .account-copy-id {transition:background .18s,border-color .18s,transform .18s}
+    body:not(.lakbay-reduce-motion) #accountRecordDetails .account-copy-id:active {transform:scale(.96)}
 }
-#studentRecordDetails #adminAccountMetadata button svg {stroke:currentColor;width:16px;height:16px}
-#admin-main #studentRecordDetails #adminAccountMetadata .account-copy-id:hover {background:#255369;border-color:#96cce8}
-#admin-main #studentRecordDetails #adminAccountMetadata .account-copy-id.copied {background:#17443f;color:#aff1d9;border-color:#539784}
-#studentRecordDetails .copy-feedback:not(.copy-manual) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#studentRecordDetails .copy-manual {grid-column:1/-1;margin-top:6px;color:#ffde9b;font-size:.86rem}
+#accountRecordDetails #adminAccountMetadata button svg {stroke:currentColor;width:16px;height:16px}
+#admin-main #accountRecordDetails #adminAccountMetadata .account-copy-id:hover {background:#255369;border-color:#96cce8}
+#admin-main #accountRecordDetails #adminAccountMetadata .account-copy-id.copied {background:#17443f;color:#aff1d9;border-color:#539784}
+#accountRecordDetails .copy-feedback:not(.copy-manual) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#accountRecordDetails .copy-manual {grid-column:1/-1;margin-top:6px;color:#ffde9b;font-size:.86rem}
 @container account (max-width: 43rem){
-    #admin-main #studentRecordDetails #adminAccountMetadata {grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-flow:row}
-    #admin-main #studentRecordDetails #adminAccountMetadata > div:nth-child(4) {margin-top:14px}
-    #admin-main #studentRecordDetails #adminAccountMetadata > div {padding:15px}
+    #admin-main #accountRecordDetails #adminAccountMetadata {grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-flow:row}
+    #admin-main #accountRecordDetails #adminAccountMetadata > div:nth-child(4) {margin-top:14px}
+    #admin-main #accountRecordDetails #adminAccountMetadata > div {padding:15px}
 }
 @container account (max-width: 25rem){
-    #admin-main #studentRecordDetails #adminAccountMetadata dd {padding-left:0}
-    #studentRecordDetails #adminAccountMetadata dt svg {margin-bottom:0;width:30px;height:30px;padding:5px}
-    #admin-main #studentRecordDetails #adminAccountMetadata dd:has(code) {grid-template-columns:minmax(0,1fr);gap:8px;justify-items:start}
+    #admin-main #accountRecordDetails #adminAccountMetadata dd {padding-left:0}
+    #accountRecordDetails #adminAccountMetadata dt svg {margin-bottom:0;width:30px;height:30px;padding:5px}
+    #admin-main #accountRecordDetails #adminAccountMetadata dd:has(code) {grid-template-columns:minmax(0,1fr);gap:8px;justify-items:start}
 }
 
 /* Preview the access change before the admin confirms it. */
@@ -439,22 +439,22 @@
 #admin-main #adminAccessPanel > p[hidden],
 #admin-main #adminAccessPanel #moderationForm label[hidden] {display:none!important}
 #studentAccessChange {padding:22px 22px 0;border-top:1px solid #456477}
-#admin-main #adminAccountDetail.student-record #moderationForm label:has(#moderationReason) {
+#admin-main #adminAccountDetail.account-record #moderationForm label:has(#moderationReason) {
     grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:baseline;font-size:1rem;
 }
 #studentReasonCount {grid-area:1/2;color:#b8d5e6;font-size:.86rem;font-weight:500;font-variant-numeric:tabular-nums}
-#admin-main #adminAccountDetail.student-record #moderationReason {
+#admin-main #adminAccountDetail.account-record #moderationReason {
     grid-area:2/1/3/-1;margin:0;background:#0c2335;color:#f2f7fa;border:1px solid #54778a;
     font-size:1rem;resize:vertical;box-sizing:border-box;
 }
-#admin-main #adminAccountDetail.student-record #moderationReason:focus {outline:2px solid #f8d58d;outline-offset:2px}
-#admin-main #adminAccountDetail.student-record #moderationForm .teacher-note {margin:0;color:#b2ccdb;font-size:.89rem;line-height:1.5}
-#admin-main #adminAccountDetail.student-record #moderationForm .qualification-form-feedback:empty {display:none}
-#admin-main #adminAccountDetail.student-record #saveAccountStatus {
+#admin-main #adminAccountDetail.account-record #moderationReason:focus {outline:2px solid #f8d58d;outline-offset:2px}
+#admin-main #adminAccountDetail.account-record #moderationForm .teacher-note {margin:0;color:#b2ccdb;font-size:.89rem;line-height:1.5}
+#admin-main #adminAccountDetail.account-record #moderationForm .qualification-form-feedback:empty {display:none}
+#admin-main #adminAccountDetail.account-record #saveAccountStatus {
     background:linear-gradient(110deg,#ffe5ac,#efc575);color:#10293c;border:1px solid #ffde94;
     font-weight:750;font-size:1rem;box-shadow:0 3px 9px #001b2b40;
 }
-#admin-main #adminAccountDetail.student-record #saveAccountStatus:enabled:hover {filter:brightness(1.08)}
+#admin-main #adminAccountDetail.account-record #saveAccountStatus:enabled:hover {filter:brightness(1.08)}
 #studentAccessChange .access-impact {
     --impact:#ffd697;
     padding:16px 19px;border-radius:12px;border-left:3px solid var(--impact);
@@ -465,28 +465,28 @@
 }
 #admin-main #studentAccessChange .access-impact strong {color:var(--impact);font-size:1.04rem;line-height:1.45}
 #admin-main #adminAccessPanel #studentProgressNote {margin:4px 0 0;color:#d3e3eb;font-size:.94rem;line-height:1.5}
-#admin-main #adminAccountDetail.student-record #moderationForm #moderationHelp {margin-top:-6px}
-#admin-main #adminAccountDetail.student-record #moderationForm .student-access-footer {
+#admin-main #adminAccountDetail.account-record #moderationForm #moderationHelp {margin-top:-6px}
+#admin-main #adminAccountDetail.account-record #moderationForm .student-access-footer {
     display:flex;align-items:center;justify-content:flex-end;gap:12px;
     border-top:1px solid #3a586a;padding-top:16px;margin-top:3px;
 }
 #studentAccessFooter > span {margin-right:auto;color:#c4dbe6;line-height:1.45;font-size:.92rem}
-#admin-main #adminAccountDetail.student-record #studentAccessFooter button {
+#admin-main #adminAccountDetail.account-record #studentAccessFooter button {
     width:auto;min-height:46px;padding:10px 18px;margin:0;white-space:nowrap;border-radius:12px;
 }
-#admin-main #adminAccountDetail.student-record #studentAccessFooter .secondary {background:#102b3e;color:#e3edf3;border:1px solid #567589}
-#admin-main #adminAccountDetail.student-record #studentAccessFooter .secondary:hover {background:#214356}
+#admin-main #adminAccountDetail.account-record #studentAccessFooter .secondary {background:#102b3e;color:#e3edf3;border:1px solid #567589}
+#admin-main #adminAccountDetail.account-record #studentAccessFooter .secondary:hover {background:#214356}
 @container account (max-width:44rem){
-    #admin-main #adminAccountDetail.student-record #moderationForm .student-access-footer {flex-wrap:wrap}
+    #admin-main #adminAccountDetail.account-record #moderationForm .student-access-footer {flex-wrap:wrap}
     #studentAccessFooter > span {flex-basis:100%}
 }
 @container account (max-width:32rem){
     #studentAccessChange {padding:14px 14px 0}
     #studentAccessChange .access-impact {padding:13px}
-    #admin-main #adminAccountDetail.student-record #studentAccessFooter button {width:100%;white-space:normal}
+    #admin-main #adminAccountDetail.account-record #studentAccessFooter button {width:100%;white-space:normal}
 }
 /* Pair the proposed change with its reason, above a single action row. */
-#admin-main #adminAccountDetail.student-record #adminAccessPanel #moderationForm:has(#studentAccessChange) {
+#admin-main #adminAccountDetail.account-record #adminAccessPanel #moderationForm:has(#studentAccessChange) {
     display:grid;grid-template-columns:minmax(0, .86fr) minmax(0,1.4fr);
     align-items:start;gap:10px 24px;padding:0;margin:22px;
 }
@@ -503,28 +503,28 @@
 [data-change=active] .access-pause,[data-change=inactive] .access-restore {display:none}
 #admin-main #adminAccessPanel #studentAccessChange strong {font:700 1.16rem/1.4 var(--workspace-serif,Georgia,serif);color:#fff3df}
 #admin-main #adminAccessPanel #moderationForm #studentProgressNote {margin:9px 0 0;font-size:.94rem;color:#d2e5e7}
-#admin-main #adminAccountDetail.student-record #moderationForm:has(#studentAccessChange) label:has(#moderationReason) {
+#admin-main #adminAccountDetail.account-record #moderationForm:has(#studentAccessChange) label:has(#moderationReason) {
     display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;min-width:0;
 }
 #moderationForm:has(#studentAccessChange) #moderationLabel {flex:1 1 13rem;line-height:1.4}
 #moderationForm:has(#studentAccessChange) #moderationReason {flex:1 0 100%;order:3;min-width:0}
-#admin-main #adminAccountDetail.student-record #moderationForm:has(#studentAccessChange) #moderationReason {
+#admin-main #adminAccountDetail.account-record #moderationForm:has(#studentAccessChange) #moderationReason {
     font-weight:400;min-height:118px;background:#091f30;box-shadow:inset 0 2px 6px #03132140;
 }
 #moderationForm:has(#studentAccessChange) #moderationReason::placeholder {color:#a2bbc9;font-weight:400}
 #adminAccessPanel #studentReasonCount {color:#b8d6e1;font-size:.83rem}
 #adminAccessPanel #studentReasonCount[data-short=true] {color:#ffdb90}
-#admin-main #adminAccountDetail.student-record #moderationForm:has(#studentAccessChange) #moderationHelp {margin:0;line-height:1.45}
+#admin-main #adminAccountDetail.account-record #moderationForm:has(#studentAccessChange) #moderationHelp {margin:0;line-height:1.45}
 #moderationForm:has(#studentAccessChange) :is(.qualification-form-feedback,.student-access-footer) {grid-column:1/-1}
-#admin-main #adminAccountDetail.student-record #moderationForm #studentAccessFooter {margin-top:10px;padding-top:18px}
-#admin-main #adminAccountDetail.student-record #studentAccessFooter #saveAccountStatus {display:inline-flex;gap:12px;align-items:center;justify-content:center}
+#admin-main #adminAccountDetail.account-record #moderationForm #studentAccessFooter {margin-top:10px;padding-top:18px}
+#admin-main #adminAccountDetail.account-record #studentAccessFooter #saveAccountStatus {display:inline-flex;gap:12px;align-items:center;justify-content:center}
 #admin-main #studentAccessFooter #saveAccountStatus::after {content:'';display:block;width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
 @media(prefers-reduced-motion:no-preference){
     body:not(.lakbay-reduce-motion) #studentAccessFooter #saveAccountStatus::after {transition:translate .18s ease-out}
     body:not(.lakbay-reduce-motion) #studentAccessFooter #saveAccountStatus:hover::after {translate:3px 0}
 }
 @container account (max-width:46rem){
-    #admin-main #adminAccountDetail.student-record #adminAccessPanel #moderationForm:has(#studentAccessChange) {grid-template-columns:minmax(0,1fr);margin:16px;gap:12px}
+    #admin-main #adminAccountDetail.account-record #adminAccessPanel #moderationForm:has(#studentAccessChange) {grid-template-columns:minmax(0,1fr);margin:16px;gap:12px}
     #adminAccessPanel #moderationForm #studentAccessChange {grid-row:auto}
     #adminAccessPanel #moderationForm .access-impact {padding:14px 16px}
     .access-impact-heading {margin-bottom:8px}
@@ -547,10 +547,10 @@
 }
 #adminAccessPanel #studentReasonCount[data-ready=true] {background:#143e3d;border-color:#50887b;color:#aff1d7}
 #studentReasonCount[data-ready=true]::before {content:'';width:9px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
-#admin-main #adminAccountDetail.student-record #moderationForm:has(#studentAccessChange) #moderationReason {
+#admin-main #adminAccountDetail.account-record #moderationForm:has(#studentAccessChange) #moderationReason {
     padding:16px 18px;border-radius:14px;border:1px solid #54798a;background:linear-gradient(120deg,#0d293b,#091f30);line-height:1.55;resize:vertical;
 }
-#admin-main #adminAccountDetail.student-record #moderationForm:has(#studentAccessChange) #moderationReason:focus {
+#admin-main #adminAccountDetail.account-record #moderationForm:has(#studentAccessChange) #moderationReason:focus {
     border-color:#f4cf87;box-shadow:0 0 0 3px #f4cf8726;outline:2px solid transparent;
 }
 @media(prefers-reduced-motion:no-preference){
@@ -558,68 +558,165 @@
 }
 
 /* Student decision history */
-#admin-main .student-record #adminHistoryPanel #accountHistory {
+#admin-main .account-record #adminHistoryPanel #accountHistory {
     display:grid;gap:14px;min-width:0;overflow-wrap:anywhere;
 }
-#admin-main .student-record #accountHistory > .teacher-note:has(strong) {
+#admin-main .account-record #accountHistory > .teacher-note:has(strong) {
     display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 16px;
     margin:0;padding:22px;border:1px dashed #497080;border-radius:16px;
     background:linear-gradient(110deg,#1b4049,#102a3d);line-height:1.5;
 }
-#admin-main .student-record #accountHistory > .teacher-note strong {font-size:1.08rem;color:#eef8fb}
-.student-record #accountHistory > .teacher-note:has(strong)::before {
+#admin-main .account-record #accountHistory > .teacher-note strong {font-size:1.08rem;color:#eef8fb}
+.account-record #accountHistory > .teacher-note:has(strong)::before {
     content:"";grid-row:span 2;width:46px;height:46px;border:1px solid #89dac455;border-radius:50%;
     background:#84d9c513 center/25px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2395e1cc' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2'/%3E%3C/svg%3E");
 }
 
-#admin-main #adminAccountDetail.student-record #adminHistoryPanel #accountHistory article.admin-history-entry {
+#admin-main #adminAccountDetail.account-record #adminHistoryPanel #accountHistory article.admin-history-entry {
     margin:0;padding:20px 22px 4px;border:1px solid #426476;border-radius:16px;
     background:linear-gradient(115deg,#19394b,#10293c);
     background:linear-gradient(115deg,color-mix(in srgb,var(--event,#ffda90) 9%,#10293c),#10293c 65%);
 }
-.student-record #accountHistory [data-tone=active] {--event:#97e5c6}
-.student-record #accountHistory [data-tone=inactive] {--event:#ffb99e}
-.student-record #accountHistory article[data-highlighted] {outline:2px solid #ffda90;outline-offset:2px}
-#admin-main .student-record #accountHistory .admin-history-heading {
+.account-record #accountHistory [data-tone=active] {--event:#97e5c6}
+.account-record #accountHistory [data-tone=inactive] {--event:#ffb99e}
+.account-record #accountHistory article[data-highlighted] {outline:2px solid #ffda90;outline-offset:2px}
+#admin-main .account-record #accountHistory .admin-history-heading {
     display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 13px;
 }
-.student-record .admin-history-heading::before {
+.account-record .admin-history-heading::before {
     content:"";grid-row:1/3;width:44px;height:44px;border-radius:14px;
     color:var(--event,#ffda90);border:1px solid color-mix(in srgb,currentColor 40%,transparent);
     background:color-mix(in srgb,currentColor 10%,transparent) center/24px no-repeat;
 }
-.student-record [data-tone=inactive] .admin-history-heading::before {
+.account-record [data-tone=inactive] .admin-history-heading::before {
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23ffb99e' fill='none' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='10' width='16' height='11' rx='3'/%3E%3Cpath d='M7 10V7a5 5 0 0110 0v3M12 14v3'/%3E%3C/svg%3E");
 }
-.student-record [data-tone=active] .admin-history-heading::before {
+.account-record [data-tone=active] .admin-history-heading::before {
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2397e5c6' fill='none' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='10' width='16' height='11' rx='3'/%3E%3Cpath d='M7 10V7a5 5 0 019.8-1M9 15l2 2 4-4'/%3E%3C/svg%3E");
 }
-.student-record [data-tone=review] .admin-history-heading::before {content:"i";display:grid;place-items:center;font:bold 1.3rem Georgia}
-#admin-main .student-record #accountHistory .admin-history-heading h3 {color:var(--event,#ffda90);font-size:1.14rem;margin:0;line-height:1.35}
-#admin-main .student-record #accountHistory .admin-history-access {grid-column:2;margin:0;color:#d1e5ed;font-size:.92rem}
-#admin-main .student-record #accountHistory time {grid-area:1/3/3/4;margin:0;color:#bed6e2;font-size:.88rem}
-#admin-main .student-record #accountHistory .admin-history-reason {display:block;margin:16px 0 0;padding:13px 16px;background:#0b2234;border-radius:11px;line-height:1.55;color:#eef7fc;overflow-wrap:anywhere}
-.student-record .admin-history-reason::before {content:"Reason";display:block;font-size:.83rem;color:#a5c5d5;font-weight:700;margin-bottom:3px}
-#admin-main .student-record #accountHistory .admin-history-audit summary {
+.account-record [data-tone=review] .admin-history-heading::before {content:"i";display:grid;place-items:center;font:bold 1.3rem Georgia}
+#admin-main .account-record #accountHistory .admin-history-heading h3 {color:var(--event,#ffda90);font-size:1.14rem;margin:0;line-height:1.35}
+#admin-main .account-record #accountHistory .admin-history-access {grid-column:2;margin:0;color:#d1e5ed;font-size:.92rem}
+#admin-main .account-record #accountHistory time {grid-area:1/3/3/4;margin:0;color:#bed6e2;font-size:.88rem}
+#admin-main .account-record #accountHistory .admin-history-reason {display:block;margin:16px 0 0;padding:13px 16px;background:#0b2234;border-radius:11px;line-height:1.55;color:#eef7fc;overflow-wrap:anywhere}
+.account-record .admin-history-reason::before {content:"Reason";display:block;font-size:.83rem;color:#a5c5d5;font-weight:700;margin-bottom:3px}
+#admin-main .account-record #accountHistory .admin-history-audit summary {
     display:flex;align-items:center;justify-content:space-between;min-height:46px;font-size:.94rem;font-weight:700;color:#ffda90;
 }
-.student-record .admin-history-audit summary::-webkit-details-marker {display:none}
-.student-record .admin-history-audit summary::after {content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:7px}
-.student-record .admin-history-audit[open] summary::after {transform:rotate(225deg)}
-.student-record .admin-history-audit summary:hover {text-decoration:underline;text-underline-offset:4px}
-.student-record .history-identifiers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0;padding:15px 0 16px;border-top:1px solid #416072}
-.student-record .history-identifiers dt {color:#b4d1dd;font-size:.86rem;font-weight:700}
-.student-record .history-identifiers dd {margin:5px 0 0;font: .88rem/1.5 monospace;color:#eef7fc;user-select:all;overflow-wrap:anywhere}
+.account-record .admin-history-audit summary::-webkit-details-marker {display:none}
+.account-record .admin-history-audit summary::after {content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:7px}
+.account-record .admin-history-audit[open] summary::after {transform:rotate(225deg)}
+.account-record .admin-history-audit summary:hover {text-decoration:underline;text-underline-offset:4px}
+.account-record .history-identifiers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0;padding:15px 0 16px;border-top:1px solid #416072}
+.account-record .history-identifiers dt {color:#b4d1dd;font-size:.86rem;font-weight:700}
+.account-record .history-identifiers dd {margin:5px 0 0;font: .88rem/1.5 monospace;color:#eef7fc;user-select:all;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){
-    body:not(.lakbay-reduce-motion) .student-record .admin-history-audit summary::after {transition:transform .2s ease-out}
+    body:not(.lakbay-reduce-motion) .account-record .admin-history-audit summary::after {transition:transform .2s ease-out}
 }
 @container account (max-width:42rem) {
-    #admin-main .student-record #accountHistory time {grid-area:3/2/4/-1}
-    .student-record .history-identifiers {grid-template-columns:minmax(0,1fr)}
-    #admin-main #adminAccountDetail.student-record #adminHistoryPanel #accountHistory article.admin-history-entry {padding:14px 12px 4px}
-    #admin-main #adminAccountDetail.student-record #adminHistoryPanel > section {padding:12px}
+    #admin-main .account-record #accountHistory time {grid-area:3/2/4/-1}
+    .account-record .history-identifiers {grid-template-columns:minmax(0,1fr)}
+    #admin-main #adminAccountDetail.account-record #adminHistoryPanel #accountHistory article.admin-history-entry {padding:14px 12px 4px}
+    #admin-main #adminAccountDetail.account-record #adminHistoryPanel > section {padding:12px}
 
-    #admin-main .student-record #accountHistory > .teacher-note:has(strong) {padding:14px;gap:8px}
-    .student-record #accountHistory > .teacher-note span {grid-column:1/-1}
-    .student-record #accountHistory > .teacher-note:has(strong)::before {grid-row:auto}
+    #admin-main .account-record #accountHistory > .teacher-note:has(strong) {padding:14px;gap:8px}
+    .account-record #accountHistory > .teacher-note span {grid-column:1/-1}
+    .account-record #accountHistory > .teacher-note:has(strong)::before {grid-row:auto}
+}
+
+/* Teacher verification stays visible beside the account controls. */
+#admin-main #adminAccountDetail.teacher-record #teacherQualificationReview:not(:empty) {
+    display:grid;gap:12px;min-width:0;margin:16px 0;padding:0;border:0;
+}
+#admin-main .teacher-record #teacherQualificationReview .admin-account-review-context {
+    --verification:#ffd88d;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+    align-items:center;gap:4px 16px;margin:0!important;padding:clamp(16px,2.4cqi,26px)!important;
+    border:1px solid #54747c;border-radius:17px;background:linear-gradient(110deg,#204650,#102b3e);
+}
+#admin-main #adminAccountDetail.teacher-record .admin-account-review-context[data-approved=true] {--verification:#9fe6cf}
+#admin-main .teacher-record .admin-account-review-context > svg {
+    grid-row:1/3;width:48px;height:48px;padding:10px;border-radius:15px;stroke:var(--verification);
+    fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;background:#0c2839;border:1px solid #54757b;
+}
+#admin-main #adminAccountDetail.teacher-record #teacherQualificationReview .admin-account-review-context strong {
+    color:var(--verification);font:700 1.25rem/1.3 var(--workspace-serif,Georgia,serif);
+}
+#admin-main #adminAccountDetail.teacher-record #teacherQualificationReview .admin-account-review-context p {
+    grid-column:2;margin:0;color:#c9dfe7;font-size:.96rem;line-height:1.5;
+}
+#admin-main #adminAccountDetail.teacher-record #teacherQualificationReview .admin-account-review-context button {
+    grid-area:1/3/3/4;min-height:46px;padding:11px 17px;border-radius:12px;background:#102c3e;color:#ffdf9f;border:1px solid #877755;
+}
+#admin-main #adminAccountDetail.teacher-record #teacherQualificationReview .admin-account-review-context button:hover {background:#264958}
+#admin-main .teacher-record #teacherQualificationReview .admin-legacy-qualification-review {
+    margin:0!important;border-radius:14px;background:#112d40;border-color:#405e70;min-width:0;
+}
+#admin-main .teacher-record #teacherQualificationReview .admin-legacy-qualification-review > summary {
+    padding:16px 21px;color:#daedf5;font-size:1rem;font-weight:700;
+}
+#admin-main .teacher-record #teacherQualificationReview .admin-legacy-qualification-review > summary::marker {color:#ffda92}
+@container account (max-width:44rem) {
+    #admin-main .teacher-record #teacherQualificationReview .admin-account-review-context {grid-template-columns:auto minmax(0,1fr);gap:8px 12px}
+    #admin-main #adminAccountDetail.teacher-record #teacherQualificationReview .admin-account-review-context button {grid-area:3/1/4/-1;width:100%;margin-top:6px}
+}
+
+/* The account view presents the saved application alongside its outcome. */
+#admin-main #adminAccountDetail.teacher-record .admin-legacy-qualification-review {
+    --accent:#9ce4d2;overflow:hidden;border-radius:16px;
+    --inset:clamp(14px,2.2cqi,22px);
+}
+#admin-main #adminAccountDetail.teacher-record #teacherQualificationReview .admin-legacy-qualification-review > summary {
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;list-style:none;
+    gap:clamp(10px,1.7cqi,18px);padding:var(--inset);background:linear-gradient(110deg,#1c424c,#112c40);
+}
+#admin-main .teacher-record .admin-legacy-qualification-review > summary:focus-visible {outline:2px solid #ffda91;outline-offset:-4px}
+#admin-main .teacher-record .admin-legacy-qualification-review:is([open],:hover)>summary .student-action-copy strong {color:var(--accent)}
+#admin-main .teacher-record .admin-legacy-qualification-review[open]>summary .student-action-arrow {transform:rotate(180deg);background:var(--accent);color:#102c40}
+#admin-main #adminAccountDetail.teacher-record .admin-legacy-qualification-review .qualification-review {
+    padding:var(--inset);background:#0c2435;border-top:1px solid #426372;overflow-wrap:anywhere;
+}
+#admin-main #adminAccountDetail.teacher-record .qualification-information-grid {
+    display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin:0;align-items:start;
+}
+#admin-main #adminAccountDetail.teacher-record :is(.qualification-information-main,.qualification-information-side) {
+    display:grid;gap:14px;min-width:0;position:static;
+}
+#admin-main #adminAccountDetail.teacher-record :is(.qualification-facts-panel,.qualification-approval-flow,.qualification-documents-panel) {
+    min-width:0;padding:var(--inset);border:1px solid #395e71;background:#143246;border-radius:15px;margin:0;
+}
+#admin-main #adminAccountDetail.teacher-record .qualification-information-grid h4 {
+    font:700 1.12rem/1.35 var(--workspace-serif,Georgia,serif);color:#ffdfa0;margin:0 0 13px;
+    padding:0 0 12px;border-bottom:1px solid #3c6071;
+}
+#admin-main #adminAccountDetail.teacher-record .qualification-facts {display:grid;margin:0;gap:0}
+#admin-main #adminAccountDetail.teacher-record .qualification-facts > div {
+    display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:6px 14px;padding:13px 0;border-bottom:1px solid #355769;
+}
+#admin-main #adminAccountDetail.teacher-record .qualification-facts > div:last-child {border:0;padding-bottom:0}
+#admin-main #adminAccountDetail.teacher-record .qualification-information-grid :is(dt,dd,p) {
+    font-size:.94rem;line-height:1.5;margin:0;color:#bdd4df;
+}
+#admin-main #adminAccountDetail.teacher-record .qualification-information-grid dd {font-weight:700;color:#f0f6fb}
+#admin-main #adminAccountDetail.teacher-record .qualification-approval-stages {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0}
+#admin-main #adminAccountDetail.teacher-record .qualification-approval-stages dd {order:0;align-self:center}
+#admin-main #adminAccountDetail.teacher-record .qualification-approval-stages > div {
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:0;background:none;border:none;
+}
+#admin-main #adminAccountDetail.teacher-record .qualification-approval-stages dd,
+#admin-main #adminAccountDetail.teacher-record .review-proof > span {
+    padding:4px 11px;background:#102639;border:1px solid #516a7d;color:#daeaf4;border-radius:18px;font-size:.86rem;font-weight:700;
+}
+#admin-main #adminAccountDetail.teacher-record [data-access-outcome=active] .qualification-approval-stages dd {
+    color:#b5f0d6;background:#133c39;border-color:#47796c;
+}
+#admin-main #adminAccountDetail.teacher-record .review-proof {display:flex;align-items:center;flex-wrap:wrap;gap:9px 12px;color:#edf6fc}
+#admin-main #adminAccountDetail.teacher-record .qualification-information-grid p:not(:empty) {margin-top:10px}
+#admin-main #adminAccountDetail.teacher-record .qualification-approval-next:not(:has(p:not(:empty),button)) {display:none}
+#admin-main #adminAccountDetail.teacher-record .qualification-document-row {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+#admin-main #adminAccountDetail.teacher-record .qualification-document-row button {min-height:44px;white-space:normal}
+@container account (max-width:50rem) {
+    #admin-main #adminAccountDetail.teacher-record .qualification-information-grid {grid-template-columns:minmax(0,1fr)}
+}
+@container account (max-width:34rem) {
+    #admin-main #adminAccountDetail.teacher-record .qualification-facts > div {grid-template-columns:minmax(0,1fr);gap:3px}
 }

@@ -7740,11 +7740,22 @@ for (const kind of [hasAnnouncementBoard && 'announcement', hasAssignmentBoard &
         form.append(body, footer);
         actions.setAttribute('aria-label', 'Save or publish announcement');
     }
-    form.addEventListener('reset',()=>{delete form.dataset.expectedPublicationVersion;publicationWrites.delete(kind);delete form.dataset.operationError;});
+    form.addEventListener('reset',()=>{
+        delete form.dataset.recordId;
+        delete form.dataset.assignmentType;
+        delete form.dataset.expectedPublicationVersion;
+        publicationWrites.delete(kind);
+        delete form.dataset.operationError;
+    });
     for(const eventName of ['input','change'])form.addEventListener(eventName,()=>{delete form.dataset.operationError;const notice=$(kind+'SaveNotice');if(notice)notice.hidden=true;syncPublicationIndicators(kind);});
 }
 
+function currentPublication(kind,attempt){
+    return publicationWrites.get(kind)===attempt && attempt.generation===epoch &&
+        attempt.owner===auth.currentUser && attempt.recordId===($(kind+'Form').dataset.recordId||null);
+}
 async function finishPublicationSave(kind,attempt){
+    if(!currentPublication(kind,attempt))return;
     const form=$(kind+'Form'),className=classes.find(c=>c.id===attempt.classId)?.name||'your classroom',generation=epoch;
     publicationWrites.delete(kind);form.reset();delete form.dataset.recordId;delete form.dataset.operationError;$(kind+'Cancel').hidden=true;rememberEdits([form.id]);
     const dialog=form.closest('dialog');if(dialog?.open)dialog.close();
@@ -7796,13 +7807,17 @@ async function finishPublicationSave(kind,attempt){
 }
 function checkPublicationSave(kind){const attempt=publicationWrites.get(kind);if(!attempt||busy)return;task(async()=>{
     const loaded=await loadTeacherClass(attempt.classId),rows=kind==='announcement'?loaded.announcements:loaded.assignments,found=attempt.ids.filter(id=>rows.some(row=>row.id===id));
+    if(!currentPublication(kind,attempt))return;
     const expected=publishedDetails(kind,attempt.values);
     if(kind==='assignment'){
         if(attempt.values.assignmentType==='targeted-review')for(const key of ['reviewTopic','reviewSceneId','reflectionQuestion'])expected[key]=String(attempt.values[key]||'').trim();
         expected.dueAt=assignmentDueMillis(attempt.values.dueDate);
     }
     const matches=attempt.ids.every((id,index)=>{const row=rows.find(item=>item.id===id);return row&&Object.entries(expected).every(([key,value])=>key==='dueAt'?(row.dueAt?.toMillis?.()??null)===value:row[key]===value)&&(!attempt.targets||row.userId===attempt.targets[index]);});
-    if(found.length===attempt.ids.length&&matches){await finishPublicationSave(kind,attempt);message('Save confirmed. Your record was not submitted again.');}
+    if(found.length===attempt.ids.length&&matches){
+        const refreshError=await finishPublicationSave(kind,attempt);
+        if(attempt.generation===epoch&&attempt.owner===auth.currentUser)message(refreshError?'Save confirmed. Refresh the saved list to see your changes.':'Save confirmed. Your record was not submitted again.');
+    }
     else if(!found.length||(attempt.recordId&&found.length===1&&!matches)){attempt.uncertain=false;delete $(kind+'Form').dataset.operationError;if($(kind+'FormState'))$(kind+'FormState').textContent='Your changes were not confirmed in the saved record. Your text is kept; you may try saving again.';message('No saved record found. Your text is kept; you may try saving again.');}
     else throw Error('Some saved records were found. Do not submit again. Refresh the classroom to check these activities.');
 });}
@@ -8468,8 +8483,8 @@ function renderPublications(kind) {
             if(kind!=='assignment'||!['closed','withdrawn'].includes(item.status)){
             button(publishedCard ? 'Edit activity' : classroomPost && item.status === 'draft' ? 'Edit draft' : 'Edit', actions, async event => {
                 if (kind === 'assignment' && classroomHome && !classroomCatalogReady) return;
-                const origin=event.currentTarget;
-                if(!(await allowDiscard()))return;
+                const origin=event.currentTarget, source=detail, generation=epoch;
+                if(!(await allowDiscard())||generation!==epoch||detail!==source||!origin.isConnected||busy)return;
                 const form = $(kind + 'Form'); form.dataset.recordId = item.id;form.dataset.expectedPublicationVersion=publicationVersion(item);form.dataset.assignmentType=item.assignmentType||'class-goal';
                 for (const field of ['title', 'body', 'instructions', 'missionId', 'status']) {
                     const input = form.elements.namedItem(field);
@@ -8698,7 +8713,8 @@ function confirmActivityVisibility(classroom, status, title, recipientCount) {
 }
 for (const kind of ['announcement', 'assignment']) $(kind + 'Form').addEventListener('submit', async event => {
     event.preventDefault(); const form = event.currentTarget, values = Object.fromEntries(new FormData(form)), recordId = form.dataset.recordId || null;
-    if(busy||pendingClassroomChange||publicationRefreshNeeded.has(kind))return;
+    const owner=auth.currentUser, submissionEpoch=epoch;
+    if(!owner||!workspaceReady||busy||pendingClassroomChange||publicationRefreshNeeded.has(kind))return;
     if(publicationWrites.get(kind)?.uncertain){checkPublicationSave(kind);return;}
     if(recordId)values.expectedVersion=form.dataset.expectedPublicationVersion||'';
     const recipientControl=kind==='announcement'?announcementRecipient:assignmentRecipient;
@@ -8778,9 +8794,13 @@ for (const kind of ['announcement', 'assignment']) $(kind + 'Form').addEventList
             if (record !== detail || busy || pendingClassroomChange || formSignature(form) !== signature) return;
         }
     }
+    if(owner!==auth.currentUser||submissionEpoch!==epoch||busy||pendingClassroomChange||
+        (form.dataset.recordId||null)!==recordId||(recordId?selected:recipientControl.value)!==targetClass)return;
     const targets=kind==='assignment'&&values.assignmentType==='targeted-review'&&!recordId?[...reviewTargets]:null;
     let attempt=publicationWrites.get(kind);const scope=JSON.stringify([targetClass,recordId,targets?.slice().sort()||null]);
     if(!attempt||attempt.scope!==scope){const ids=recordId?[recordId]:targets?targets.map(()=>newTeacherPublicationId()):[newTeacherPublicationId()];attempt={classId:targetClass,recordId,ids,scope,values:{...values},targets};publicationWrites.set(kind,attempt);}else attempt.values={...values};
+    attempt.owner=owner;
+    attempt.generation=submissionEpoch;
     attempt.updatedPublishedPost=updatedPublishedPost;
     let refreshFailed=false;
     task(async()=>{try{if(targets)await createTeacherReviews(targetClass,values,targets,Object.fromEntries(targets.map(uid=>[uid,attempt.ids[attempt.targets.indexOf(uid)]])),confirmAdditionalReview);else await saveTeacherPublication(targetClass,kind,values,recordId,recordId?null:attempt.ids[0],confirmAdditionalReview);}catch(error){attempt.uncertain=!['permission-denied','invalid-argument','failed-precondition','unauthenticated'].includes(String(error.code||'').replace(/^firestore\//,''));throw error;}refreshFailed=!!(await finishPublicationSave(kind,attempt));},()=>refreshFailed?'Saved successfully. Refresh the list to view your record.':values.status==='draft'?'Draft saved. Students cannot see it.':updatedPublishedPost?'Published announcement updated.':'Published to the receiving class.');
@@ -8898,8 +8918,10 @@ async function initializeTeacherPlan(user,generation,options) {
         return plan;
 }
 onAuthStateChanged(auth, async user => {
+    if(auth.currentUser!==user)return;
     (await clearWorkspace());
     if (!user || auth.currentUser!==user) return;
+    const sessionEpoch=epoch;
     task(async () => {
         const generation = epoch;
         await initializeTeacherPlan(user,generation);
@@ -8925,7 +8947,8 @@ onAuthStateChanged(auth, async user => {
         if(!lessonLibraryPage)renderLessonCatalog(true);
         await refresh();
     }, ()=>detail||lessonLibraryPage||['overview','classes','students','settings'].includes(routeName)?'':'Choose a class or create your first one.').then(async () => {
-        if(routeName==='classes'&&!classroomDetailPage&&classListLoaded&&auth.currentUser===user&&routeParameters.get('action')==='create'){
+        if(sessionEpoch!==epoch||auth.currentUser!==user)return;
+        if(routeName==='classes'&&!classroomDetailPage&&classListLoaded&&routeParameters.get('action')==='create'){
             $('directoryCreateClassroom')?.click();
         }
         if (!detail || !auth.currentUser) return;

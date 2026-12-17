@@ -696,7 +696,15 @@ test('all chapter game types are graded from issued content, not client conclusi
   batch.set(db.doc('chapterChallengeQuestions/trade'),{challengeId:'final',status:'active',gameType:'tradeSimulation',startingQuantity:5,requiredQuantity:3});
   batch.set(db.doc('chapterChallengeQuestions/evidence'),{challengeId:'final',status:'active',correctAnswer:'B',evidenceTask:{instructions:'Fixture only',cards:[{id:'e1'},{id:'e2'}],correctEvidenceId:'e2'}});await batch.commit();
   let c=await callable('startStudentAssessment',{kind:'chapter',chapterId:'c1',challengeId:'final',requestId:randomUUID()});assert.equal(c.questions.some(q=>q.matchingPairs||q.requiredQuantity||q.correctAnswer||q.evidenceTask?.correctEvidenceId),false);
-  c=await action(c,{action:'answers',answers:{fq:'C',match:{gameType:'matching',matches:{left:'right'}},trade:{gameType:'tradeSimulation',quantity:3},evidence:{gameType:'evidenceDecision',evidenceId:'e2',conclusion:'B'}}});const r=await submit(c);assert.equal(r.score,100);assert.equal(r.xpReward,0);assert.equal((await db.collection('studentBadges').get()).size,1);
+  const answers = {fq:'C',match:{gameType:'matching',matches:{left:'right'}},trade:{gameType:'tradeSimulation',quantity:3},evidence:{gameType:'evidenceDecision',evidenceId:'e2',conclusion:'B'}};
+  assert.ok(c.questions.some(q=>q.id==='match'));
+  assert.ok(c.questions.some(q=>q.id==='trade'));
+  for(let i=0;i<c.questions.length;i++){
+    const {id}=c.questions[i];
+    const answer=answers[id] ?? seed['questions/'+id].correctAnswer;
+    c=await action(c,{action:'chapterLock',questionId:id,answer});
+  }
+  const r=await submit(c);assert.equal(r.score,100);assert.equal(r.xpReward,0);assert.equal((await db.collection('studentBadges').get()).size,1);
 });
 
 test('valid-looking paired forged claims from the original audit are denied, not merely malformed records',async()=>{

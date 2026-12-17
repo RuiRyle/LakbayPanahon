@@ -63,4 +63,4 @@ function teacherBillingSandbox({db,HttpsError,isApprovedTeacher,now=Date.now}) {
     };
 }
 
-module.exports = {teacherBillingSandbox,sandboxAccessUntil,nextMonth};
+module.exports = {teacherBillingSandbox,sandboxAccessUntil,nextMonth,sandboxAmount:amount};

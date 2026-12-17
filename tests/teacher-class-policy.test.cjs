@@ -1,6 +1,16 @@
 const {test} = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
 const context = vm.createContext({crypto:require('node:crypto').webcrypto,Uint8Array});
+test('missing or invalid visibility never publishes a student-facing record',()=>{
+    const fields={title:'Reminder',body:'Read',missionId:'m1',chapterId:'c1'};
+    for(const kind of ['assignment','announcement']){
+        for(const status of [undefined,'','publish','private',null]){
+            assert.throws(()=>context.publishedDetails(kind,{...fields,status}),{code:'invalid-argument'});
+        }
+        for(const status of ['draft','published'])assert.equal(context.publishedDetails(kind,{...fields,status}).status,status);
+    }
+    assert.throws(()=>context.publishedDetails('announcement',{...fields,status:'closed'}));
+});
 vm.runInContext(fs.readFileSync(require.resolve('../js/teacher-class-policy.js'),'utf8').replace(/export /g,''),context);
 test('class details trim input and enforce content bounds',()=>{
     assert.equal(context.classDetails(' Grade 5 ',' History ').name,'Grade 5');

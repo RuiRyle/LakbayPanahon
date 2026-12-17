@@ -53,7 +53,8 @@ service cloud.firestore {
     }
     function teacherApplicant(uid) {
       return signedIn() && request.auth.uid == uid
-        && get(/databases/$(database)/documents/users/$(uid)).data.role == 'teacher';
+        && get(/databases/$(database)/documents/users/$(uid)).data.role == 'teacher'
+        && get(/databases/$(database)/documents/users/$(uid)).data.status in ['pending','active'];
     }
     function qualifiedTeacher(uid) {
       let profile = get(/databases/$(database)/documents/users/$(uid)).data;
@@ -211,6 +212,7 @@ service cloud.firestore {
         && request.resource.data.userId == uid && request.resource.data.revision is int
         && request.resource.data.revision == getAfter(/databases/$(database)/documents/teacherApplications/$(uid)).data.revision
         && getAfter(/databases/$(database)/documents/teacherApplications/$(uid)).data.evidenceRevision == request.resource.data.revision
+        && getAfter(/databases/$(database)/documents/teacherApplications/$(uid)).data.evidenceUploadedAt == request.time
         && request.resource.data.uploadedAt == request.time
         && request.resource.data.name is string && request.resource.data.name.size() <= 100
         && request.resource.data.data is string && request.resource.data.data.size() > 0
@@ -218,7 +220,9 @@ service cloud.firestore {
           || (request.resource.data.mime in ['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document']
             && request.resource.data.data.size() <= 682668))
         && request.resource.data.data.matches('^[A-Za-z0-9+/]*={0,2}$');
-      allow delete: if teacherApplicant(uid) || activeAdmin();
+      allow delete: if activeAdmin() || (teacherApplicant(uid)
+        && (resource.data.uploadedAt + duration.value(30,'d') <= request.time
+          || getAfter(/databases/$(database)/documents/teacherApplications/$(uid)).data.evidenceRevision == 0));
     }
     match /teacherApplicationReviews/{eventId} {
       allow read: if activeAdmin();

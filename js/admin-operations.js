@@ -195,7 +195,7 @@ function registrationPanel(root,user,current){
             badge.dataset.open=String(latest[role]);
         }
         button.disabled=false;
-    },()=>{button.disabled=true;dialog.close();status.textContent='Could not verify registrations. Reload to retry.';});
+    },()=>{if(!current())return;button.disabled=true;dialog.close();status.textContent='Could not verify registrations. Reload to retry.';});
     button.onclick=()=>{
         original=latest;edit();
         for(const role of roles)form.elements[role].value=original[role]?'open':'paused';
@@ -227,9 +227,9 @@ function registrationPanel(root,user,current){
                 tx.set(ref,{...data,updatedAt:serverTimestamp()});
                 for(const role of changed)tx.set(doc(collection(db,'registrationEvents')),{actor:user.uid,at:serverTimestamp(),role,open:data[role]});
             });
-            status.textContent='Registration settings saved.';
-        }catch{status.textContent='Could not confirm the changes. Reopen registration settings and check before retrying.';}
+            if(current())status.textContent='Registration settings saved.';
+        }catch{if(current())status.textContent='Could not confirm the changes. Reopen registration settings and check before retrying.';}
         finally{busy=back.disabled=save.disabled=false;dialog.close();}
     };
-    return ()=>{stop();dialog.close();dialog.remove();button.onclick=null;button.disabled=true;};
+    return ()=>{stop();dialog.close();dialog.remove();button.onclick=null;button.disabled=true;status.textContent='';};
 }

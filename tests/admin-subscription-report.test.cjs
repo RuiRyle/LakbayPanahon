@@ -17,6 +17,46 @@ test('subscription reporting requires an active administrator',async()=>{
     await assert.rejects(request([],'teacher'));
     await assert.rejects(request([],'admin','inactive'));
 });
+test('local checkout and admin report agree through failure, payment, cancellation and renewal',async()=>{
+    const email='teacher@example.test';
+    const records={
+        'learningSettings/teacherPlans':{enabled:true},
+        'users/admin':{role:'admin',status:'active'},
+        'users/teacher':{role:'teacher',status:'active',teacherVerifiedRevision:1,email},
+        'teacherApplications/teacher':{status:'approved',email,emailVerified:true,revision:1,legalName:'Ana Reyes'}
+    };
+    const path='teacherSandboxSubscriptions/teacher';
+    const snapshot=key=>({id:'teacher',data:()=>records[key]});
+    const db={
+        doc:key=>({key,get:async()=>snapshot(key)}),
+        getAll:async(...refs)=>refs.map(ref=>snapshot(ref.key)),
+        runTransaction:fn=>fn({get:ref=>ref.get(),set:(ref,data)=>{records[ref.key]=data;}}),
+        collection:()=>({orderBy:()=>({limit:()=>({get:async()=>({docs:[snapshot(path)],size:1})})})})
+    };
+    const call=teacherPlanHandler({db,HttpsError:Error,sandboxEnabled:true});
+    const bill=operation=>call({auth:{uid:'teacher',token:{email,email_verified:true}},
+        data:{action:'sandboxBilling',operation,expectedRevision:records[path]?.revision??0}});
+    const report=async(handler=call)=>(await handler({auth:{uid:'admin'},
+        data:{action:'listSubscriptions',source:'test',report:true}})).rows[0];
+    await bill('start');
+    await bill('decline');
+    assert.deepEqual((await report()).totals,{amount:0,paid:0,failed:1});
+    const paid=await bill('pay');
+    const row=await report();
+    assert.equal(row.name,'Ana Reyes');
+    assert.equal(row.payments.find(p=>p.status==='paid').at,paid.periodStart);
+    assert.deepEqual(row.totals,{amount:19900,paid:1,failed:1});
+    await bill('cancel');
+    await bill('resume');
+    assert.deepEqual((await report()).totals,row.totals);
+    await bill('renew');
+    records[path].history.push({...paid.history[0]});
+    const renewed=await report();
+    assert.deepEqual(renewed.totals,{amount:39800,paid:2,failed:1});
+    assert.equal(renewed.payments.length,3);
+    const hosted=teacherPlanHandler({db,HttpsError:Error,hostedTestEnabled:true,xenditTestKey:'xnd_development_fixture'});
+    assert.deepEqual((await report(hosted)).payments,[]);
+});
 test('a successful renewal adds another ₱199 exactly once',async()=>{
     const first={source:'xendit',status:'paid',kind:'initial',cycleKey:'plan:1',amount:19900,at:100};
     const renewal={...first,kind:'renewal',cycleKey:'plan:2',at:200};

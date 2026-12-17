@@ -2,7 +2,7 @@ import {appConfirm} from './app-dialog.js';
 import {auth} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {loadTeacherApplication,refreshTeacherEmail,sendTeacherVerification,saveTeacherApplication,readTeacherEvidence,watchTeacherApplication} from './teacher-application-client.js?v=20261217-proof-review';
-import {showTeacherEvidence} from './teacher-evidence-viewer.js';
+import {showTeacherEvidence,closeTeacherEvidence} from './teacher-evidence-viewer.js';
 import {applicationFields,approvedTeacherName,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED,isTeacherFullName,registeredTeacherName} from './teacher-application-policy.js?v=20261217-proof-review';
 const $=id=>document.getElementById(id),form=$('teacherApplicationForm'),accountFields=$('teacherSetupAccount');
 const submitButton=form.querySelector('button[type=submit]');
@@ -16,6 +16,11 @@ checkLatestDecision.type='button';checkLatestDecision.className='secondary';chec
 checkLatestDecision.textContent='Check Latest Application';
 $('applicationFormFeedback').append(checkLatestDecision);
 const reviewState=row=>JSON.stringify([row?.status,row?.revision,row?.emailVerified,row?.decisionReason,row?.nameCorrection?.name]);
+function lockApplication(){
+ closeTeacherEvidence();
+ clear();
+ message('Teacher application access is unavailable. Check that you are signed in with the right teacher account or contact an administrator.',true);
+}
 function followReview(){
  if(stopApplicationWatch||registering||!auth.currentUser)return;
  const current=epoch;
@@ -30,9 +35,14 @@ function followReview(){
  };
  stopApplicationWatch=watchTeacherApplication(
   value=>{if(reviewState(value)!==reviewState(application))rerender();},
-  profile=>{if(profile?.role==='teacher'&&(profile.status!==accountStatus||(profile.teacherVerifiedRevision||0)!==verifiedRevision))rerender();},
-  ()=>{
+  profile=>{
+   if(current!==epoch)return;
+   if(profile?.role!=='teacher'||!['pending','active'].includes(profile.status)){lockApplication();return;}
+   if(profile.status!==accountStatus||(profile.teacherVerifiedRevision||0)!==verifiedRevision)rerender();
+  },
+  error=>{
    if(current!==epoch||!stopApplicationWatch)return;
+   if(['permission-denied','unauthenticated'].includes(error?.code)){lockApplication();return;}
    stopApplicationWatch();
    stopApplicationWatch=null;
    clearTimeout(applicationRefresh);
@@ -234,7 +244,16 @@ async function task(work,success='',progress='Loading your teacher setup...'){
  if(busy)return;
  busy=true;const generation=epoch;controls();message(progress);
  try{await work();if(generation===epoch)message(typeof success==='function'?success():success);}
- catch(error){if(generation===epoch){if(error.code==='teacher/stale-application')applicationConflict=true;message(setupErrorMessage(error),true);}}
+ catch(error){
+  if(generation!==epoch)return;
+  if(error.code==='teacher/access-denied'){lockApplication();return;}
+  if(error.code==='teacher/stale-application')applicationConflict=true;
+  if(error.code==='teacher/email-required'){
+   message(error.message,true);
+   return;
+  }
+  message(setupErrorMessage(error),true);
+ }
  finally{if(generation===epoch){busy=false;controls();}}
 }
 async function load({keepEdits=false,result=null}={}){const generation=epoch;result??=await loadTeacherApplication();if(generation!==epoch)return;application=result.application;accountStatus=result.profile.status;verifiedRevision=result.profile.teacherVerifiedRevision||0;applicationConflict=false;confirmedSaveNeedsRefresh=false;
@@ -242,6 +261,7 @@ async function load({keepEdits=false,result=null}={}){const generation=epoch;res
  $('teacherApplicationStatus').textContent=({submitted:'Awaiting Review',needs_changes:'Changes Requested',declined:'Declined',approved:'Approved'})[application?.status]||'Not Submitted';
  $('teacherDecisionReason').textContent=application?.decisionReason||'';
  $('proofRevisionHelp').hidden=application?.status!=='needs_changes';
+ if(application?.status==='approved')keepEdits=false;
  editing=keepEdits||!application||['draft','needs_changes','declined'].includes(application.status);
  if(!keepEdits){
   form.reset();updateEvidenceSelection();if(application)for(const field of form.elements){if(!field.name)continue;if(field.name!=='applicantType'&&application[field.name]!=null)field.value=application[field.name];}
@@ -369,16 +389,21 @@ checkLatestDecision.addEventListener('click',()=>{
   return;
  }
  const generation=epoch;
- let keepEdits=false;
+ let keepEdits=false,approved=false;
  void task(async()=>{
   const result=await loadTeacherApplication();
   if(generation!==epoch)return;
   const latest=result.application;
-  const description={approved:'Your application was approved. Submitting a revision pauses classroom access until it is reviewed again.',declined:'Your application was declined.',needs_changes:'An administrator requested changes.',submitted:'A different submission is on file.'}[latest?.status]||'Your saved application changed.';
+  if(latest?.status==='approved'){
+   approved=true;
+   await load({result});
+   return;
+  }
+  const description={declined:'Your application was declined.',needs_changes:'An administrator requested changes.',submitted:'A different submission is on file.'}[latest?.status]||'Your saved application changed.';
   const reason=latest?.decisionReason?' Reviewer feedback: '+latest.decisionReason:'';
   keepEdits=await appConfirm(description+reason+' Keep the details you typed and continue editing?');
   if(generation===epoch&&keepEdits)await load({keepEdits:true,result});
- },()=>keepEdits?'Your edits are ready to submit.':'Your unsaved details are still here. Select Cancel Edits to view the saved version.','Checking your latest application...');
+ },()=>approved?'Your application was approved. No further submission is needed.':keepEdits?'Your edits are ready to submit.':'Your unsaved details are still here. Select Cancel Edits to view the saved version.','Checking your latest application...');
 });
 $('cancelTeacherEdit').addEventListener('click',()=>task(async()=>{
  const generation=epoch;
@@ -395,7 +420,11 @@ $('clearTeacherEvidenceFile').addEventListener('click',()=>{
  updateEvidenceSelection();
  input.focus();
 });
-$('reloadApplication').addEventListener('click',()=>task(async()=>{if(verificationPending())await refreshTeacherEmail();await load();},'Application refreshed.','Checking review and access status...'));
+$('reloadApplication').addEventListener('click',()=>task(async()=>{
+ const generation=epoch;
+ if(verificationPending())await refreshTeacherEmail();
+ if(generation===epoch)await load();
+},'Application refreshed.','Checking review and access status...'));
 $('viewTeacherEvidence').addEventListener('click',()=>task(()=>showTeacherEvidence(auth.currentUser.uid,application),'','Opening your private evidence...'));
 $('refreshTeacherEmail').addEventListener('click',()=>task(async()=>{
  const verified=await refreshTeacherEmail();
@@ -434,11 +463,13 @@ function resumeTeacherSetup(user,sendEmail=false){
  if(user&&form.dataset.creating==='true')return;
  clear();
  if(!user){showRegistration();message('');return;}
- registering=false;editing=true;setupReady=true;
+ registering=false;editing=true;setupReady=false;
+ const generation=epoch;
  task(async()=>{
-  try{await load();}
-  catch(error){if(error.code!=='teacher/profile-missing'||auth.currentUser!==user)throw error;showRegistration(user);}
+  try{await load();if(generation===epoch)setupReady=true;}
+  catch(error){if(error.code!=='teacher/profile-missing'||auth.currentUser!==user||generation!==epoch)throw error;showRegistration(user);}
  }).then(async()=>{
+  if(generation!==epoch||auth.currentUser!==user||!setupReady)return;
   if(sendEmail&&auth.currentUser===user&&verificationPending()&&!lastVerificationSent){
    await task(sendVerificationLink,'Verification email sent. Open the link, then return here.','Sending your verification link...');
    if(auth.currentUser===user&&verificationPending())$('teacherSetupTitle').focus();

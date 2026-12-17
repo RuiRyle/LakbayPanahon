@@ -7,7 +7,7 @@ import {appConfirm} from './app-dialog.js';
 import {auth} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {loadAdminAccounts,loadAdminAccount,loadAdminHistory,moderateAccount,moderationDetails,loadAdminDecisionDetails,loadDecisionArchive,watchDecisionArchive,resolveArchiveDetails,loadSubmittedTeacherApplications,loadAdminOverview,watchAdminAccountHistory,watchAdminRecentDecisions,watchAdminApplicationQueue} from './admin-accounts.js?v=archive1';
-import {loadTeacherReviewSnapshot,mountTeacherReview} from './teacher-review-panel.js?v=20261217-proof-review';
+import {loadTeacherReviewSnapshot,mountTeacherReview} from './teacher-review-panel.js?v=20261217-account-details';
 import {approvedTeacherName,registeredTeacherName} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 const $=id=>document.getElementById(id);
 const adminRoutes={overview:'admin-dashboard.html',applications:'admin-applications.html',accounts:'admin-accounts.html',subscriptions:'admin-subscriptions.html',records:'admin-decisions.html',environment:'admin-administration.html'};
@@ -739,6 +739,19 @@ function revealAdminAccessForm(uid){
     activationPanel.open=true;
     (applicationStage?$('teacherIdentityVerified'):$('newAccountStatus')).focus();
 }
+function styleAccountSummary(summary,title,hint,path){
+    summary.replaceChildren();
+    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    icon.setAttribute('viewBox','0 0 24 24');
+    icon.setAttribute('aria-hidden','true');
+    icon.innerHTML='<path d="'+path+'"/>';
+    summary.append(icon);
+    const copy=text('span','',summary,'student-action-copy');
+    text('strong',title,copy);
+    text('span',hint,copy);
+    text('span','',summary,'student-action-arrow').setAttribute('aria-hidden','true');
+}
+
 function renderAccountSummary(account,application){
     $('adminAccessPanel').open=false;
     $('adminHistoryPanel').open=false;
@@ -751,8 +764,10 @@ function renderAccountSummary(account,application){
     avatar.textContent=[account.firstName,account.lastName].filter(Boolean).map(value=>Array.from(value)[0]).join('').toUpperCase()||'–';
     const metadata=$('adminAccountMetadata');
     const panel=$('adminAccountDetail');
+    panel.classList.add('account-record');
+    panel.classList.toggle('teacher-record',teacher);
     panel.classList.toggle('student-record',!teacher);
-    const previous=$('studentRecordDetails');
+    const previous=$('accountRecordDetails');
     if(previous){previous.before(metadata);previous.remove();}
     heading.querySelector('.student-number')?.remove();
     metadata.replaceChildren();
@@ -761,6 +776,12 @@ function renderAccountSummary(account,application){
         text('dt',label,row);
         return text('dd',value||'Not recorded',row);
     }
+    const record=text('details','',null,'account-record-details');
+    record.id='accountRecordDetails';
+    text('summary','Account information',record);
+    if(teacher)$('teacherQualificationReview').after(record);
+    else metadata.before(record);
+    record.append(metadata);
     const when=value=>value?.toDate?date(value)+' PH':'Not recorded';
     if(teacher){
         const stages={approved:'Approved',submitted:'Awaiting review',needs_changes:'Changes requested',declined:'Declined',draft:'Draft'};
@@ -770,11 +791,7 @@ function renderAccountSummary(account,application){
         const host=text('section','',null,'admin-student-overview');
         host.id='adminStudentOverview';
         host.setAttribute('aria-label','Student overview');
-        const record=text('details','',null,'student-record-details');
-        record.id='studentRecordDetails';
-        text('summary','Account information',record);
-        metadata.before(host,record);
-        record.append(metadata);
+        record.before(host);
         if(account.studentId)text('span','Student ID · '+account.studentId,heading,'student-number');
         async function load(){
             host.replaceChildren();
@@ -792,76 +809,69 @@ function renderAccountSummary(account,application){
             }
         }
         void load();
-        const credential=(label,value)=>{
-            const cell=field(label,value);
-            if(!value)return;
-            cell.replaceChildren();
-            const code=text('code',value,cell);
-            const button=text('button','',cell,'secondary account-copy-id');
-            button.type='button';
-            button.setAttribute('aria-label','Copy '+label);
-            button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>';
-            const caption=text('span','Copy',button);
-            const feedback=text('span','',cell,'copy-feedback');
-            feedback.setAttribute('role','status');
-            let reset;
-            button.addEventListener('click',async()=>{
-                clearTimeout(reset);
+    }
+    const credential=(label,value)=>{
+        const cell=field(label,value);
+        if(!value)return;
+        cell.replaceChildren();
+        const code=text('code',value,cell);
+        const button=text('button','',cell,'secondary account-copy-id');
+        button.type='button';
+        button.setAttribute('aria-label','Copy '+label);
+        button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>';
+        const caption=text('span','Copy',button);
+        const feedback=text('span','',cell,'copy-feedback');
+        feedback.setAttribute('role','status');
+        let reset;
+        button.addEventListener('click',async()=>{
+            clearTimeout(reset);
+            caption.textContent='Copy';button.classList.remove('copied');
+            feedback.textContent='';feedback.classList.remove('copy-manual');
+            try{
+                await navigator.clipboard.writeText(value);
+                caption.textContent='Copied';
+                feedback.textContent=label+' copied';
+                button.classList.add('copied');
+            }catch{
+                if(!code.isConnected)return;
+                const range=document.createRange();
+                range.selectNodeContents(code);
+                const selection=window.getSelection();
+                selection.removeAllRanges();selection.addRange(range);
+                feedback.textContent='ID selected. Use your device’s Copy command.';
+                feedback.classList.add('copy-manual');
+            }
+            reset=setTimeout(()=>{
                 caption.textContent='Copy';button.classList.remove('copied');
                 feedback.textContent='';feedback.classList.remove('copy-manual');
-                try{
-                    await navigator.clipboard.writeText(value);
-                    caption.textContent='Copied';
-                    feedback.textContent=label+' copied';
-                    button.classList.add('copied');
-                }catch{
-                    if(!code.isConnected)return;
-                    const range=document.createRange();
-                    range.selectNodeContents(code);
-                    const selection=window.getSelection();
-                    selection.removeAllRanges();selection.addRange(range);
-                    feedback.textContent='ID selected. Use your device’s Copy command.';
-                    feedback.classList.add('copy-manual');
-                }
-                reset=setTimeout(()=>{
-                    caption.textContent='Copy';button.classList.remove('copied');
-                    feedback.textContent='';feedback.classList.remove('copy-manual');
-                },3500);
-            });
-        };
+            },3500);
+        });
+    };
+    if(!teacher){
         field('Sign-in method',account.username?'Username':account.email?'Email':'');
         credential('Student ID',account.studentId);
-        credential('Account ID',account.id);
-        field('Account created',when(account.createdAt));
-        field('Profile updated',when(account.updatedAt));
-        field('Latest decision','No decisions yet').id='accountLastDecision';
-        const icons=[
-            'M15 8a5 5 0 1 1-3 9L5 24H1v-4l7-7a5 5 0 0 1 7-5Z M16 12h.1',
-            'M3 5h18v14H3z M7 10h3m-3 4h9',
-            'M10 3 6 21M18 3l-4 18M3 9h18M2 15h18',
-            'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4',
-            'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
-            'M5 4h14v17H5z M9 2h6v4H9z M8 13l3 3 5-6'
-        ];
-        metadata.querySelectorAll('dt').forEach((label,index)=>{
-            const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
-            icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
-            icon.innerHTML='<path d="'+icons[index]+'"/>';label.prepend(icon);
-        });
     }
+    credential('Account ID',account.id);
+    field('Account created',when(account.createdAt));
+    field('Profile updated',when(account.updatedAt));
+    field('Latest decision','No decisions yet').id='accountLastDecision';
+    const icons=[
+        'M15 8a5 5 0 1 1-3 9L5 24H1v-4l7-7a5 5 0 0 1 7-5Z M16 12h.1',
+        'M3 5h18v14H3z M7 10h3m-3 4h9',
+        'M10 3 6 21M18 3l-4 18M3 9h18M2 15h18',
+        'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15l2 2 4-4',
+        'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
+        'M5 4h14v17H5z M9 2h6v4H9z M8 13l3 3 5-6'
+    ];
     if(teacher){
-        field('Account created',when(account.createdAt));
-        field('Profile updated',when(account.updatedAt));
-        field('Latest decision','No decisions yet').id='accountLastDecision';
-        const identifier=field('Account ID',account.id);
-        const copy=text('button','Copy ID',identifier,'secondary account-copy-id');
-        copy.type='button';
-        copy.setAttribute('aria-live','polite');
-        copy.addEventListener('click',async()=>{
-            try{await navigator.clipboard.writeText(account.id);copy.textContent='Copied';}
-            catch{copy.textContent='Select ID to copy';}
-        });
+        icons[0]='M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 12l3 3 5-6';
+        icons[1]='M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2';
     }
+    metadata.querySelectorAll('dt').forEach((label,index)=>{
+        const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+        icon.innerHTML='<path d="'+icons[index]+'"/>';label.prepend(icon);
+    });
     const labels={active:'Deactivate account',inactive:'Reactivate account',pending:'Review account access'};
     const transition=$('studentAccessChange');
     const reason=$('moderationReason');
@@ -926,26 +936,15 @@ function renderAccountSummary(account,application){
     const historyTitle=$('adminHistoryPanel').querySelector('summary');
     $('accessDecisionTitle').textContent=accessTitle;
     historyTitle.textContent='View decision history';
-    if(!teacher){
-        const accessHint=account.status==='active'?'Currently active · Manage student access':
+    {
+        const accessHint=teacher?'Manage this teacher’s access to classroom tools.':account.status==='active'?'Currently active · Manage student access':
             account.status==='inactive'?'Currently inactive · Manage student access':'Review whether this student can sign in.';
         const actions=[
-            [$('studentRecordDetails').querySelector('summary'),'Account information','Sign-in method, account IDs and important dates.','M3 5h18v14H3z M15 10h3m-3 4h3 M6 15q3-4 6 0 M11 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+            [$('accountRecordDetails').querySelector('summary'),'Account information',teacher?'Registered name, account ID and important dates.':'Sign-in method, account IDs and important dates.','M3 5h18v14H3z M15 10h3m-3 4h3 M6 15q3-4 6 0 M11 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
             [$('accessDecisionTitle'),accessTitle,accessHint,'M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M9 11h6v5H9z M10 11V9a2 2 0 0 1 4 0v2'],
             [historyTitle,'Decision history','Past access changes, dates and reasons.','M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 2']
         ];
-        for(const [summary,title,hint,path] of actions){
-            summary.replaceChildren();
-            const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
-            icon.setAttribute('viewBox','0 0 24 24');
-            icon.setAttribute('aria-hidden','true');
-            icon.innerHTML='<path d="'+path+'"/>';
-            summary.append(icon);
-            const copy=text('span','',summary,'student-action-copy');
-            text('strong',title,copy);
-            text('span',hint,copy);
-            text('span','',summary,'student-action-arrow').setAttribute('aria-hidden','true');
-        }
+        for(const action of actions)styleAccountSummary(...action);
     }
     for(const option of $('newAccountStatus').options){
         option.disabled=option.value===account.status;
@@ -1005,12 +1004,20 @@ async function openAccount(uid) {
             try{await reloadDecisionAccount(uid);if(generation===epoch)message(outcome?.nameCorrection?(outcome.decision==='approved'?'Approved teacher name updated.':'Name correction declined.'):outcome?.refreshOnly?'Application reloaded.':outcome?.decision==='approved'?(outcome.activationComplete?'Teacher approved. Classroom access is active.':'Qualifications approved. Check the current account access.'):outcome?.decision==='needs_changes'?'Changes requested. The teacher can read your feedback and resubmit.':outcome?.decision==='declined'?'Application declined. Your reason and audit record are saved.':'Qualification decision saved with its audit record.',false,view,uid);}
             catch(error){if(generation===epoch&&!outcome?.refreshOnly)message('Qualification decision saved with its audit record, but the view could not refresh. Refresh the saved review or account list before another decision.',false,view,uid,'refresh-needed');throw error;}
         },reviewSnapshot,{showNameCorrection:!applicationQueue});
-        if(!applicationQueue&&generation===epoch&&selected?.id===uid){const approved=host.dataset.applicationStatus==='approved'&&Number(selected.teacherVerifiedRevision)>0&&host.dataset.applicationRevision===String(selected.teacherVerifiedRevision);const context=text('section','',$('teacherQualificationReview'),'admin-account-review-context');text('strong',approved?'Qualifications approved':host.dataset.applicationStatus==='not_submitted'?'Teacher has not submitted an application':host.dataset.applicationStatus==='submitted'?'Application ready for review':'Qualification review needs attention',context);text('p',approved?(selected.status==='active'?'Account access is already active.':'Review the access decision below before enabling classroom tools.'):'Review qualifications in Teacher Applications before granting new classroom access.',context);const open=text('button',host.dataset.applicationStatus==='not_submitted'?'View submission status':'Open teacher application',context,'secondary');open.type='button';open.addEventListener('click',async ()=>{if(!(await canLeaveDetail()))return;applicationGroup=host.dataset.applicationStatus==='not_submitted'||host.dataset.applicationStatus==='draft'?'awaiting':host.dataset.applicationStatus==='needs_changes'?'revision':host.dataset.applicationStatus==='submitted'?'review':'reviewed';(await showAdminView('applications',false,uid));applicationQueue=true;task(async()=>{await accounts();await openAccount(uid);},'','Opening teacher application...');});const details=document.createElement('details');details.className='admin-legacy-qualification-review';const summary=text('summary','Application details and review tools',details);host.before(details);details.append(host);details.before(context);}
+        if(!applicationQueue&&generation===epoch&&selected?.id===uid){const approved=host.dataset.applicationStatus==='approved'&&host.dataset.emailVerified==='true'&&Number.isSafeInteger(selected.teacherVerifiedRevision)&&selected.teacherVerifiedRevision>0&&host.dataset.applicationRevision===String(selected.teacherVerifiedRevision);const context=text('section','',$('teacherQualificationReview'),'admin-account-review-context');text('strong',approved?'Qualifications approved':host.dataset.applicationStatus==='not_submitted'?'Teacher has not submitted an application':host.dataset.applicationStatus==='submitted'?'Application ready for review':'Qualification review needs attention',context);text('p',approved?(selected.status==='active'?'Account access is already active.':'Review the access decision below before enabling classroom tools.'):'Review qualifications in Teacher Applications before granting new classroom access.',context);const open=text('button',host.dataset.applicationStatus==='not_submitted'?'View submission status':'Open teacher application',context,'secondary');open.type='button';open.addEventListener('click',async ()=>{if(!(await canLeaveDetail()))return;applicationGroup=host.dataset.applicationStatus==='not_submitted'||host.dataset.applicationStatus==='draft'?'awaiting':host.dataset.applicationStatus==='needs_changes'?'revision':host.dataset.applicationStatus==='submitted'?'review':'reviewed';(await showAdminView('applications',false,uid));applicationQueue=true;task(async()=>{await accounts();await openAccount(uid);},'','Opening teacher application...');});const details=document.createElement('details');details.className='admin-legacy-qualification-review';const summary=text('summary','Application details and review tools',details);host.before(details);details.append(host);details.before(context);
+            context.dataset.approved=String(approved);
+            const emblem=document.createElementNS('http://www.w3.org/2000/svg','svg');
+            emblem.setAttribute('viewBox','0 0 24 24');
+            emblem.setAttribute('aria-hidden','true');
+            emblem.innerHTML=approved?'<path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 12l3 3 5-6"/>':'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>';
+            context.prepend(emblem);
+            styleAccountSummary(summary,'Application details','Applicant information, review status and proof of teaching.','M6 3h8l5 5v13H6z M14 3v6h5 M9 13h7 M9 17h5');
+        }
         if(applicationQueue&&generation===epoch&&selected?.id===uid){
             const next=host.querySelector('.qualification-approval-next');
             if(next){
-                const approved=host.dataset.applicationStatus==='approved'&&Number(selected.teacherVerifiedRevision)>0&&host.dataset.applicationRevision===String(selected.teacherVerifiedRevision);
-                const needsActivation=approved&&host.dataset.emailVerified==='true'&&selected.status==='pending';
+                const approved=host.dataset.applicationStatus==='approved'&&host.dataset.emailVerified==='true'&&Number.isSafeInteger(selected.teacherVerifiedRevision)&&selected.teacherVerifiedRevision>0&&host.dataset.applicationRevision===String(selected.teacherVerifiedRevision);
+                const needsActivation=approved&&selected.status==='pending';
                 const access=text('button',needsActivation?(applicationStage?'Activate classroom access':'Review and activate access'):approved&&selected.status==='inactive'?'Review account access':'View account details',next,'secondary admin-application-access-link');
                 access.type='button';
                 if(needsActivation)access.dataset.accessAction='activate';
@@ -1038,7 +1045,7 @@ async function openAccount(uid) {
                 }
             }
         }
-        const sidebar=host.querySelector('.qualification-information-side');
+        const sidebar=applicationQueue&&host.querySelector('.qualification-information-side');
         if(generation===epoch&&selected?.id===uid&&sidebar){
             const preview=text('section','',sidebar,'qualification-history-panel');
             const historyHeading=text('h4','Recent decisions',preview);
@@ -1459,6 +1466,7 @@ async function reloadDecisionAccount(uid){
 }
 $('checkAccountDecision').addEventListener('click',()=>{
     const accountUid=staleAccountUid||savedAccountUid||pendingAccountDecision?.uid;
+    const generation=epoch,actor=auth.currentUser;
     if(!accountUid)return;
     task(async()=>{
         if(staleAccountUid){
@@ -1468,6 +1476,7 @@ $('checkAccountDecision').addEventListener('click',()=>{
         if(savedAccountUid)return refreshSavedAccount(savedAccountUid);
         const pending=pendingAccountDecision;
         if(!await pending.check())return {state:'unconfirmed',message:'The decision is still unconfirmed. Your review is preserved. Check again when connected; do not submit another decision.'};
+        if(generation!==epoch||actor!==auth.currentUser||pending!==pendingAccountDecision)return;
         pendingAccountDecision=null;return refreshSavedAccount(pending.uid);
     },'','Checking the saved account decision…',accountUid);
 });
@@ -1485,8 +1494,8 @@ function setupAccountDeletion(account){
 }
 $('deleteAccountForm')?.addEventListener('submit',async event=>{
     event.preventDefault();
-    const account=selected,generation=epoch,feedback=$('deleteFeedback');
-    if(!account||busy||moderationConfirmationPending||pendingAccountDecision||savedAccountUid||staleAccountUid)return;
+    const account=selected,generation=epoch,actor=auth.currentUser,feedback=$('deleteFeedback');
+    if(!actor||!account||!['inactive','deleting'].includes(account.status)||busy||moderationConfirmationPending||pendingAccountDecision||savedAccountUid||staleAccountUid)return;
     const reason=$('deleteReason').value.trim(),confirmation=$('deleteConfirmation').value;
     if(reason.length<5||confirmation!=='DELETE'){feedback.textContent='Enter a reason of at least five characters and type DELETE.';return;}
     if(hasUnsavedDecision()){feedback.textContent='Finish or discard your other account changes first.';return;}
@@ -1494,12 +1503,13 @@ $('deleteAccountForm')?.addEventListener('submit',async event=>{
     moderationConfirmationPending=true;
     let confirmed;
     try{confirmed=await appConfirm('Permanently delete '+identity+'? This cannot be undone. Historical records will remain.',{title:'Delete account?',confirmLabel:'Delete permanently'});}
-    finally{moderationConfirmationPending=false;}
-    if(!confirmed||selected!==account||generation!==epoch||busy)return;
+    finally{if(generation===epoch)moderationConfirmationPending=false;}
+    if(!confirmed||auth.currentUser!==actor||selected!==account||generation!==epoch||busy)return;
     task(async()=>{
         feedback.textContent='Deleting account…';
         try{
             const {deleteInactiveAccount}=await import('./admin-delete-client.js');
+            if(generation!==epoch||auth.currentUser!==actor||selected!==account)return;
             await deleteInactiveAccount({uid:account.id,role:account.role,version:account.updatedAt?.toMillis?.()??account.createdAt?.toMillis?.()??0,reason,confirmation});
         }catch(error){
             if(generation===epoch&&selected===account)feedback.textContent=error.message;
@@ -1515,6 +1525,8 @@ $('deleteAccountForm')?.addEventListener('submit',async event=>{
 });
 $('moderationForm').addEventListener('submit',async event=>{
     event.preventDefault();if(busy||moderationConfirmationPending||!selected||pendingAccountDecision||savedAccountUid||staleAccountUid)return;
+    const actor=auth.currentUser,account=selected;
+    if(!actor)return;
     const values={uid:selected.id,expectedRole:selected.role,expectedStatus:selected.status,expectedVersion:selected.updatedAt?.toMillis?.()||selected.createdAt?.toMillis?.()||0,status:$('newAccountStatus').value,reason:$('moderationReason').value,identityVerified:$('teacherIdentityVerified').checked};
     try{moderationDetails(selected,values.status,values.reason,values.identityVerified);}catch(error){accessFeedback.textContent=error.message;accessFeedback.focus();return;}
     const applicant=$('accountName').textContent||selected.email||selected.id;
@@ -1535,8 +1547,8 @@ $('moderationForm').addEventListener('submit',async event=>{
         }
     }
     catch(error){if(generation===epoch){accessFeedback.textContent=error.message;accessFeedback.focus();}}
-    finally{moderationConfirmationPending=false;}
-    if(!confirmed||generation!==epoch||busy||selected?.id!==values.uid||pendingAccountDecision||savedAccountUid||staleAccountUid)return;
+    finally{if(generation===epoch)moderationConfirmationPending=false;}
+    if(!confirmed||generation!==epoch||auth.currentUser!==actor||selected!==account||busy||selected?.id!==values.uid||pendingAccountDecision||savedAccountUid||staleAccountUid)return;
     task(async()=>{
         try{await moderateAccount(values);}
         catch(error){
@@ -1550,6 +1562,7 @@ $('moderationForm').addEventListener('submit',async event=>{
     },'','Saving account access decision…',values.uid);
 });
 function clear(){
+    moderationConfirmationPending=false;
     stopApplicationQueue();
     showApplicationConnection();
     stopRecentWatch?.();stopRecentWatch=null;decisionTimeline=null;recentLive=null;decisionKey=null;
@@ -1561,6 +1574,7 @@ window.addEventListener('pagehide',clear);
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 window.addEventListener('online',()=>{if(adminRouteReady&&auth.currentUser)connectRecentDecisions(epoch);});
 onAuthStateChanged(auth,async user=>{
+    if(user!==auth.currentUser)return;
     stopOperations?.();
     if(user&&adminPage==='environment')stopOperations=mountOperations($('adminEnvironment'),user);
     adminRouteReady=false;clear();
@@ -1571,14 +1585,22 @@ onAuthStateChanged(auth,async user=>{
     if(applicationQueue&&Object.hasOwn(applicationGroupLabels,adminParameters.get('category')))applicationGroup=adminParameters.get('category');
     if(['all','teacher','student'].includes(adminParameters.get('role')))$('accountRole').value=adminParameters.get('role');
     if(['all','pending','active','inactive'].includes(adminParameters.get('status')))$('accountStatusFilter').value=adminParameters.get('status');
-    await showAdminView(initial);adminRouteReady=true;
+    const generation=epoch;
+    const current=()=>generation===epoch&&user===auth.currentUser;
+    await showAdminView(initial);
+    if(!current())return;
+    adminRouteReady=true;
     if(user)task(async()=>{
         if(!adminPage||['accounts','applications'].includes(initial))await accounts();
+        if(!current())return;
         if(!adminPage||['overview','records'].includes(initial))await overview();
+        if(!current())return;
         if(subscriptions)await subscriptions.refresh();
+        if(!current())return;
         const uid=adminParameters.get('account');
         if(uid&&['accounts','applications'].includes(initial)){
             await openAccount(uid);
+            if(!current())return;
             if(initial==='accounts'&&adminParameters.get('action')==='activate')revealAdminAccessForm(uid);
             if(initial==='accounts'&&adminParameters.get('action')==='history')revealAccountHistory(adminParameters.get('decision'));
         }

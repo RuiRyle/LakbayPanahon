@@ -47,7 +47,7 @@ function applicationSummary(id, application, profile, stage) {
 }
 function needsActivation(application, profile) {
     return profile?.status === 'pending' && application?.status === 'approved' && application.emailVerified === true &&
-        Number.isInteger(application.revision) && application.revision > 0 && application.revision === profile.teacherVerifiedRevision;
+        Number.isSafeInteger(application.revision) && application.revision > 0 && application.revision === profile.teacherVerifiedRevision;
 }
 const applicationStatuses={review:['submitted'],ready:['submitted'],email:['submitted'],revision:['needs_changes'],reviewed:['approved','declined']};
 function applicationQueueQuery(group,cursor){
@@ -125,7 +125,7 @@ export async function loadSubmittedTeacherApplications(cursor=null,group='pendin
             let a=forms.get(id),p=profiles.get(id);
             if(!a){const snap=await getDocFromServer(doc(db,'teacherApplications',id));s.check();a=snap.exists()?snap.data():null;}
             if(!p){const snap=await getDocFromServer(doc(db,'users',id));s.check();p=snap.exists()?snap.data():null;}
-            const stage=a?.status==='submitted'?'Qualifications awaiting review':a?.status==='approved'?(Number.isInteger(a.revision)&&a.revision>0&&a.revision===p?.teacherVerifiedRevision?'Approved qualifications - awaiting activation':'Approval needs recheck'):a?.status==='needs_changes'?'Changes requested':a?.status==='declined'?'Application declined':!a||a.status==='draft'?'Application not submitted':'Application status unavailable';
+            const stage=a?.status==='submitted'?'Qualifications awaiting review':a?.status==='approved'?(needsActivation(a,p)?'Approved qualifications - awaiting activation':'Approval needs recheck'):a?.status==='needs_changes'?'Changes requested':a?.status==='declined'?'Application declined':!a||a.status==='draft'?'Application not submitted':'Application status unavailable';
             return applicationSummary(id,a,p,stage);
         }));s.check();
         return{rows,hasNext:ids.length>25||submitted.size>25||pending.size>25,cursor:page.at(-1)||null};
@@ -259,7 +259,7 @@ export async function moderateAccount({uid,expectedStatus,expectedRole,expectedV
         const details=moderationDetails(current,status,reason,identityVerified);
         if(current.role==='teacher'&&status==='active'){
             const application=await tx.get(doc(db,'teacherApplications',uid));s.check();
-            if(!application.exists()||application.data().status!=='approved'||application.data().revision!==current.teacherVerifiedRevision)throw Error('Review and approve the submitted qualification application first. A checkbox alone cannot grant classroom access.');
+            if(!application.exists()||application.data().status!=='approved'||application.data().emailVerified!==true||!Number.isSafeInteger(current.teacherVerifiedRevision)||current.teacherVerifiedRevision<1||application.data().revision!==current.teacherVerifiedRevision)throw Error('Review and approve the submitted qualification application first. A checkbox alone cannot grant classroom access.');
         }
         tx.update(ref,{status:details.status,updatedAt:serverTimestamp(),moderatedAt:serverTimestamp(),moderatedBy:s.user.uid,moderationEventId:event.id});
         tx.set(event,{userId:uid,actorId:s.user.uid,previousStatus:current.status,...details,createdAt:serverTimestamp()});

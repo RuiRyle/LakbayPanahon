@@ -6,7 +6,10 @@ const {chapterReading} = require('./chapter-reading');
 const levels = ['easy', 'medium', 'hard'];
 const historyPath = a => 'serverAssessmentHistory/chapter:' + a.userId + ':' + a.challengeId;
 const key = q => JSON.stringify([q.chapterMission, q.topic]);
-const text = q => chapterReading(q.question).trim().toLowerCase().replace(/\s+/g, ' ');
+// Matching and trading games can use instructions alone.
+const text = q => typeof q.question === 'string'
+  ? chapterReading(q.question).trim().toLowerCase().replace(/\s+/g, ' ')
+  : '';
 
 async function planChapter(tx, a, missions, shared, random) {
   const scenarios = a.questions.filter(q => !['matching','tradeSimulation'].includes(q.gameType));

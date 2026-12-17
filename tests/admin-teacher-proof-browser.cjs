@@ -21,6 +21,12 @@ async function exercise(){
   await render();
   check(host.querySelector('.review-proof-guide').textContent.includes('Independent educators'),'independent proof guidance');
   check(!host.querySelector('button[data-decision=approved]').disabled,'valid proof blocked');
+  host.querySelector('button[data-decision=approved]').click();
+  const form=host.querySelector('.qualification-review-form');
+  check(!form.elements.affiliation.closest('label').hidden,'teaching role check hidden');
+  form.elements.identity.checked=true;
+  form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+  check(host.querySelector('.qualification-form-feedback').textContent.includes('teaching role')&&!form.elements.affiliation.checked,'identity alone must not verify teaching');
   host.querySelector('button[data-decision=needs_changes]').click();
   check(host.querySelector('.qualification-decision-effect').textContent.includes('one PDF'),'revision guidance');
  }

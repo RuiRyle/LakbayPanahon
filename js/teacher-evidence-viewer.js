@@ -4,6 +4,12 @@ import {readTeacherEvidence} from './teacher-application-client.js';
 import {teacherEvidenceType} from './teacher-application-policy.js';
 
 let dialog, url, image, download;
+let previewGeneration=0;
+
+export function closeTeacherEvidence() {
+    ++previewGeneration;
+    close();
+}
 
 function clearPreview() {
     if (url) URL.revokeObjectURL(url);
@@ -41,8 +47,10 @@ function createDialog() {
 }
 
 export async function showTeacherEvidence(uid, application) {
+    const request=++previewGeneration;
     const user = auth.currentUser;
     const data = await readTeacherEvidence(uid, application);
+    if(request!==previewGeneration)return;
     if (auth.currentUser !== user) throw Error('Your session changed.');
     if (!data || data.expired || data.unavailable) throw Error('This file is missing or expired. Ask for a new file if you still need it.');
     const type = teacherEvidenceType(data.mime);
@@ -67,5 +75,5 @@ export async function showTeacherEvidence(uid, application) {
     dialog.showModal();
 }
 
-window.addEventListener('pagehide', close);
-onAuthStateChanged(auth, close);
+window.addEventListener('pagehide', closeTeacherEvidence);
+onAuthStateChanged(auth, closeTeacherEvidence);
