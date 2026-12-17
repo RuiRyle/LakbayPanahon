@@ -16,15 +16,19 @@ export async function connectBayani(){
 export function createFirebaseBayaniClient({sdk,settings,user}) {
     const {getAI,GoogleAIBackend,getGenerativeModel,HarmCategory,HarmBlockThreshold}=sdk;
     const ai=getAI(app,{backend:new GoogleAIBackend()});
-    const model=getGenerativeModel(ai,{
+    // The verified preference may arrive after the chat connects. Resolve it
+    // at send time without rewriting the student's message or saved history.
+    const makeModel=instruction=>getGenerativeModel(ai,{
         model:settings.model,
-        systemInstruction:settings.systemInstruction,
+        systemInstruction:instruction,
         generationConfig:{maxOutputTokens:1024,temperature:.5},
         safetySettings:['HARM_CATEGORY_HARASSMENT','HARM_CATEGORY_HATE_SPEECH','HARM_CATEGORY_SEXUALLY_EXPLICIT','HARM_CATEGORY_DANGEROUS_CONTENT'].map(category=>({category:HarmCategory[category],threshold:HarmBlockThreshold.BLOCK_LOW_AND_ABOVE}))
     });
     const current=()=>{
         if(auth.currentUser!==user||auth.currentUser?.uid!==user.uid)throw Object.assign(Error('Your session changed. Please reconnect.'),{code:'bayani/unauthenticated'});
     };
+    const model=makeModel(settings.systemInstruction);
+    let filipinoModel;
     return {
         settings:{maxMessageCharacters:settings.maxMessageCharacters,welcomeMessage:typeof settings.welcomeMessage==='string'?settings.welcomeMessage:''},
         async send(message,history=[]) {
@@ -35,7 +39,10 @@ export function createFirebaseBayaniClient({sdk,settings,user}) {
                 if(entry?.role!==(index%2===0?'user':'model')||entry.parts.length!==1||typeof text!=='string'||!text.trim()||text.length>12000)throw Object.assign(Error('Invalid conversation.'),{code:'bayani/invalid-request'});
                 return {role:entry.role,parts:[{text}]};
             });
-            const chat=model.startChat({history:recent});
+            const filipino=globalThis.document?.documentElement?.lang==='fil';
+            if(filipino&&!filipinoModel) filipinoModel=makeModel(settings.systemInstruction+
+                '\nUse simple Filipino suitable for Grade 5 for replies, practice questions, options and explanations. Keep proper names, required JSON keys and answer letters unchanged.');
+            const chat=(filipino?filipinoModel:model).startChat({history:recent});
             const result=await chat.sendMessage(message.trim());
             current();
             const answer=result.response.text();

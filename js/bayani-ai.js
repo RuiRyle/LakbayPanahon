@@ -126,7 +126,15 @@ function saveCurrentChat(uid) {
 function chatFailure(error,connecting=false){
  return bayaniFailureMessage(error,{connecting,online:globalThis.navigator?.onLine});
 }
-function syncChatAppearance(){document.getElementById('bayaniEmpty').hidden=log.children.length>0;document.querySelector('.bayani-connection').dataset.state=busy?'thinking':client?'ready':retry.hidden?'connecting':'unavailable';log.setAttribute('aria-busy',String(busy));}
+function syncChatAppearance(){
+ const empty=document.getElementById('bayaniEmpty');
+ const starters=document.getElementById('bayaniStarters');
+ const hasMessages=log.children.length>0;
+ if(starters&&empty.hidden!==hasMessages)starters.open=!hasMessages;
+ empty.hidden=hasMessages;
+ document.querySelector('.bayani-connection').dataset.state=busy?'thinking':client?'ready':retry.hidden?'connecting':'unavailable';
+ log.setAttribute('aria-busy',String(busy));
+}
 function appendInlineText(target,text){
  const parts=text.split(/(\*\*[^*]+\*\*)/g);
  for(const part of parts){

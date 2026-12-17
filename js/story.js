@@ -1021,7 +1021,7 @@ function handleStoryClueHuntAnswer(scene, selectedAnswer, selectedButton) {
     completedClueHunts.add(scene.id);
     storyClueHuntChoices.querySelectorAll("button").forEach((button) => {
         button.disabled = true;
-        if (button.textContent === activity.correctAnswer) button.classList.add("correct");
+        if (button === selectedButton) button.classList.add("correct");
     });
     showStoryClueHuntFeedback(true, activity.correctTitle || "Strong historical thinking!", activity.correctExplanation);
     displayStoryDecision(scene);
@@ -1289,7 +1289,7 @@ function handleStoryDecision(
     buttons.forEach((button) => {
         button.disabled = true;
 
-        if (button.textContent.trim() === correctAnswer) {
+        if (button === selectedButton) {
             button.classList.add("correct");
         }
     });
@@ -1879,7 +1879,11 @@ if (continueStoryButton) {
 
 if (backToMissionButton) {
     backToMissionButton.addEventListener("click", () => {
-        navigatePage('mission.html?' + new URLSearchParams({chapter: chapterId || ''}));
+        const journal = params.get('fromJournal') === '1';
+        const practice = params.get('fromPractice') === '1' && reviewTopic;
+        navigatePage(journal ? 'my-journey.html?fromJournal=1#evidenceJournal'
+            : practice ? topicPracticeUrl()
+            : learningNavigation.classroomReturn || (chapterId ? 'mission.html?' + new URLSearchParams({chapter: chapterId}) : 'chapters.html'));
     });
 }
 

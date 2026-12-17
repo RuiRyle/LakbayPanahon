@@ -66,7 +66,7 @@ async function logoutFixture({failure = false, blockedStorage = false} = {}) {
     };
     Object.defineProperty(window, 'sessionStorage', {get() { if (blockedStorage) throw Error('blocked'); return storage; }});
     const context = vm.createContext({
-        auth, window, clearStudentSessionData,
+        auth, window, clearStudentSessionData,clearQuizRecovery(){},navigatePage:url=>window.location.replace(url),
         document:{addEventListener(kind, fn) { ready = fn; }, querySelectorAll() { return [button]; }},
         onAuthStateChanged(_, fn) { listener = fn; fn(auth.currentUser); },
         signOut() {
@@ -76,7 +76,7 @@ async function logoutFixture({failure = false, blockedStorage = false} = {}) {
                 auth.currentUser = null; listener(null); resolve();
             }; });
         },
-        alert(message) { events.push(['alert', message]); },
+        async appAlert(message) { events.push(['alert', message]); },
         console:{log() {}, error() {}}
     });
     vm.runInContext(source, context); ready();

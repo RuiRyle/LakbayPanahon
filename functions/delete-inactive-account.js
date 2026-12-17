@@ -41,7 +41,7 @@ function deleteInactiveAccountHandler({db,auth,HttpsError,timestamp}) {
                     if(record&&record.uid!==uid)fail('The student sign-in record does not match. Review this account first.');
                     const username=record?.username||user.username;
                     if(username){
-                        const key=createHash('sha256').update('student-username:'+username).digest('hex');
+                        const key=createHash('sha256').update('student-username:'+username.trim().toLowerCase()).digest('hex');
                         const index=db.doc('studentAccessUsernames/'+key);
                         if((await tx.get(index)).data()?.studentId===user.studentId)tx.delete(index);
                     }

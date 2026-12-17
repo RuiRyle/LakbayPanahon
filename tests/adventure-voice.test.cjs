@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../js/adventure-voice.js'),'utf8');
 function load(preferred='',blockedStorage=false){
     let voices=[];
-    const context={window:{speechSynthesis:{getVoices:()=>voices}},document:{querySelector:()=>null},localStorage:{getItem:()=>{if(blockedStorage)throw Error('blocked');return preferred;}},SpeechSynthesisUtterance:class{constructor(text){this.text=text;}}};
+    const context={window:{speechSynthesis:{getVoices:()=>voices}},document:{getElementById:()=>null,querySelector:()=>null},localStorage:{getItem:()=>{if(blockedStorage)throw Error('blocked');return preferred;}},SpeechSynthesisUtterance:class{constructor(text){this.text=text;}}};
     vm.runInNewContext(source,context);
     return {create:text=>context.window.LakbayNarrator.create(text),voices:list=>{voices=list;}};
 }

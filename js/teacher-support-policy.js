@@ -51,3 +51,26 @@ export function quizSupportLabel(signals){
  if(signals.ambiguous.size)return {state:'uncertain',label:'Evidence needs checking',reason:'Some quiz dates are missing, tied or ahead of the current time; a definite latest result cannot be selected.',next:'Check saved attempt dates before judging progress.'};
  return {state:'no-signal',label:'No current quiz review signal',reason:'The latest dated quiz results do not flag a topic. This does not establish mastery or recent attendance.',next:'Ask for an explanation or a new example to check understanding.'};
 }
+
+// A private prompt to check in, never a score or a permanent student label.
+export function studentCheckIn(missions,attempts,feedback,now=Date.now()){
+    const catalog=new Map(missions.map(m=>[m.id,m]));
+    const signals=quizEvidenceByMission(missions,attempts,now);
+    const requests=feedback.filter(row=>row.understanding==='needs-help'&&row.responseRevision===row.revision
+        &&Number.isInteger(row.revision)&&row.revision>0&&catalog.has(row.missionId)
+        &&catalog.get(row.missionId).chapterId===row.chapterId);
+    const recent=signals.attempts.filter(a=>a.completedAt?.toMillis?.()>=now-14*86400000);
+    const candidates=requests.map(row=>({missionId:row.missionId,priority:0,reason:'Asked for help',at:row.understandingAt?.toMillis?.()||0}));
+    for(const latest of signals.review){
+        if(latest.passed!==false||!recent.includes(latest))continue;
+        const same=recent.filter(a=>a.missionId===latest.missionId);
+        const repeated=same[1]?.passed===false&&same[1].completedAt.toMillis()!==same[2]?.completedAt?.toMillis?.();
+        candidates.push({missionId:latest.missionId,priority:repeated?1:2,
+            reason:repeated?'Last two tries below goal':'Last try below goal',at:latest.completedAt.toMillis()});
+    }
+    candidates.sort((a,b)=>a.priority-b.priority||b.at-a.at);
+    const first=candidates[0];
+    if(!first)return null;
+    return {...first,title:catalog.get(first.missionId).title||first.missionId,
+        additional:new Set(candidates.map(c=>c.missionId)).size-1};
+}

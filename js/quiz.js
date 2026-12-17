@@ -6,6 +6,15 @@ import { assessmentAction, assessmentState, checkAssessmentResult, forgetAssessm
 let securedQuiz = false,
   assessmentBusy = false;
 let quizExpedition = null;
+// Older assessment servers report only the most recently locked answer.
+function expeditionView(state, previous = null) {
+    const expedition = state.expedition;
+    if (!expedition || expedition.outcomes) return expedition || null;
+    const outcomes = {...previous?.outcomes};
+    const last = state.questions?.filter(q => Object.hasOwn(state.answers, q.id)).at(-1);
+    if (last && typeof expedition.lastCorrect === 'boolean') outcomes[last.id] = expedition.lastCorrect;
+    return {...expedition, outcomes};
+}
 let missionRewards = null;
 const expeditionPanel = document.getElementById('quizExpedition');
 const lifelineButton = document.getElementById('quizLifeline');
@@ -29,7 +38,7 @@ lifelineButton?.addEventListener('click', async () => {
         const state = await assessmentAction(securedIdentity(), {action:'lifeline', questionId:question.id});
         if (generation !== quizSessionGeneration) return;
         missionRewards = state.missionRewards ?? missionRewards;
-        quizExpedition = state.expedition;
+        quizExpedition = expeditionView(state, quizExpedition);
         const selected = studentAnswers[question.id];
         studentAnswers = {...state.answers};
         if (selected && !studentAnswers[question.id] && selected !== quizExpedition.lifeline?.option) {
@@ -74,7 +83,7 @@ async function syncSecuredAnswer(question, answer) {
     ...state.answers
   };
   missionRewards = state.missionRewards ?? missionRewards;
-  if (quizExpedition) quizExpedition = state.expedition;
+  if (quizExpedition) quizExpedition = expeditionView(state, quizExpedition);
   return state;
 }
 async function startSecuredFollowup() {
@@ -875,7 +884,7 @@ currentAttemptId = null;
         studentTabStorage.setItem(attemptKey, currentAttemptId);
         securedQuiz=issued.secured===true;
         missionRewards = securedQuiz ? issued.missionRewards || null : null;
-        quizExpedition=securedQuiz ? issued.expedition || null : null;
+        quizExpedition=securedQuiz ? expeditionView(issued) : null;
         const expeditionFeedback = document.getElementById('quizExpeditionFeedback');
         if (expeditionFeedback) {
             expeditionFeedback.textContent = '';
@@ -1479,18 +1488,29 @@ async function handleAdaptiveFollowupAction() {
     (await submitQuiz(true));
 }
 
-function displayMissionCheckpoints() {
+function displayMissionCheckpoints(confirmedAnswers) {
  if(!missionCheckpoints)return;
- missionCheckpoints.replaceChildren();missionCheckpoints.setAttribute('role','list');missionCheckpoints.setAttribute('aria-label','Mission Quiz questions. Answered does not mean correct.');
+ const previous = new Set([...missionCheckpoints.querySelectorAll('[data-outcome]')].map(item=>item.dataset.questionId));
+ missionCheckpoints.replaceChildren();missionCheckpoints.setAttribute('role','list');missionCheckpoints.setAttribute('aria-label','Mission Quiz questions');
  questions.forEach((question,index)=>{
-  const answered=Boolean(studentAnswers[question.id]),current=index===currentQuestionIndex;
+  const current=index===currentQuestionIndex;
+  const outcome=quizExpedition?.outcomes?.[question.id];
+  const graded=typeof outcome==='boolean';
+  const answered=Object.hasOwn(confirmedAnswers,question.id);
+  const label=graded ? (outcome?'Correct':'Incorrect') : answered?'Answered':current?'Current':'Unanswered';
   const flagged=flaggedQuestions.has(question.id);
   const checkpoint=document.createElement('div');checkpoint.className='mission-checkpoint'+(answered?' answered':'')+(current?' current':'');checkpoint.setAttribute('role','listitem');if(current)checkpoint.setAttribute('aria-current','step');
   checkpoint.classList.toggle('flagged',flagged);
-  checkpoint.setAttribute('aria-label','Question '+(index+1)+', '+(answered?'answered':'unanswered')+(current?', current':'')+(flagged?', marked for review':''));
+  if(graded){
+    checkpoint.dataset.questionId=question.id;
+    checkpoint.dataset.outcome=outcome?'correct':'incorrect';
+    if(!previous.has(question.id) && previous.size+1===Object.keys(quizExpedition.outcomes).length) checkpoint.classList.add('just-graded');
+  }
+  checkpoint.setAttribute('aria-label','Question '+(index+1)+', '+label+(current&&answered?', current':'')+(flagged?', marked for review':''));
   const dot=document.createElement('button');dot.className='mission-checkpoint-dot';dot.textContent=String(index+1);dot.type='button';dot.setAttribute('aria-label','Go to question '+(index+1));dot.disabled=!quizStarted||quizSubmitted||index>currentQuestionIndex;dot.addEventListener('click',()=>{if(!quizStarted||quizSubmitted||assessmentBusy||quizRecoveryCode||quizExpedition||index>currentQuestionIndex)return;currentQuestionIndex=index;displayQuestion();questionText.tabIndex=-1;questionText.focus({preventScroll:true});});
   const copy=document.createElement('span');copy.className='mission-checkpoint-label';copy.textContent='Question '+(index+1);
-  const state=document.createElement('small');state.className='checkpoint-state';state.textContent=(answered?'Answered':current?'Current':'Unanswered')+(flaggedQuestions.has(question.id)?' - Review Later':'');
+  if(quizExpedition)dot.setAttribute('aria-label','Question '+(index+1)+', '+label);
+  const state=document.createElement('small');state.className='checkpoint-state';state.textContent=label+(flagged?' - Review Later':'');
   checkpoint.append(dot,copy,state);missionCheckpoints.append(checkpoint);
   if (current) {
     requestAnimationFrame(()=>{
@@ -1805,10 +1825,8 @@ function displayQuestion() {
     if (focusProgress) focusProgress.textContent = questionProgress.textContent;
 
 
-    const answeredCount =
-        Object.keys(
-            studentAnswers
-        ).length;
+    const confirmedAnswers = quizExpedition ? assessmentState(securedIdentity())?.answers ?? {} : studentAnswers;
+    const answeredCount = Object.keys(confirmedAnswers).length;
 
 
     answeredProgress.textContent =
@@ -1828,7 +1846,7 @@ function displayQuestion() {
         `${progress}%`;
 
 
-    displayMissionCheckpoints();
+    displayMissionCheckpoints(confirmedAnswers);
     if (expeditionPanel) {
         expeditionPanel.hidden = !quizExpedition;
         document.getElementById('quizAnswerHelp').textContent = quizExpedition
@@ -3881,24 +3899,4 @@ if (reviewLessonLink) { reviewLessonLink.href = lessonReviewUrl(); reviewLessonL
 const quizFocusExit = document.getElementById('quizFocusExit');
 if (quizFocusExit) quizFocusExit.href = learningNavigation.classroomReturn ||
     (chapterId ? 'mission.html?' + new URLSearchParams({chapter:chapterId}) : 'chapters.html');
-const quizFullscreen = document.getElementById('quizFullscreen');
-const quizFullscreenDocument = (() => { try { return window.parent !== window && window.parent.location.origin === window.location.origin ? window.parent.document : document; } catch { return document; } })();
-if (quizFullscreen && quizFullscreenDocument.fullscreenEnabled && quizFullscreenDocument.documentElement.requestFullscreen) {
-    quizFullscreen.hidden = false;
-    const syncQuizFullscreen = () => { quizFullscreen.textContent = quizFullscreenDocument.fullscreenElement ? 'Exit full screen' : 'Full screen'; };
-    quizFullscreenDocument.addEventListener('fullscreenchange', syncQuizFullscreen);
-    window.addEventListener('pagehide', () => quizFullscreenDocument.removeEventListener('fullscreenchange', syncQuizFullscreen), {once:true});
-    syncQuizFullscreen();
-    quizFullscreen.addEventListener('click', async () => {
-        const status = document.getElementById('quizFullscreenStatus');
-        status.textContent = '';
-        try {
-            if (quizFullscreenDocument.fullscreenElement) await quizFullscreenDocument.exitFullscreen();
-            else await quizFullscreenDocument.documentElement.requestFullscreen();
-        } catch {
-            status.textContent = 'Full screen is unavailable. You can keep playing here.';
-        }
-    });
-}
-
 document.getElementById('flagQuestionButton')?.addEventListener('click',()=>{if(quizSubmitted||assessmentBusy||quizRecoveryCode||quizExpedition||!currentUser)return;const id=questions[currentQuestionIndex]?.id;if(!id)return;if(flaggedQuestions.has(id))flaggedQuestions.delete(id);else flaggedQuestions.add(id);displayQuestion();});

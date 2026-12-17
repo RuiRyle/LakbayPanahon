@@ -4,7 +4,21 @@ const {fixtureSource}=require('./fixtures/assessment-api-browser.cjs');
 const rawSource=name=>fs.readFileSync(path.join(root,'js',name),'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];/g,'').replace(/export /g,'');
 const source=name=>fixtureSource(name,rawSource(name),'records');
 let html=fs.readFileSync(path.join(root,'pages/chapter-challenge.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
+html=html.replace('</head>','<style>'+fs.readFileSync(path.join(root,'css/learning-view.css'),'utf8')+'</style></head>');
+const width=Number(process.argv.find(arg=>arg.startsWith('--width='))?.split('=')[1]);
+if(width){
+ const links=fs.readFileSync(path.join(root,'pages/chapter-challenge.html'),'utf8').match(/<link\b[^>]*>/gi);
+ const css=links.map(link=>link.match(/href="\.\.\/(css\/[a-z-]+\.css)/)?.[1]).filter(Boolean)
+    .map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n');
+ html=html.replace('</head>',()=>'<style>'+css+'</style></head>');
+}
+const adaptiveText=require('../functions/chapter-reading').chapterReading("The legend says blue means water. Blue separates Manila's island and Cebu City's island. What can you conclude?");
 const script=`
+const setLanguage=(()=>{
+${require('./student-interface-source.cjs')}
+return applyStudentInterface;})();
+${require('./fixtures/learning-header.cjs')}
+
 globalThis.fixtureSecureChapter=${process.argv.includes('--secured')};
 const appConfirm=async message=>window.confirm(message),appAlert=async message=>window.alert(message);
 const auth={currentUser:{uid:'test'}},db={},records=new Map();
@@ -44,6 +58,7 @@ async function assessmentAction(identity,input){
    lockCalls++;
    if(lockCalls===1)throw Error('Connection interrupted');
    const correct=input.questionId==='q1';
+   if(correct) battleState.questions=challengeQuestions.map((q,i)=>i===1?{...q,question:${JSON.stringify(adaptiveText)}}:q);
    battleState.answers[input.questionId]=input.answer;
    battleState.chapterHearts={remaining:correct?5:4,lastCorrect:correct,exhausted:false};
    return battleState;
@@ -62,6 +77,7 @@ ${source('explorer-art.js')}
 ${source('chapter-keepsake.js')}
 ${source('chapter-artwork.js')}
 ${source('assessment-motion.js')}
+${source('challenge-reading.js')}
 ${source('chapter-challenge.js').replace(/window\.location\.href\s*=/g, 'fixtureNavigation =')}
 const tick=()=>new Promise(resolve=>setTimeout(resolve,40)),check=(value,message)=>{if(!value)throw Error(message);};
 async function answerAll(correct){
@@ -99,16 +115,24 @@ async function answerAll(correct){
  }
 }
 (async()=>{
+ await checkLearningHeader(check);
  await tick();check(!beginChallengeButton.disabled,'Challenge did not unlock');if(globalThis.fixtureSecureChapter)check(challengeQuestions.every(q=>!('correctAnswer' in q)&&!('matchingPairs' in q)&&!('requiredQuantity' in q)),'Issued chapter questions leaked grading keys');
  const marks=new Set(),names=new Set();
+ setLanguage('fil');
  for(const id of ['era1-prologue',...Array.from({length:15},(_,i)=>'chapter-'+(i+1))]){
    showGuardian(id,{title:'Chapter topic'},{description:'Read each clue.'});
+   await Promise.resolve();
+   check(challengeChapterTitle.textContent!==chapterGuardians.get(id)[0]&&document.getElementById('guardianPrompt').textContent!==chapterGuardians.get(id)[1],'Untranslated guardian '+id);
+   check(document.getElementById('guardianChapter').textContent.includes('Huling hamon'),'Guardian stage');
+   if(${Boolean(width)}) check(challengeChapterTitle.scrollWidth<=challengeChapterTitle.clientWidth+2,'Guardian title overflow '+id);
    const mark=document.getElementById('guardianMark');
    check(mark.getTotalLength()>0 && chapterArtworkFor(id),'Missing guardian artwork for '+id);
    marks.add(mark.getAttribute('d'));names.add(challengeChapterTitle.textContent);
    check(!challengeDescription.closest('details').hidden && challengeDescription.textContent==='Read each clue.','Challenge rules missing');
  }
  check(marks.size===16 && names.size===16,'Guardian titles or symbols repeated');
+ setLanguage('en');
+ check(challengeChapterTitle.textContent===chapterGuardians.get('chapter-15')[0],'English guardian restore');
  showGuardian('unknown',currentChapter,activeChallenge);
  check(challengeChapterTitle.textContent===activeChallenge.title,'Unknown chapter lost its original title');
  fixtureLoadFailure=true;await loadChapterChallenge();
@@ -122,17 +146,32 @@ async function answerAll(correct){
  check(!challengeStarted && chapterHearts?.remaining===5 && restartChapterButton.hidden,'An old draft affected a fresh server attempt');
  startChallenge();
  const broken=()=>document.querySelectorAll('.guardian-ring .broken').length;
+ setLanguage('fil');await tick();
+ check(document.getElementById('chapterHeartCount').textContent==='5 sa 5 puso','Initial hearts');
+ check(document.querySelector('.arena-goal').textContent.includes('0 sa 3'),'Filipino shield count');
  check(document.querySelectorAll('.guardian-ring circle').length===3,'Incorrect shield target');
  document.querySelector('.challenge-option[data-answer=A]').click();
  await submitCurrentAnswer();
  check(!broken() && currentQuestionIndex===0 && !document.getElementById('submitChallengeAnswer').disabled,'Failed request changed shield or blocked retry');
  await Promise.all([submitCurrentAnswer(),submitCurrentAnswer()]);
+ check(document.getElementById('chapterChallengeQuiz').textContent.includes(${JSON.stringify(adaptiveText)}),'Adapted question was not displayed');
+ if(${Boolean(width)}){
+   const prompt=document.getElementById('challengeQuestionText');
+   const box=prompt.getBoundingClientRect();
+   check(box.width>0 && box.left>=0 && box.right<=innerWidth+1 && prompt.scrollWidth<=prompt.clientWidth+1 && prompt.scrollHeight<=prompt.clientHeight+1,'Question clipped at '+innerWidth);
+   check(document.querySelectorAll('.challenge-option').length===4,'Missing choices');
+ }
  check(lockCalls===2 && broken()===1 && chapterHearts.remaining===5,'Correct response did not remove exactly one segment');
+ await tick();
+ check(document.querySelector('.arena-goal').textContent.includes('1 sa 3'),'Updated Filipino shield');
  document.querySelector('.challenge-option[data-answer=A]').click();
  await submitCurrentAnswer();
  check(broken()===1 && document.querySelectorAll('.chapter-heart-tokens .spent').length===1,'Wrong response changed the shield or wrong number of hearts');
  await loadChapterChallenge();
  check(broken()===1 && currentQuestionIndex===2 && chapterHearts.remaining===4,'Reload lost confirmed shield or heart state');
+ await tick();
+ check(document.getElementById('chapterHeartCount').textContent==='4 sa 5 puso','Hearts after resume');
+ setLanguage('en');
  battleState.answers={q1:'A',q2:'B',q3:{}};battleState.chapterHearts={remaining:5,lastCorrect:true,exhausted:false};
  await loadChapterChallenge();
  check(broken()===3 && currentQuestionIndex===3 && !document.getElementById('chapterChallengeResult'),'Breaking the shield ended the attempt early');
@@ -145,6 +184,9 @@ async function answerAll(correct){
  };
  await loadChapterChallenge();
  check(document.querySelector('.stand-title').textContent.includes('2 questions left'),'Unanswered questions were counted as misses');
+ setLanguage('fil');
+ check(document.querySelector('.stand-title').textContent.includes('May 2 tanong pa'),'Filipino unplayed questions');
+ setLanguage('en');
  check(document.querySelectorAll('.retry-meter span').length===6 && document.querySelectorAll('.retry-meter .reached').length===1,'Goal did not use full round length');
  check(document.querySelectorAll('.challenge-review-item').length===6 && document.querySelector('.challenge-review-item').classList.contains('incorrect'),'Review includes unseen questions or does not prioritize missed answers');
  battleState={secured:true,answers:{},chapterHearts:{remaining:5,exhausted:false,lastCorrect:null}};
@@ -155,7 +197,14 @@ async function answerAll(correct){
  const skipIntro=document.getElementById('skipChapterIntro');
  let starts=0;
  document.addEventListener('lakbay:chapter-challenge-started',()=>starts++);
+ showGuardian('chapter-14',currentChapter,activeChallenge);
+ setLanguage('fil');
  beginChallengeButton.click();
+ await Promise.resolve();
+ check(document.getElementById('encounterName').textContent==='Tagapag-ingat ng Ating mga Kuwento'&&skipIntro.textContent.includes('Laktawan ang panimula'),'Filipino countdown');
+ setLanguage('en');
+ check(document.getElementById('encounterName').textContent===chapterGuardians.get('chapter-14')[0],'Countdown language restore');
+ showGuardian('unknown',currentChapter,activeChallenge);
  check(introDialog.open && !challengeStarted && introDialog.querySelector('strong').textContent==='3','Countdown did not start at three');
  document.getElementById('cancelChapterIntro').click();
  check(!introDialog.open && !beginChallengeButton.disabled && !starts,'Back started an attempt');
@@ -182,7 +231,11 @@ async function answerAll(correct){
  beginChallengeButton.click();
  check(!introDialog.open && challengeStarted,'Reduced motion did not bypass the intro');
  document.body.classList.remove('lakbay-reduce-motion');
+ setLanguage('fil');
  await answerAll(false);
+ await tick();
+ check(document.querySelector('.challenge-review-disclosure summary').textContent.includes('Balikan ang mga sagot'),'Filipino review');
+ setLanguage('en');
  check(!!document.getElementById('chapterChallengeResult')&&!records.has('studentChapterProgress/test_c1'),'Failure incorrectly completed chapter');
  check(restartChapterButton.hidden,'Duplicate restart control on result');
  check(document.querySelector('.challenge-review-disclosure summary').textContent.includes('to revisit'),'Missed answers have no review cue');
@@ -215,6 +268,10 @@ async function answerAll(correct){
  check(records.get('studentChapterProgress/test_c1')?.completed,'Chapter was not saved');
  check(records.has('studentBadges/test_b1')&&validatedChapterReward.newlyEarned,'Badge was not saved/displayed');
  check(victories===1 && document.querySelector('[data-victory=earned] .victory-prize .chapter-badge-medallion'),'First confirmed victory did not reveal the earned badge');
+ setLanguage('fil');
+ check(document.querySelector('.victory-scene').textContent.includes('Natapos mo ang kabanata!'),'Filipino victory title');
+ check(document.querySelector('.chapter-badge-museum-link').textContent.includes('Tingnan ang tsapa'),'Filipino badge action');
+ setLanguage('en');
  check(document.querySelectorAll('.victory-fragment').length===2 && document.querySelector('.chapter-badge-museum-link'),'Missing guardian transition or Museum action');
  check(records.get('users/test').xp===50,'Chapter unexpectedly changed mission XP');
  check(document.getElementById('chapterChallengeResult').textContent.includes('Chapter Complete'),'Success result missing');
@@ -248,5 +305,5 @@ async function answerAll(correct){
 `;
 html=html.replace('</body>','<output id="result">RUNNING</output><script type="module">'+script+'</script></body>');
 const file=path.join(temp,'chapter.html');fs.writeFileSync(file,html);
-const result=spawnSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--user-data-dir='+path.join(temp,'browser'),'--dump-dom','--virtual-time-budget=15000','file:///'+file.replaceAll('\\','/')+'?chapter=c1'],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024,windowsHide:true});
+const result=spawnSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless',...(width?['--window-size='+width+',900']:[]),'--disable-gpu','--no-first-run','--no-default-browser-check','--user-data-dir='+path.join(temp,'browser'),'--dump-dom','--virtual-time-budget=15000','file:///'+file.replaceAll('\\','/')+'?chapter=c1'],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024,windowsHide:true});
 if(result.error)throw result.error;const match=result.stdout.match(/<output id="result">([^<]+)<\/output>/);console.log(match?.[1]||'FAIL: browser returned no result');process.exitCode=match?.[1].startsWith('PASS:')?0:1;

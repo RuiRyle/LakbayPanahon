@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(require.resolve('../js/auth-guard.js'), 'utf8')
-    .replace(/import[\s\S]*?from\s+"[^"]+";/g, '');
+    .replace(/export /g,'').replace(/import[\s\S]*?from\s+"[^"]+";/g, '');
 const activeStudent = {role: 'student', status: 'active'};
 const deferred = () => {
     let resolve, reject;
@@ -32,7 +32,7 @@ function fixture({role = 'student', user = {uid: 'student',emailVerified:true}, 
         append: dialog => dialogs.push(dialog)
     };
     const context = vm.createContext({window, URL, auth, db: {},
-        document: {body, querySelectorAll: () => roots, createElement: () => {
+        mountMaintenanceControl:()=>()=>{},maintenanceActive:async()=>false,watchMaintenance:fn=>{state.maintenance=fn;return()=>{};},findStudentClass:async()=>({active:true,classId:"class"}),syncStudentProfileOwner(){},document: {body,documentElement:{},addEventListener(){},querySelector:()=>null, querySelectorAll: () => roots, createElement: () => {
             const callbacks = new Map();
             const elements = {h1: {}, p: {}};
             const button = {addEventListener: (name, callback) => callbacks.set('button:' + name, callback), click: () => callbacks.get('button:click')()};
@@ -41,7 +41,7 @@ function fixture({role = 'student', user = {uid: 'student',emailVerified:true}, 
                 cancel: event => callbacks.get('cancel')(event),
                 showModal() { this.open = true; }, close() { this.open = false; }};
         }},
-        console: {error: (...args) => errors.push(args)},
+        console: {warn(){}, error: (...args) => errors.push(args)},
         mountStudentProfile: profile => mounts.push(profile),
         onAuthStateChanged: (_, callback) => { listener = callback; },
         signOut: async () => {
@@ -56,10 +56,11 @@ function fixture({role = 'student', user = {uid: 'student',emailVerified:true}, 
         getDoc: () => { throw Error('Cache-capable profile read used by the guard'); },
         getDocFromServer: async reference => {
             reads.push(reference);
+            if(reference.collection==='teacherApplications' && state.applicationGate)await state.applicationGate.promise;
             const {profile, readError, readGate} = state;
             if (readGate) await readGate.promise;
             if (readError) throw readError;
-            return snapshot(reference.collection==='teacherApplications'?{status:'approved',revision:1}:profile);
+            return snapshot(reference.collection==='teacherApplications'?{status:'approved',revision:1,emailVerified:true}:profile);
         }
     });
     vm.runInContext(source, context);
@@ -69,7 +70,17 @@ function fixture({role = 'student', user = {uid: 'student',emailVerified:true}, 
         notify: staleUser => listener(staleUser),
         event: (name, persisted = true) => handlers.get(name)({persisted})};
 }
-const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+const flush = async () => { await new Promise(setImmediate); };
+test('maintenance locks a teacher page even if approval returns before sign-out finishes',async()=>{
+    const f=fixture({role:'teacher',topLevel:true});
+    f.state.profile={role:'teacher',status:'active',teacherVerifiedRevision:1};
+    f.state.applicationGate=deferred();f.state.signOutGate=deferred();
+    const checking=f.check();await flush();
+    f.state.maintenance(true);f.state.applicationGate.resolve();await checking;
+    assertLocked(f);assert.equal(f.state.signedOut,1);
+    f.state.signOutGate.resolve();await flush();
+    assert.deepEqual(f.redirects,['login.html?reason=maintenance']);
+});
 function assertLocked(f) {
     assert.equal(f.authenticated(), false);
     assert.ok(f.roots.every(root => root.inert));
@@ -347,13 +358,13 @@ test('teacher verification errors stay locked and retryable without signing out'
 });
 
 for (const status of ['pending', 'inactive', 'rejected', undefined]) {
-    test(`teacher ${status} is sent to the qualification application`, async () => {
+    test(`teacher ${status} is restricted based on account status`, async () => {
         const f = fixture({role: 'teacher', topLevel: true});
         f.state.profile = {role: 'teacher', status};
         await f.check();
         assertLocked(f);
-        assert.deepEqual(f.redirects,['teacher-application.html']);
-        assert.equal(f.state.signedOut, 0);
+        assert.deepEqual(f.redirects,[status==='pending'?'teacher-application.html':'login.html']);
+        assert.equal(f.state.signedOut, status==='pending'?0:1);
     });
 }
 

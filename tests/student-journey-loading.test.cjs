@@ -35,7 +35,7 @@ test('older dashboard loads cannot replace fresh results or errors',async()=>{
 test('home journey and review panel reuse one catalog and progress load',async()=>{
  const panel={textContent:''},reload={disabled:false,addEventListener(){}},reads=new Map(),cached=[];let topicsRendered=0;
  const context=vm.createContext({instructionalSnapshot:(name,load)=>{cached.push(name);return load();},auth:{currentUser:{uid:'student'}},db:{},console:{warn(){}},
- document:{getElementById:id=>id==='studentReviewTopics'?panel:id==='reloadStudentReview'?reload:{}},
+ document:{getElementById:id=>id==='studentReviewTopics'?panel:id==='reloadStudentReview'?reload:id==='homeExpeditionArt'?null:{}},
  collection:(_,name)=>({name}),where:()=>({}),query:ref=>ref,
  doc:()=>({}),getDocFromServer:async()=>({exists:()=>true,data:()=>({})}),
  getDocs:async ref=>{reads.set(ref.name,(reads.get(ref.name)||0)+1);return{docs:[]};},

@@ -3,6 +3,10 @@ const root=path.join(__dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'
 const source="function createChapterBadgeArtwork(){return document.createElement('span');} function closeMuseumExhibit(){} function openMuseumExhibit(){} function createDiscoveryPinControl(){return document.createElement('span');} function studentLoadMessage(e,fallback){return fallback;}\n"+fs.readFileSync(path.join(root,'js/achievements.js'),'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];/g,'');
 let html=fs.readFileSync(path.join(root,'pages/achievements.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
 const script=`
+const setLanguage=(()=>{
+${require("./student-interface-source.cjs")}
+return applyStudentInterface;})();
+
 window.matchMedia=()=>({matches:true});
 const auth={currentUser:{uid:'student'}},db={};let listener,mode='partial',gate=null,reads=0,artifactReads=0;
 const collection=(_,name)=>({name}),doc=(_,name,id)=>({name,id}),where=(field,op,value)=>({field,value}),query=(ref,...filters)=>({...ref,filters});
@@ -18,6 +22,9 @@ const tick=()=>new Promise(r=>setTimeout(r,30)),check=(ok,message)=>{if(!ok)thro
  check(badgeCollection.children.length===1&&achievementEmpty.hidden,'Partial catalog lost available badges');
  check(achievementStatus.textContent.includes('Some earned')&&!retryAchievements.hidden,'Partial catalog lacks recovery');
  check(!badgeCollection.querySelector('img,svg,script')&&badgeCollection.textContent.includes('<img src=x>'),'Badge text interpreted as markup');
+ setLanguage('fil');await tick();
+ check(document.title==='Mga Nakamit | LakbayPanahon'&&document.documentElement.lang==='fil','Filipino achievements');
+ setLanguage('en');
  mode='complete';retryAchievements.click();await tick();check(badgeCollection.children.length===2&&retryAchievements.hidden&&achievementLoading.hidden,'Retry did not restore details');
  mode='detailError';await loadAchievements(auth.currentUser);check(badgeCollection.children.length===1&&earnedBadgeCount.textContent==='2','Detail outage discarded successful cards');
  mode='missing';await loadAchievements(auth.currentUser);check(!achievementEmpty.hidden===false&&achievementStatus.textContent.includes('earned badges are saved'),'Missing catalog claimed no earned badges');

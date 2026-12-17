@@ -8,7 +8,7 @@ test('account changes during reading stop the download before collecting another
 
 function controller(read) {
  const user={uid:'student',email:'student@example.com'},auth={currentUser:user},status={textContent:''},button={addEventListener(_,fn){this.click=fn;}};let downloads=0;const lifecycle={};
- const context=vm.createContext({auth,db:{},collectLearningData:ctx.collectLearningData,Date,Set,Promise,Blob,setTimeout,clearTimeout,
+ const context=vm.createContext({auth,db:{},LearningDataExportError:vm.runInContext("LearningDataExportError",ctx),collectLearningData:ctx.collectLearningData,Date,Set,Promise,Blob,setTimeout,clearTimeout,
   onAuthStateChanged(_,fn){fn();},window:{addEventListener(name,fn){lifecycle[name]=fn;}},URL:{createObjectURL(){return 'blob:local';},revokeObjectURL(){}},
   document:{getElementById:id=>id==='downloadLearningData'?button:status,createElement:()=>({click(){downloads++;},remove(){}}),body:{append(){}}},
   doc:(_,name,uid)=>({name,uid}),getDocFromServer:read|| (async({name,uid})=>({id:uid,exists:()=>name==='users',data:()=>({role:'student',status:'active'})})),

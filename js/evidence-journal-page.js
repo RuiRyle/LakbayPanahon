@@ -86,7 +86,15 @@ function renderEvidenceJournal(){
     journalHost.dataset.view=journalView;
     if(browseTools)browseTools.hidden=journalEntries.length===0;
     const selected=journalFilter.value,search=(journalSearch?.value||'').trim().toLocaleLowerCase();
-    const entries=journalEntries.filter(e=>(!selected||e.missionId===selected)&&(!chapterFilter?.value||e.chapterId===chapterFilter.value)&&(!search||[e.title,e.missionTitle,e.chapterTitle,e.discovery].join(' ').toLocaleLowerCase().includes(search)));
+    const filters=document.getElementById('journalFilters');
+    if(filters){
+        filters.hidden=!selected&&!chapterFilter?.value&&journalFilter.options.length<=2&&chapterFilter.options.length<=2;
+        filters.querySelector('summary').textContent=selected||chapterFilter.value?'Filters on':'Filter clues';
+    }
+    // Search both the saved titles and the labels currently shown in the filters.
+    const visibleTitles=filter=>new Map(Array.from(filter?.options||[],option=>[option.value,option.textContent]));
+    const missions=search&&visibleTitles(journalFilter), chapters=search&&visibleTitles(chapterFilter);
+    const entries=journalEntries.filter(e=>(!selected||e.missionId===selected)&&(!chapterFilter?.value||e.chapterId===chapterFilter.value)&&(!search||[e.title,e.missionTitle,e.chapterTitle,e.discovery,missions.get(e.missionId),chapters.get(e.chapterId)].join(' ').toLocaleLowerCase().includes(search)));
     if(clearFilters)clearFilters.hidden=(!search&&!selected&&!chapterFilter?.value)||(journalLoadState==='ready'&&entries.length===0);
     const filteredStatus=document.getElementById('journalFilterStatus');
     if(filteredStatus)filteredStatus.textContent=journalEntries.length
@@ -113,10 +121,10 @@ function renderEvidenceJournal(){
             const steps = journalText('ol', '');
             const saveStep = journalText('li', '');
             saveStep.append('Select ', journalText('strong', 'Save Opened Clues'), '. Your clue will appear here.');
-            steps.append(journalText('li', 'Open the geography lesson and select a clue.'), saveStep);
-            const start = journalText('a','Open geography lesson');
+            steps.append(journalText('li', 'Open a clue as you read a story.'), saveStep);
+            const start = journalText('a','Find a lesson');
             start.className = 'primary-button';
-            start.href = 'story.html?chapter=era1-prologue&mission=prologue-mission1';
+            start.href = '#learningPathTitle';
             guide.append(journalText('h3', 'Save your first clue'), steps, start);
 
             const example = journalText('div','');

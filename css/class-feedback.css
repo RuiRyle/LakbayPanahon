@@ -44,3 +44,103 @@ body[data-role="student"].lakbay-theme .my-class-content .class-reply-indicator{
 @media(max-width:650px){.review-stage-list,.teacher-review-stages{grid-template-columns:1fr;gap:10px}.review-stage-list li,.teacher-review-stages li{flex-direction:row;justify-content:space-between;gap:16px}.review-stage-list span,.teacher-review-stages span{max-width:58%;text-align:right}}
 .teacher-review-intervention{margin:18px 0;padding:18px;border:1px solid #436477;border-radius:14px;background:#10283d}.teacher-review-intervention h4{margin:0 0 16px;color:#ecd18d}.teacher-review-intervention dl{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,4fr);gap:12px 20px;margin:0}.teacher-review-intervention dt{font-weight:700;color:#e4cd95}.teacher-review-intervention dd{margin:0;line-height:1.7;overflow-wrap:anywhere}@media(max-width:700px){.teacher-review-intervention dl{grid-template-columns:1fr;gap:8px}.teacher-review-intervention dd{margin-bottom:12px}}
 .teacher-review-next-step{padding:12px 16px;border-left:3px solid #d7ba70;background:#183449;border-radius:0 10px 10px 0;line-height:1.7}.teacher-review-intervention summary{font-weight:700;color:#ecd18d;cursor:var(--lakbay-cursor-hand, pointer);line-height:1.7}.teacher-review-intervention[open] summary{margin-bottom:16px}.teacher-review-intervention summary:focus-visible{outline:2px solid #ecd18d;outline-offset:5px;border-radius:4px}
+
+/* Mission feedback and its student response stay together. */
+#studentClasses .feedback-response:not([hidden]) {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding-top: 1rem;
+    border-top: 1px solid #87bebe55;
+    display: grid;
+    gap: .65rem;
+}
+#studentClasses .feedback-response-options { display:flex; flex-wrap:wrap; gap:.65rem }
+#studentClasses .feedback-response-options button {
+    min-height:44px;
+    padding:.65rem 1rem;
+    white-space:normal;
+    border-radius:14px;
+    border:1px solid currentColor;
+    text-decoration:none;
+}
+#studentClasses .feedback-response-options button[aria-pressed=true] {
+    background:#a6ebd3;
+    color:#103537;
+    font-weight:800;
+}
+#studentClasses .feedback-response-options button[data-response=needs-help][aria-pressed=true] {background:#ffe09a;color:#382b16}
+#studentClasses .feedback-response-options button[aria-pressed=true]::before {content:"✓ ";font-weight:bold}
+#studentClasses .feedback-response-note {margin:0;line-height:1.5}
+#teacher-main .teacher-feedback-requests {
+    grid-column:1/-1;
+    margin-block:1rem;
+    padding:1rem 1.25rem;
+    border:1px solid #78afac70;
+    border-radius:18px;
+    background:rgba(53,144,140,.08);
+}
+#teacher-main .teacher-feedback-requests summary {cursor:pointer;font-weight:800;line-height:1.5;padding-block:.5rem}
+#teacher-main .teacher-feedback-requests[open] summary {margin-bottom:.75rem}
+#teacher-main .teacher-feedback-requests article {display:grid;gap:.65rem;justify-items:start;overflow-wrap:anywhere;margin-top:.8rem}
+#teacher-main .feedback-response-badge {
+    display:block;
+    width:fit-content;
+    max-width:100%;
+    padding:.4rem .75rem;
+    margin-block:.5rem;
+    border-radius:12px;
+    background:#203e52;
+    color:#d6e6f3;
+    font-weight:700;
+    line-height:1.5;
+}
+#teacher-main .feedback-response-badge[data-response=understood] {background:#153f39;color:#baf3da}
+#teacher-main .feedback-response-badge[data-response=needs-help] {background:#493821;color:#ffe1a3}
+@media(max-width:540px){#studentClasses .feedback-response-options button {width:100%}}
+
+/* Private classroom recognition */
+.recognition-giver,.recognition-options,.recognition-giver label {display:grid;gap:12px;min-width:0}
+.recognition-giver {padding:clamp(14px,2vw,24px)}
+.recognition-options {grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
+#teacher-main .recognition-options button,.recognition-award {
+    display:flex;gap:14px;align-items:center;text-align:left;white-space:normal;
+    padding:16px;background:linear-gradient(115deg,#1f454b,#102a3d 75%);
+    border:1px solid #547781;border-radius:17px;color:#ecf5f8;
+    line-height:1.45;box-shadow:none;overflow-wrap:anywhere;
+}
+#teacher-main .recognition-options button>span+span {display:grid;gap:5px;min-width:0}
+#teacher-main .recognition-options button strong,.recognition-award h4 {font-size:1.02rem;color:#ffe1a1;margin:0}
+#teacher-main .recognition-options button span span,.recognition-award p {font-size:.9rem;color:#d0e3eb;font-weight:500;margin:0}
+#teacher-main .recognition-options button small {color:#b3ebd5;white-space:pre-wrap}
+#teacher-main .recognition-options button:disabled:has(small:not(:empty)){opacity:1;cursor:default}
+#teacher-main .recognition-options button:is(:hover:not(:disabled),[aria-pressed=true]),.recognition-award:focus {
+    border-color:#ffda86;background:linear-gradient(115deg,#275856,#14364a);box-shadow:inset 0 0 0 1px #ffda86;
+}
+#teacher-main .recognition-options button[aria-pressed=true] small::after {content:"✓ Selected";color:#ffdf9b}
+.recognition-giver textarea {width:100%;resize:vertical;min-height:80px}
+.recognition-giver>button {justify-self:start}
+.recognition-giver [hidden],.recognition-awards[hidden] {display:none!important}
+.recognition-medal {
+    display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;
+    background:radial-gradient(circle at 30% 15%,#fff4bb,#efb957 78%);
+    color:#193449;border:2px solid #ffdf98;box-shadow:inset 0 0 0 3px #70461347,0 0 0 4px #edc97722;
+}
+.recognition-medal[data-badge=curiosity]{background:linear-gradient(135deg,#e3fff4,#71c7af)}
+.recognition-medal[data-badge=effort]{background:linear-gradient(135deg,#e8f6ff,#8ec8ef)}
+.recognition-medal[data-badge=explanation]{background:linear-gradient(135deg,#fff0d5,#ed9e7a)}
+.recognition-medal svg {width:27px;height:27px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.recognition-awards {margin:14px 0;display:grid;gap:12px}
+.recognition-awards h3 {margin:0}
+.recognition-award>div {min-width:0;flex:1;display:grid;gap:5px}
+.recognition-award time,.recognition-teacher {color:#bed6df;font-size:.85rem}
+.recognition-award blockquote {margin:5px 0;border-left:2px solid #e8c37a;padding-left:12px;white-space:pre-wrap}
+@media(max-width:620px){
+    .recognition-award {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
+    .recognition-award button {grid-column:1/-1;min-height:44px}
+    .recognition-medal {width:42px;height:42px}
+}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) .recognition-medal {transition:transform .2s ease}
+    body:not(.lakbay-reduce-motion) .recognition-options [aria-pressed=true] .recognition-medal {transform:rotate(-8deg) scale(1.06)}
+}
+@media(forced-colors:active){.recognition-options [aria-pressed=true]{outline:2px solid Highlight}}

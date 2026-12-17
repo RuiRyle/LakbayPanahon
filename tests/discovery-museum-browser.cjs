@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url'),{runFixture}=require('./student-missing-features-browser.cjs');
 const out=fs.mkdtempSync(path.join(os.tmpdir(),'lakbay-museum-layout-'));
 const source=file=>fs.readFileSync('js/'+file,'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];/g,'').replace(/export /g,'');
-async function main(){const onboarding=process.argv.includes('--onboarding');for(const width of onboarding?[390]:[1440,768,390])for(const modal of onboarding?['empty','badge','unowned']: [false,true]){
+async function main(){const onboarding=process.argv.includes('--onboarding');for(const width of onboarding?[390]:[1440,768,390])for(const modal of onboarding?['empty','badge','unowned','search']: [false,true]){
  const original=fs.readFileSync('pages/achievements.html','utf8'),names=[...original.matchAll(/href=["']\.\.\/css\/([^"']+)["']/g)].map(m=>m[1]);let html=original.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
  const css=names.map(n=>fs.readFileSync('css/'+n,'utf8').replace(/@import[^;]+;/g,'')).join('\n');
  const script=`
@@ -10,7 +10,7 @@ async function main(){const onboarding=process.argv.includes('--onboarding');for
  const auth={currentUser:{uid:'owner'}},db={};let authListener;
  const onAuthStateChanged=(_,fn)=>{authListener=fn;queueMicrotask(()=>fn(auth.currentUser));};
  const collection=(_,name)=>({name}),where=(field,op,value)=>({field,value}),query=(ref,...filters)=>({...ref,filters}),doc=(_,name,id)=>({name,id});
- const getDocs=async ref=>({forEach:fn=>(${modal==='empty'}?[]:ref.name==='studentBadges'?['badge']:['one','chapter4-mission2-artifact','three']).forEach(id=>fn({data:()=>({userId:'owner',[ref.name==='studentBadges'?'badgeId':'artifactId']:id,chapterId:'chapter-1',missionId:'mission-2',earnedAt:{toDate:()=>new Date('2026-10-30T04:00:00Z')}})}))});
+ const getDocs=async ref=>({forEach:fn=>(${modal==='empty'}?[]:ref.name==='studentBadges'?['badge']:['one','chapter4-mission2-artifact','three',...(${modal==='search'}?['four','five','six']:[])]).forEach(id=>fn({data:()=>({userId:'owner',[ref.name==='studentBadges'?'badgeId':'artifactId']:id,chapterId:'chapter-1',missionId:'mission-2',earnedAt:{toDate:()=>new Date('2026-10-30T04:00:00Z')}})}))});
  const getDoc=async ref=>({exists:()=>true,data:()=>({status:'active',learningImage:'prologue-island-map.svg',name:ref.id==='one'?'Trade and Livelihood Token':ref.id==='two'?'Community Traditions and Shared Responsibilities':'Boatbuilding Discovery',icon:ref.id==='one'?'ðŸº':'â›µ',description:ref.id==='two'?'Remember the different ways people worked together and shared knowledge in early communities.':'A keepsake of the ideas and evidence explored in your history mission.',learningDetails:{represents:'A learning token from your mission.',lessonConnection:'People exchanged goods and ideas. Evidence helps us investigate those connections. '.repeat(8),reflectionQuestion:'Which clue helps you explain this discovery?',collectibleNote:'A learning symbol, not an original historical object.'}})});
  window.matchMedia=()=>({matches:true});
  ${source('student-status.js')}
@@ -29,6 +29,19 @@ ${source('achievements.js')}
   check(document.querySelector('#artifactEmpty img')&&document.querySelector('#artifactEmpty a').getAttribute('href')==='story.html?chapter=era1-prologue&mission=prologue-mission1','First artifact preview needs art and an earn route');
   check(getComputedStyle(document.querySelector('.museum-gallery-tools')).display==='none'&&document.querySelectorAll('#artifactEmpty a').length===1,'The empty gallery should present one starter action');
   result.textContent='PASS: first Museum keepsake preview and lesson route';return;
+ }
+ if (${modal==='search'}) {
+  const search=document.querySelector('#artifacts input[type=search]');
+  const find=value=>{search.value=value;search.dispatchEvent(new Event('input'));};
+  find(' MANUNGGUL ');
+  const visible=()=>[...document.querySelectorAll('#artifactGrid article')].filter(card=>getComputedStyle(card).display!=='none');
+  check(visible().length===1&&visible()[0].textContent.includes('Manunggul'),'Filter by title');
+  find('NoSuchArtifact');
+  check(!visible().length&&document.querySelector('.museum-search [role=status]').textContent.includes('No matches'),'No search match');
+  document.querySelector('.museum-search button').click();
+  check(visible().length===6&&document.activeElement===search,'Clear search');
+  check(document.documentElement.scrollWidth<=innerWidth+1,'Search overflow');
+  result.textContent='PASS: artifact search, no results, clear and focus';return;
  }
  if (${modal==='badge'}) {
   check(!document.getElementById('badges').hidden&&document.activeElement.matches('.achievement-badge-card.museum-requested-reward'),'Earned badge route must select and focus the badge');

@@ -1127,3 +1127,54 @@ body.admin-workspace[data-admin-page="applications"] #adminDirectory #adminAccou
     #admin-main #adminAccountDetail .review-profile .review-with-account {grid-template-columns:minmax(0,1fr)}
     #admin-main #adminAccountDetail .review-with-account .review-account-button {grid-column:1;grid-row:auto;width:100%;margin-top:14px}
 }
+
+/* Teacher applications: distinguish the claimed category from reviewer checks. */
+#adminAccountDetail .qualification-documents-panel .review-proof {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin: 14px 0 10px;
+}
+#adminAccountDetail .review-proof strong {
+    order: -1;
+    color: #ffe0a0;
+    font-size: 1.08rem;
+    line-height: 1.4;
+}
+#adminAccountDetail .review-proof span {
+    padding: 4px 10px;
+    font-size: .82rem;
+    font-weight: 650;
+    color: #c2d9e6;
+    border: 1px solid #527182;
+    border-radius: 20px;
+}
+#adminAccountDetail .review-proof[data-state="available"] span {
+    color: #aaf0dc;
+    background: #143f42;
+    border-color: #467a72;
+}
+#adminAccountDetail .review-proof[data-state="missing"] span {
+    color: #ffceaf;
+    border-color: #996854;
+}
+#admin-main #adminAccountDetail .review-profile .qualification-document-row {
+    background: linear-gradient(115deg,#173c45,#0b2437);
+    border: 1px solid #446979;
+    border-radius: 14px;
+    min-width: 0;
+}
+#adminAccountDetail .review-proof-guide {
+    margin-top: 16px;
+    line-height: 1.5;
+    font-size: .95rem;
+    color: #c7dce6;
+    overflow-wrap: anywhere;
+}
+#adminAccountDetail .review-proof-guide strong {color: #f2f7fa}
+#adminAccountDetail .review-proof-guide ul {margin: 7px 0 0; padding-left: 1.2em; list-style: disc}
+#adminAccountDetail .review-proof-guide li + li {margin-top: 6px}
+#adminAccountDetail .review-proof-guide li::marker {color: #80d6c1}
+#adminAccountDetail .qualification-documents-panel .qualification-source-link {display:inline-block; margin-top:12px; color:#ffda93}

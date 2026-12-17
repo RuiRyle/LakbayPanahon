@@ -294,3 +294,441 @@ body.explorer-profile-page.lakbay-theme[data-role="student"] .profile-rewards-li
     background: #193b43;
     font-weight: 700;
 }
+
+/* Student identity and private profile */
+body.explorer-profile-page #student-main .profile-identity-card {border-radius:22px}
+body.explorer-profile-page #student-main .profile-identity-banner {padding:10px 24px;background:linear-gradient(100deg,#173a43,#132c41)}
+body.explorer-profile-page #student-main .profile-identity-body {padding:clamp(22px,3vw,38px)}
+body.explorer-profile-page #student-main .profile-identity-copy {min-width:0;overflow-wrap:anywhere}
+#profileBanner .profile-identity-copy>.explorer-earned-title {color:#ffdc95;font-weight:750}
+#profileBanner .profile-identity-copy>.profile-equipped-frame {font-size:.84rem;color:#c9e1e6}
+#profileBanner .profile-banner-progress {margin-top:12px;max-width:26rem}
+#profileBanner #profileLevelProgressLabel {font-size:.9rem;line-height:1.45;margin:0;color:#f2fafb}
+#profileBanner .profile-level-track {height:10px;border:1px solid #5b8188;background:#0c2336;border-radius:12px}
+#profileBanner #profileLevelProgressFill {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#62cead,#fdde92)}
+#profileBanner .profile-edit-button {display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:#142f41;min-height:46px;border-radius:13px;background:linear-gradient(120deg,#ffe2a1,#efc170)}
+#profileStatsStatus:empty {display:none}
+.profile-showcase {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.profile-showcase-card {display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:clamp(18px,2vw,28px);background:linear-gradient(135deg,#1b404a,#112c40 80%);border:1px solid #53777b;border-radius:20px;min-width:0;scroll-margin-top:100px}
+#student-main .profile-showcase-card h2 {display:flex;align-items:center;gap:12px;font:500 clamp(1.35rem,2.2vw,1.8rem)/1.24 Georgia,serif;margin:0 0 3px;color:#f5f2e9}
+.profile-showcase-card h2 .interface-icon {flex:none;color:#ffda94}
+#student-main .profile-showcase-card :is(select,button,a) {display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;max-width:100%;border-radius:13px;padding:10px 15px;color:#ffe1a1;background:#183949;border:1px solid #617e80;white-space:normal;text-decoration:none;font-weight:700;line-height:1.4}
+#student-main .profile-showcase-card select {display:block;width:100%;background:#0c2537;color:#eff7fa;font:inherit;cursor:pointer}
+#student-main .profile-showcase-card label {margin-bottom:-7px;font-weight:700;color:#d5e6ea}
+#student-main .profile-showcase-card p {margin:0;color:#c5dce4;line-height:1.5;font-size:.95rem}
+#student-main #profileTitleHint {margin-top:-7px;font-size:.83rem}
+#student-main #profileRewardToggle,#profileRecognition>a {margin-top:auto}
+#profileRewardToggle::after,#profileAccount>summary::after {content:'';height:8px;width:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-3px 4px 0}
+#profileRewardToggle[aria-expanded=true]::after,#profileAccount[open]>summary::after {transform:rotate(225deg);margin-top:6px}
+#student-main .profile-showcase-card :is(button,a):hover {background:#265355;border-color:#eac782}
+/* Teacher recognition */
+#student-main #profileRecognition {
+    background:radial-gradient(ellipse at 98% 0,#a37d3730,transparent 56%),linear-gradient(140deg,#193c48,#10283b);
+    border-color:#787654;gap:18px;
+}
+#profileAwardList {
+    flex:1;min-width:0;max-height:22rem;overflow:auto;scrollbar-color:#799e9d transparent;
+    display:grid;grid-template-columns:minmax(0,1fr);align-content:center;overflow-wrap:anywhere;
+    color:#d1e1e6;line-height:1.5;text-align:center;text-wrap:balance;
+}
+#profileAwardList:has(strong):not(:has(.recognition-award)) {
+    padding:18px 14px;gap:6px;border-radius:16px;border:1px solid #547073;
+    background:radial-gradient(ellipse at 50% 20%,#c9a45c21,transparent 62%),#0e2839;
+}
+#profileAwardList:has(strong):not(:has(.recognition-award))::before {
+    content:"";width:64px;height:64px;justify-self:center;margin:6px 0 12px;
+    background:url('../assets/brand/lakbay-sun.svg') center/68% no-repeat,linear-gradient(150deg,#365757,#142d40);
+    border:2px solid #f0c271;border-radius:50%;box-shadow:inset 0 0 0 4px #152e3a,0 0 0 5px #edc97722,0 0 0 11px #edc9770d,0 5px 15px #071c2f99;
+}
+#profileAwardList strong {color:#ffe0a0;font-size:1.08rem;line-height:1.35}
+#profileAwardList .recognition-awards {margin:0;min-width:0;gap:10px}
+#profileAwardList:has(.recognition-award) {align-content:start;text-wrap:wrap;text-align:left}
+#student-main #profileAwardList .recognition-teacher {display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline;font-size:.9rem}
+#profileAwardList .recognition-teacher span:last-child {font-weight:700;color:#a1ebd4}
+#profileAwardList .recognition-award {
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:12px 16px;padding:18px;
+    background:radial-gradient(ellipse at top left,#edbb5919,transparent 65%),#0e283a;border-color:#526e73;
+}
+#profileAwardList .recognition-medal {margin:4px 0}
+#profileAwardList .recognition-award h4 {font-size:1.14rem;line-height:1.3}
+#profileAwardList blockquote {padding:9px 12px;background:#1a3b48;border-radius:0 10px 10px 0;color:#effaf8;font-size:1rem}
+#profileAwardList .recognition-award time {font-size:.84rem;color:#b5ced8}
+#profileAwardList [role=status]:empty {display:none}
+#student-main #profileAwardList button {grid-column:1/-1;justify-self:stretch;background:#204747;border-color:#63938a;color:#bdffe9}
+#student-main #profileAwardList button:hover {background:#285659}
+#student-main #profileRecognition>a {min-height:54px;background:#173d47;border-color:#548483;color:#baf4e4}
+#student-main #profileRecognition>a:hover {background:#20515a;border-color:#8fd7c1}
+@media(max-width:600px){
+    #profileAwardList .recognition-award {padding:14px;gap:12px}
+    #profileAwardList .recognition-award>div {display:contents}
+    #profileAwardList .recognition-award h4 {align-self:center}
+    #profileAwardList .recognition-award :is(p,blockquote,time,[role=status]) {grid-column:1/-1;margin:0}
+}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #profileRecognition>a svg {transition:transform .2s ease}
+    body:not(.lakbay-reduce-motion) #profileRecognition>a:hover svg {transform:translateX(4px)}
+    body:not(.lakbay-reduce-motion) #profileAwardList:has(strong)::before {animation:profile-medal-in .45s ease-out}
+}
+#profileAccount,#levelRewardsCollection,#discoveryWall {scroll-margin-top:100px}
+#student-main #profileAccount {padding:0;border-radius:18px;background:#122f41;border:1px solid #496b79}
+#profileAccount summary {display:flex;gap:12px;align-items:center;list-style:none;cursor:pointer;padding:20px;color:#ffdfa0;font-weight:750}
+#profileAccount summary::-webkit-details-marker {display:none}
+#profileAccount summary::after {margin-left:auto!important}
+#profileAccount .profile-details-groups {padding:0 18px 18px}
+#profileAccount dd {overflow-wrap:anywhere}
+#student-main #levelRewardsCollection[hidden],#profileAccount [hidden],#refreshDiscoveryWall[hidden],.explorer-profile-page .student-profile-fields[hidden] {display:none!important}
+#student-main #discoveryWall {border-radius:20px;background:linear-gradient(120deg,#183846,#11293c)}
+#student-main #discoveryWallEntries {gap:14px}
+#student-main .discovery-wall-card {border-radius:16px;border-color:#547572}
+@media(max-width:850px){
+    .profile-showcase {grid-template-columns:1fr}
+}
+@media(max-width:600px){
+    #profileBanner .profile-identity-actions {grid-column:1/-1;width:100%;justify-self:stretch}
+    #profileBanner .profile-edit-button {display:flex;width:100%;justify-content:center;box-sizing:border-box}
+    #profileBanner .profile-banner-progress {margin-inline:auto}
+    #profileAccount .profile-details-groups {grid-template-columns:1fr;padding:0 12px 12px}
+}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #profileLevelProgressFill {transition:width .55s ease-out}
+    body:not(.lakbay-reduce-motion) .profile-showcase-card :is(a,button) {transition:background .18s,border-color .18s}
+}
+
+/* Explorer banner */
+#profileBanner {
+    background:radial-gradient(ellipse at 9% 52%,#28706466,transparent 36%),
+        linear-gradient(90deg,#0c2536 4%,#102d3ef7 35%,#112b3ac9 57%,#09203833 100%),
+        var(--profile-cover,url('../assets/atlas/profile-history-journey.jpg')) center 56% / cover;
+    border-color:#988860;border-radius:22px;
+}
+#profileBanner .profile-identity-banner {
+    padding:22px clamp(22px,3vw,36px) 0;background:none;border:0;
+    color:#ffdc95;font-size:.8rem;letter-spacing:.13em;font-weight:800;
+}
+#profileBanner .profile-identity-banner::after {
+    display:block;content:"";height:1px;width:7rem;background:linear-gradient(90deg,#edca81aa,transparent);
+}
+#profileBanner .profile-identity-body {padding-top:18px;min-height:0;gap:clamp(20px,2.3vw,30px)}
+#profileBanner .profile-identity-body::before {content:none}
+#profileBanner .profile-page-avatar {justify-self:center;filter:drop-shadow(0 5px 12px #03192999)}
+#profileBanner .profile-name-block {min-width:0}
+#profileBanner #profilePageName {margin:0;color:#fff7e5;font-size:clamp(1.85rem,3vw,2.8rem);line-height:1.14;overflow-wrap:anywhere;text-shadow:0 2px 8px #051b2b66}
+#profileBanner .profile-rank {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px}
+#profileBanner .profile-identity-level {margin:0;font-size:.95rem;background:#102837;color:#ffdf99;line-height:1.5}
+#profileBanner #profileExplorerTitle {margin:0;padding:0;border:0;background:none;color:#abead7;font-size:1rem;line-height:1.35}
+#profileBanner #profileEquippedFrame {margin:7px 0 0;padding:0;background:none;border:0;color:#c2d9df;font-size:.85rem;line-height:1.45}
+#profileBanner .profile-banner-progress {margin:16px 0 0}
+#profileBanner .profile-level-track {margin-top:7px;height:12px;box-shadow:inset 0 2px 4px #05182780}
+#profileBanner #profileLevelProgressFill {box-shadow:0 0 10px #78eec74d}
+#profileBanner .profile-edit-button {gap:9px;box-shadow:0 3px 0 #a77534,0 5px 16px #091d3080;font-size:1rem}
+#profileBanner .profile-edit-button:hover {background:#ffe3a6}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #profileBanner .profile-edit-button {transition:transform .18s ease,background-color .18s ease}
+    body:not(.lakbay-reduce-motion) #profileBanner .profile-edit-button:hover {transform:translateY(-2px)}
+}
+@media(max-width:850px){
+    #profileBanner {background-image:linear-gradient(145deg,#0b2637f5,#123849d9 58%,#081f32aa),var(--profile-cover,url('../assets/atlas/profile-history-journey.jpg'));background-size:cover}
+    #profileBanner .profile-identity-body {grid-template-columns:80px minmax(0,1fr);gap:14px 18px;padding:18px 20px 24px}
+    #profileBanner .profile-page-avatar {width:74px;height:74px}
+    #profileBanner .profile-identity-copy {display:contents}
+    #profileBanner #profilePageName {font-size:clamp(1.4rem,5vw,2rem)}
+    #profileBanner .profile-banner-progress,#profileBanner .profile-identity-actions,#profileBanner #profileEquippedFrame {grid-column:1/-1;max-width:none;width:100%;margin:0}
+    #profileBanner .profile-edit-button {width:100%;box-sizing:border-box}
+    #profileBanner .profile-identity-banner {padding:18px 20px 0;letter-spacing:.08em;font-size:.76rem}
+    #profileBanner .profile-identity-banner::after {flex:1}
+}
+
+/* Student progress medals */
+#profileLearningStats .profile-section-heading {margin:0 0 14px;display:flex;align-items:center;gap:16px}
+#profileLearningStats .profile-section-heading::after {content:"";height:1px;flex:1;background:linear-gradient(90deg,#b39861aa,transparent)}
+#profileLearningStats #profileLearningTitle {font:600 clamp(1.35rem,2vw,1.65rem)/1.25 Georgia,serif;color:#fff4dc;margin:0}
+#student-main #profileLearningStats .profile-learning-stats {grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.2vw,16px)}
+#student-main #profileLearningStats .profile-learning-stat {
+    --tone:255 211 121;
+    position:relative;isolation:isolate;overflow:hidden;align-items:center;
+    gap:clamp(12px,1.3vw,20px);padding:clamp(16px,1.6vw,24px);border-radius:18px;
+    border:1px solid rgb(var(--tone) / .38);
+    background:radial-gradient(ellipse at top left,rgb(var(--tone) / .14),transparent 78%),linear-gradient(120deg,#183849,#10283b);
+    box-shadow:inset 0 1px #ffffff12,0 6px 14px #03132440;
+}
+#student-main #profileLearningStats .profile-learning-stat:nth-child(2) {--tone:255 164 119}
+#student-main #profileLearningStats .profile-learning-stat:nth-child(3) {--tone:128 228 202}
+#profileLearningStats .profile-learning-stat::after {
+    content:"";position:absolute;right:-52px;bottom:-78px;width:140px;height:140px;border-radius:50%;
+    border:1px solid rgb(var(--tone) / .13);box-shadow:0 0 0 12px rgb(var(--tone) / .04),0 0 0 26px rgb(var(--tone) / .03);z-index:-1;
+}
+#student-main #profileLearningStats .profile-stat-icon {
+    width:56px;height:56px;border-radius:50%;color:rgb(var(--tone));border:1px solid currentColor;
+    background:linear-gradient(145deg,rgb(var(--tone) / .22),transparent 85%),#0d2434;
+    box-shadow:inset 0 0 0 4px #0b2330,0 0 0 3px rgb(var(--tone) / .12),0 5px 10px #05192580;
+}
+#profileLearningStats svg {width:54%;height:54%;filter:drop-shadow(0 2px 2px #051a2c99)}
+#profileLearningStats .profile-learning-stat>div {display:flex;flex-direction:column;gap:5px}
+#student-main #profileLearningStats .profile-stat-label {font-size:1rem;letter-spacing:0;line-height:1.3;color:#e7f2f5;overflow-wrap:anywhere}
+#student-main #profileLearningStats .profile-learning-stat strong {
+    margin:0;font-size:clamp(1.7rem,2.4vw,2.1rem);font-variant-numeric:tabular-nums;color:rgb(var(--tone));line-height:1.15;overflow-wrap:anywhere;
+}
+#profileLearningStats .profile-learning-stat strong small {font-size:.92rem;font-weight:600;color:#c8dce1}
+@media(max-width:960px){
+    #student-main #profileLearningStats .profile-learning-stat {
+        display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;
+        justify-items:center;align-items:start;text-align:center;padding:18px 6px 14px;gap:12px
+    }
+    #student-main #profileLearningStats .profile-learning-stat>div {width:100%;grid-column:1;align-self:start}
+    #student-main #profileLearningStats .profile-stat-icon {grid-column:1;justify-self:center}
+    #student-main #profileLearningStats .profile-stat-icon {width:44px;height:44px}
+    #student-main #profileLearningStats .profile-stat-label {font-size:clamp(.82rem,2.5vw,1rem)}
+    #student-main #profileLearningStats .profile-learning-stat strong {order:-1;font-size:clamp(1.35rem,4vw,1.8rem)}
+    #profileLearningStats .profile-learning-stat strong small {font-size:.81rem;margin-left:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #profileLearningStats .profile-stat-icon {animation:profile-medal-in .45s ease-out backwards}
+    body:not(.lakbay-reduce-motion) #profileLearningStats article:nth-child(2) .profile-stat-icon {animation-delay:.09s}
+    body:not(.lakbay-reduce-motion) #profileLearningStats article:nth-child(3) .profile-stat-icon {animation-delay:.18s}
+}
+@keyframes profile-medal-in {from{transform:translateY(5px) scale(.78) rotate(-12deg);opacity:0}}
+
+/* Personal appearance controls */
+#student-main #myAppearance {
+    background:radial-gradient(ellipse at 94% 0,#36685966,transparent 54%),linear-gradient(140deg,#183c49,#10283b);
+    gap:18px;
+}
+#myAppearance svg {width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#myAppearance #editProfileButton,#myAppearance #profileRewardToggle {
+    justify-content:flex-start;gap:14px;text-align:left;padding:12px 16px;
+    font-family:inherit;font-size:1rem;font-weight:700;line-height:1.35;letter-spacing:normal;cursor:pointer;
+}
+#student-main #myAppearance #editProfileButton {
+    background:linear-gradient(110deg,#215855,#183948);border:1px solid #558982;
+    color:#f2fcf9;padding:14px 18px;text-shadow:none;box-shadow:inset 0 1px #ffffff10;
+}
+#myAppearance .appearance-portrait {
+    display:grid;place-items:center;position:relative;flex:none;width:52px;height:52px;
+    background:#102e3e;border-radius:50%;font-size:1.7rem;line-height:1;border:2px solid #edcd8b;
+}
+#myAppearance .appearance-portrait img {width:100%;height:100%;object-fit:cover;border-radius:50%}
+#myAppearance #editProfileButton svg {margin-left:auto;color:#ffdf9c}
+#myAppearance .appearance-title {display:grid;gap:8px}
+#student-main #myAppearance label {margin:0;color:#e5f0f2;font-size:1rem}
+#myAppearance .appearance-select {position:relative;display:flex;align-items:center;color:#ffdc92}
+#myAppearance .appearance-select svg {position:absolute;left:15px;pointer-events:none;z-index:1}
+#myAppearance .appearance-select::after {content:"";position:absolute;right:19px;width:8px;height:8px;border:solid #b1e2d7;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);pointer-events:none}
+#student-main #myAppearance select {
+    appearance:none;color-scheme:dark;padding:12px 42px 12px 47px;
+    color:#fff0c9;background:#0b2436;border-color:#547781;font-size:1rem;font-weight:650;min-height:50px;
+}
+#student-main #myAppearance #profileTitleHint {color:#b9d1da;font-size:.88rem;line-height:1.45}
+#student-main #myAppearance #profileRewardToggle {background:#243d43;color:#ffe0a1;border-color:#897956;min-height:54px}
+#myAppearance #profileRewardToggle::after {margin-left:auto;flex:none}
+#student-main #myAppearance :is(#editProfileButton,#profileRewardToggle,select):is(:hover,:focus-visible),
+#student-main #myAppearance #profileRewardToggle[aria-expanded=true] {border-color:#ffda8f;background-color:#20464e;box-shadow:inset 0 0 0 1px #ffda8f33}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #myAppearance .appearance-portrait,
+    body:not(.lakbay-reduce-motion) #myAppearance #profileRewardToggle::after {transition:transform .2s ease}
+    body:not(.lakbay-reduce-motion) #myAppearance #editProfileButton:hover .appearance-portrait {transform:scale(1.06)}
+}
+
+/* Discovery wall */
+#student-main #discoveryWall {
+    margin:0;padding:clamp(18px,2vw,28px);border-radius:20px;border:1px solid #527783;
+    background:radial-gradient(ellipse at top right,#25575488,transparent 58%),linear-gradient(145deg,#173a4b,#10293d);
+}
+#discoveryWall .discovery-wall-heading {align-items:center;flex-flow:row wrap;gap:10px;margin:0 0 9px}
+#discoveryWall #discoveryWallTitle {display:flex;align-items:center;gap:12px;font:500 clamp(1.35rem,2.2vw,1.8rem)/1.24 Georgia,serif;color:#fff4e1;margin:0}
+#discoveryWall svg[aria-hidden=true]:not(.explorer-object-art) {flex:none;color:#ffda92}
+#discoveryWall #discoveryWallPinCount {margin:0;border:1px solid #609587;border-radius:24px;color:#bcf5de;background:#133e43;font-size:.9rem;font-weight:700;padding:4px 13px}
+#discoveryWall :is(#discoveryWallPinCount,#discoveryWallStatus,.discovery-pin-status,#discoveryWallEntries):empty {display:none}
+#discoveryWall .wall-hint,#discoveryWall #discoveryWallStatus {margin:0;color:#c8dfe6;line-height:1.55;font-size:.97rem}
+#student-main #discoveryWall #discoveryWallStatus:not(:empty) {
+    margin-top:18px;padding:22px 15px;border-radius:16px;text-align:center;text-wrap:balance;
+    border:1px dashed #648b88;background:#0f293b;color:#edf6f3;
+}
+#discoveryWall:has(#discoveryWallEntries:empty) #discoveryWallStatus::before {
+    content:"";display:block;width:48px;height:48px;margin:0 auto 12px;
+    background:url('../assets/brand/lakbay-sun.svg') center/68% no-repeat,#25424b;border-radius:50%;border:1px solid #d3b375;
+}
+#student-main #discoveryWallEntries {grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));margin:18px 0 0}
+#discoveryWall .discovery-wall-card {
+    --accent:#ffda92;display:flex;flex-direction:column;padding:16px;gap:10px;overflow-wrap:anywhere;
+    background:#102a3d;border:1px solid #55737c;box-shadow:0 5px 15px #081a2933;
+}
+#discoveryWall .discovery-wall-card[data-kind=journal] {--accent:#91ead4}
+#discoveryWall .discovery-wall-card::before,#discoveryWall .discovery-wall-card::after {content:none}
+#discoveryWall .wall-art {
+    display:grid;place-items:center;overflow:hidden;height:130px;border-radius:12px;
+    background:radial-gradient(ellipse at center,#695b374f,transparent 78%),#0a2031;
+}
+#discoveryWall [data-kind=journal] .wall-art {background:radial-gradient(ellipse,#29584e,#0a2031)}
+#discoveryWall .wall-art :is(svg,.discovery-wall-authored-icon) {height:116px;width:100%;margin:0;background:none;object-fit:contain}
+#discoveryWall .wall-art img {max-height:116px;object-fit:contain}
+#discoveryWall .discovery-wall-card>.eyebrow {margin:5px 0 0;letter-spacing:.09em;font-size:.78rem;font-weight:800;color:var(--accent)}
+#discoveryWall .discovery-wall-card h3 {font:600 1.22rem/1.3 Georgia,serif;margin:0;color:#fff3d9!important}
+#discoveryWall .discovery-wall-card p {font-size:.96rem;line-height:1.55;margin:0;color:#d1e4eb!important}
+#discoveryWall .wall-actions {margin-top:auto;display:flex;align-items:start;flex-wrap:wrap;gap:8px;padding-top:12px}
+#discoveryWall .discovery-pin-control {padding:0;margin:0;border:none;display:grid}
+#discoveryWall .wall-actions .text-button,#discoveryWall .discovery-wall-links a {
+    display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:9px 13px;
+    border:1px solid #557e87;border-radius:12px;background:#193e4b;color:#e6f6f7;
+    font-weight:700;font-size:.94rem;line-height:1.35;text-decoration:none;white-space:normal;
+}
+#discoveryWall .wall-actions a.text-button {color:#102a39;background:var(--accent);border-color:transparent;flex:1 0 auto}
+#discoveryWall .wall-actions .discovery-pin-button {background:transparent;border-color:#496979;color:#c5dbe2}
+#discoveryWall .discovery-wall-links {margin:18px 0 0;padding-top:17px;border-color:#426370;gap:12px}
+#discoveryWall .discovery-wall-links a {padding:12px 18px}
+#discoveryWall :is(a,button):hover {filter:brightness(1.14)}
+#discoveryWall .discovery-wall-card :is(a,button):focus-visible {outline:3px solid #ffe7ac;outline-offset:3px}
+@media(max-width:600px){
+    #discoveryWall .discovery-wall-links a {width:100%}
+    #discoveryWall .wall-actions>* {flex:1 1 auto}
+}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #discoveryWall .wall-art>* {transition:transform .25s ease}
+    body:not(.lakbay-reduce-motion) #discoveryWall .discovery-wall-card:is(:hover,:focus-within) .wall-art>* {transform:scale(1.04)}
+}
+#discoveryWall .wall-art .artifact-image-status {font-size:.9rem;line-height:1.4;text-align:center;color:#d5e7ea}
+#discoveryWall .wall-art .discovery-wall-authored-icon {border:0;box-shadow:none}
+#discoveryWall .wall-actions .discovery-pin-button {box-shadow:none}
+
+/* Account disclosure and personal details */
+#student-main #profileAccount {
+    background:linear-gradient(115deg,#1c414b,#112d41 76%);border-color:#57767b;
+    border-radius:20px;overflow:visible;min-width:0;
+}
+#profileAccount svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#profileAccount>summary {
+    padding:clamp(16px,2vw,26px);gap:16px;border-radius:inherit;
+    color:#ffdd99;list-style:none;
+}
+#profileAccount>summary:hover {background:#74d8bf0b}
+#profileAccount>summary:focus-visible,#profileAccount #profileFixName:focus-visible {outline:3px solid #ffdc92;outline-offset:3px}
+#profileAccount>summary::after {flex:none;width:10px;height:10px;margin-right:7px}
+#profileAccount .account-emblem {
+    display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:15px;
+    border:1px solid #ad9765;background:linear-gradient(145deg,#425448,#203b40);box-shadow:inset 0 1px #ffe7ab33;
+}
+#profileAccount .account-emblem svg {width:27px;height:27px}
+#profileAccount .account-caption {display:grid;gap:5px;min-width:0;text-align:left;overflow-wrap:anywhere}
+#profileAccount .account-caption>span {font:500 clamp(1.35rem,2.2vw,1.8rem)/1.2 Georgia,serif;color:#fff5df}
+#profileAccount .account-caption small {font-size:.95rem;font-weight:400;line-height:1.4;color:#c6dce4}
+#profileAccount .profile-details-groups {gap:16px;padding:0 clamp(14px,2vw,26px) clamp(14px,2vw,26px);grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+#profileAccount .profile-details-groups>section {
+    padding:clamp(16px,1.6vw,22px);border-radius:16px;display:flex;flex-direction:column;
+    background:linear-gradient(155deg,#133447,#102639);border-color:#456677;min-width:0;
+}
+#profileAccount .profile-details-groups h3 {display:flex;align-items:center;gap:10px;font:600 1.2rem/1.35 Georgia,serif;color:#ffdb93;margin:0 0 8px}
+#profileAccount #profileSignInDetailsTitle {color:#9ce7d5}
+#profileAccount .profile-details-groups dl {margin:0 0 16px}
+#profileAccount .profile-details-groups dl>div {
+    grid-template-columns:min(38%,9rem) minmax(0,1fr);gap:12px;align-items:baseline;
+    padding:12px 0;border-bottom:1px solid #375364;
+}
+#profileAccount .profile-details-groups dt {font-size:.94rem;color:#b8d0de;line-height:1.45;overflow-wrap:anywhere}
+#profileAccount .profile-details-groups dd {margin:0;font-size:1rem;font-weight:650;color:#f2f8fc;line-height:1.45;text-align:left}
+#profileAccount #profileFixName {
+    display:inline-flex;align-items:center;justify-content:center;gap:9px;align-self:start;margin-top:auto;
+    padding:10px 16px;min-height:46px;border:1px solid #9f8b60;border-radius:12px;background:#293e40;
+    font:inherit;font-weight:700;color:#ffdf9a;cursor:pointer;white-space:normal;
+}
+#profileAccount #profileFixName svg {width:18px;height:18px}
+#profileAccount #profileFixName:hover {border-color:#ffda94;background:#3c5048}
+#profileAccount .profile-details-groups .profile-account-note {
+    margin:0;padding:12px 14px;background:#193d49;color:#d3e7ed;
+    font-size:.9rem;line-height:1.5;border-radius:12px;overflow-wrap:anywhere;
+}
+#profileAccount .profile-details-groups section:last-child .profile-account-note {margin-top:auto}
+#profileAccount .profile-account-note:empty {display:none}
+#profileAccount .profile-account-note .interface-icon {color:#a8e7d6;vertical-align:middle;margin-right:5px}
+#profileAccount .profile-details-groups #profileFixName:not([hidden])+.profile-account-note:not(:empty) {margin-top:12px}
+@media(max-width:520px){
+    #profileAccount>summary {gap:10px;padding:16px 12px}
+    #profileAccount .account-emblem {width:38px;height:42px;border-radius:12px}
+    #profileAccount .account-caption>span {font-size:1.16rem}
+    #profileAccount .account-caption small {font-size:.85rem}
+    #profileAccount .profile-details-groups dl>div {grid-template-columns:1fr;gap:3px;padding:10px 0}
+    #profileAccount #profileFixName {width:100%}
+}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #profileAccount>summary::after {transition:transform .2s ease}
+    body:not(.lakbay-reduce-motion) #profileAccount[open] .profile-details-groups {animation:profile-details-in .22s ease-out}
+}
+@keyframes profile-details-in {from{opacity:0;transform:translateY(-5px)}}
+
+/* Profile reward gallery */
+#student-main #levelRewardsCollection {
+    container:rewards / inline-size;padding:clamp(15px,2vw,28px);border-radius:20px;
+    background:linear-gradient(145deg,#193e4b,#10293c 65%);border:1px solid #597a80;min-width:0;
+}
+#levelRewardsCollection .level-rewards-heading {padding:0;border:0;gap:12px}
+#levelRewardsCollection .level-rewards-heading h2 {font:500 clamp(1.4rem,2.2vw,1.85rem)/1.25 Georgia,serif;color:#fff2da;margin:0}
+#levelRewardsCollection .reward-close {
+    display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:9px 14px;
+    font:inherit;font-weight:650;font-size:.92rem;border-radius:12px;border:1px solid #62838a;background:#112e40;color:#e4eff6;cursor:pointer;
+}
+#levelRewardsCollection .reward-close::before {content:"×";font-size:1.4rem;line-height:1;color:#ffdc91}
+#levelRewardsCollection .level-rewards-summary {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));padding:0;
+    gap:10px;margin:18px 0 10px;background:none;border:0;align-items:stretch;
+}
+#levelRewardsCollection .level-rewards-summary>div {padding:13px 16px;background:#102d3e;border-radius:13px;border:1px solid #456771}
+#levelRewardsCollection .level-rewards-summary dt {color:#bdd6df;font-size:.88rem;margin:0 0 4px}
+#levelRewardsCollection .level-rewards-summary dd {font-size:1.03rem;line-height:1.4;color:#ffda8e}
+#levelRewardsCollection .level-rewards-summary>div:first-child dd {color:#a4edd7}
+#levelRewardsCollection #levelRewardsStatus {font-size:.9rem;color:#c4dae3;line-height:1.45;margin:8px 0 18px}
+#levelRewardsCollection .reward-category-list {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0}
+#levelRewardsCollection .reward-category-list button {
+    padding:10px;gap:9px;min-height:56px;font:inherit;font-size:.94rem;font-weight:650;
+    line-height:1.3;border-radius:13px;white-space:normal;overflow-wrap:anywhere;cursor:pointer;
+}
+#levelRewardsCollection .reward-category-list button[aria-pressed=true] {
+    background:linear-gradient(120deg,#ffdfa1,#eac276);color:#112c3d;border-color:#ffe3a8;box-shadow:0 3px 0 #93713c;
+}
+#levelRewardsCollection .reward-category-thumbnail {width:32px;height:32px;flex-basis:32px;border-radius:9px}
+#levelRewardsCollection .reward-category-heading {
+    display:flex;align-items:center;justify-content:space-between;font:600 1.25rem/1.4 Georgia,serif;
+    color:#fff2da;margin:22px 0 14px;
+}
+#levelRewardsCollection .reward-category-heading small {
+    background:#143d41;border:1px solid #527e76;color:#b2f1d9;border-radius:20px;padding:4px 12px;font:600 .87rem/1.4 system-ui;
+}
+#student-main #rewardCategoryCards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
+#student-main #rewardCategoryCards .level-reward-card {
+    display:flex;align-items:center;flex-direction:column;padding:18px 15px 14px;gap:9px;
+    background:radial-gradient(ellipse at top,#295260,transparent 62%),#102a3d;border:1px solid #507987;
+    border-radius:17px;overflow-wrap:anywhere;opacity:1;
+}
+#student-main #rewardCategoryCards .level-reward-card[data-equipped=true] {
+    background:radial-gradient(ellipse at top,#43594b,transparent 65%),#16373d;border-color:#e6bf70;box-shadow:inset 0 2px #edc578;
+}
+#student-main #rewardCategoryCards .level-reward-card[data-unlocked=false] {background:#11293a;border-color:#455d70}
+#rewardCategoryCards .level-frame-sample {margin:10px 0 12px;width:76px;height:76px}
+#rewardCategoryCards .reward-ownership {padding:4px 11px;border-radius:20px;background:#17453f;color:#aff2d8;font-size:.84rem;line-height:1.4}
+#rewardCategoryCards [data-equipped=true] .reward-ownership {background:#493f27;color:#ffe0a1}
+#rewardCategoryCards [data-unlocked=false] .reward-ownership {background:#223e52;color:#c5dae8}
+#rewardCategoryCards .level-reward-card h3 {margin:0;color:#fff1d8;font:600 1.14rem/1.35 Georgia,serif}
+#rewardCategoryCards .level-reward-card p {font-size:.91rem;line-height:1.4;margin:0 0 5px;color:#c6dae5}
+#rewardCategoryCards .level-reward-card button {border-radius:11px;background:#f3d18a;color:#10283b;font-weight:700}
+#rewardCategoryCards [data-equipped=true] button {background:#193842;border-color:#8eaa9d;color:#e3f6ee}
+#rewardCategoryCards .level-reward-card button:disabled {background:#203947;color:#c6d4dc}
+#rewardCategoryCards .level-frame-preview {margin:0;width:100%;box-sizing:border-box}
+#rewardCategoryCards [data-unlocked=false] .level-frame-preview {margin-top:auto}
+#rewardCategoryCards .level-frame-preview summary {color:#afead9;cursor:pointer;text-align:center;font-size:.9rem;line-height:1.35}
+#rewardCategoryCards .level-frame-preview[open] {background:#0b2233}
+#rewardCategoryCards select {width:100%;background:#102537;color:#fff1dd;border:1px solid #60818b;border-radius:10px;padding:8px}
+#levelRewardsCollection button:hover:not(:disabled) {filter:brightness(1.13)}
+@container rewards (max-width:900px){
+    #levelRewardsCollection .reward-category-list button {flex-direction:column;text-align:center;justify-content:center;padding:9px 5px}
+}
+@container rewards (max-width:720px){
+    #student-main #rewardCategoryCards {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #levelRewardsCollection .reward-category-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #levelRewardsCollection .reward-category-list button {flex-direction:row;justify-content:flex-start;text-align:left;padding:9px}
+    #levelRewardsCollection .reward-category-list button:last-child {grid-column:1/-1;justify-content:center}
+}
+@container rewards (max-width:480px){
+    #student-main #rewardCategoryCards {grid-template-columns:1fr}
+    #levelRewardsCollection .reward-category-list button {font-size:.85rem;gap:6px}
+    #levelRewardsCollection .reward-category-thumbnail {width:24px;height:24px;flex-basis:24px}
+}
+@media(prefers-reduced-motion:no-preference){
+    body:not(.lakbay-reduce-motion) #rewardCategoryCards {animation:profile-details-in .2s ease-out}
+}

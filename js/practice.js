@@ -1466,6 +1466,14 @@ retryPracticeLoadButton?.addEventListener("click", () => loadPractice());
 
 const learningNavigation=mountLearningNavigation(document.querySelector(".practice-page"), "Adaptive Practice")||{carry:url=>url};
 const practiceNavigation = document.querySelector('.practice-page > .learning-navigation');
+const practiceExit = document.getElementById('practiceExit');
+if (practiceExit) {
+    practiceNavigation?.before(practiceExit.parentElement);
+    if (learningNavigation.classroomReturn) {
+        practiceExit.href = learningNavigation.classroomReturn;
+        practiceNavigation?.querySelector('.learning-classroom-return')?.remove();
+    }
+}
 if (practiceNavigation && practiceChoices) {
     const currentStep = practiceNavigation.querySelector('[aria-current="page"]');
     if (currentStep) {
@@ -1481,6 +1489,9 @@ if (practiceNavigation && practiceChoices) {
     if (topicShortcut && practiceLessonLink) {
         const icon = topicShortcut.querySelector('.interface-icon');
         topicShortcut.textContent = 'Review this topic';
+        const lesson = new URL(topicShortcut.href, location.href);
+        lesson.searchParams.set('fromPractice','1');
+        topicShortcut.href = learningNavigation.carry(lesson.href);
         if (icon) topicShortcut.prepend(icon);
         practiceLessonLink.replaceWith(topicShortcut);
     }

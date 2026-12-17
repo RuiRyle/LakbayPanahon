@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="../css/navy-gold-theme.css">
     <link rel="stylesheet" href="../css/expedition.css">
     <link rel="stylesheet" href="../css/teacher-workspace.css">
-    <link rel="stylesheet" href="../css/teacher-application.css?v=20261215-account-layout">
+    <link rel="stylesheet" href="../css/teacher-application.css?v=20261217-proof-finish">
     <link rel="stylesheet" href="../css/page-transition.css">
     <link rel="icon" href="../assets/brand/favicon.svg">
     <link rel="stylesheet" href="../css/interface-clarity.css">
@@ -222,33 +222,37 @@
 
                         <div id="teacherSupportingDetails" class="application-fieldset application-optional-section" hidden>
                             <section class="application-optional-details" aria-labelledby="teacherSupportingTitle">
-                                <h3 id="teacherSupportingTitle" class="application-support-heading"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Proof of Teaching <small>(required)</small></h3>
+                                <h3 id="teacherSupportingTitle" class="application-support-heading"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Proof of teaching <small>Required</small></h3>
                                 <div class="application-optional-content">
-                                    <div class="application-proof-guidance" id="teacherProofExamples">
-                                        <p class="application-proof-intro">Upload one document that shows <strong>your name and your teaching role</strong>.</p>
-                                        <h4>Examples you can upload</h4>
-                                        <ul>
-                                            <li>A teacher ID that identifies your role</li>
-                                            <li>A teaching certificate or appointment letter</li>
-                                            <li>For independent educators, a workshop program or course listing that names you as the instructor</li>
+                                    <div id="teacherProofExamples">
+                                        <p id="proofInstructions">Upload <strong>any document</strong> that shows your full name and your teaching role or qualification.</p>
+                                        <strong id="proofExamplesTitle">Examples of what you can send</strong>
+                                        <ul aria-labelledby="proofExamplesTitle">
+                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="M5 16a3 3 0 0 1 6 0m3-7h5m-5 4h4"/></svg>Teacher or faculty ID</li>
+                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="7"/><path d="m8 15-1 7 5-3 5 3-1-7M9 9l2 2 4-4"/></svg>PRC ID or teaching license</li>
+                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M8 7V4h8v3M2 12q10 4 20 0M12 12v4"/></svg>Certificate of employment</li>
+                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4"/></svg>Teaching contract or appointment letter</li>
+                                            <li><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v13H3zM12 16v5m-4 0h8M7 8h10M7 12h6"/></svg><span>Independent educator proof<small>A profile, course listing or workshop program naming you as the instructor</small></span></li>
                                         </ul>
+                                        <p id="proofRevisionHelp" hidden>If the reviewer asks for a second document, combine both in one PDF up to 500 KB.</p>
                                     </div>
-                                    <div class="application-upload">
-                                        <label for="teacherEvidenceFile">Teaching Document</label>
-                                        <p id="teacherEvidenceHelp">PDF or DOCX up to 500 KB. JPG or PNG up to 250 KB.</p>
-                                        <input id="teacherEvidenceFile" type="file" accept="application/pdf,.docx,image/jpeg,image/png" aria-describedby="teacherProofExamples teacherEvidenceHelp applicationFileName">
+                                    <div class="application-upload" id="teacherProofUpload">
+                                        <label for="teacherEvidenceFile" id="teacherUploadTitle">Attach your file</label>
+                                        <p id="teacherProofTip" hidden></p>
+                                        <p id="teacherEvidenceHelp"><span><strong>PDF or DOCX</strong> up to 500 KB</span><span><strong>JPG or PNG</strong> up to 250 KB</span></p>
+                                        <label class="proof-picker"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span id="proofPickerText">Choose file</span><input id="teacherEvidenceFile" type="file" accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png" aria-describedby="proofInstructions teacherProofTip teacherEvidenceHelp applicationFileName"></label>
                                         <div class="application-file-status">
                                             <p id="applicationFileName" aria-live="polite"></p>
-                                            <button id="clearTeacherEvidenceFile" type="button" class="secondary" hidden>Remove Selected File</button>
+                                            <button id="clearTeacherEvidenceFile" type="button" class="secondary" hidden>Remove file</button>
                                         </div>
                                     </div>
-                                    <div class="application-privacy">
-                                        <p>Only you and authorized administrators can open your file. Cover private details that the reviewer does not need, and leave out student records.</p>
-                                        <p>File access ends after the review decision or after 30 days, whichever comes first.</p>
+                                    <div class="application-privacy"><span aria-hidden="true" class="interface-icon interface-icon--lock"></span>
+                                        <p><strong>Private upload</strong> Only you and authorized reviewers can see your file.</p>
+                                        <p>Hide personal details unrelated to teaching and omit student records. Access ends after review or 30 days, whichever comes first.</p>
                                     </div>
                                 </div>
                             </section>
-                            <label class="application-review-note"><span>Note for the Reviewer <small class="teacher-field-optional">(optional)</small></span><textarea name="statement" maxlength="1500" rows="2"></textarea></label>
+                            <label class="application-review-note"><span>Note for the reviewer <small class="teacher-field-optional">(optional)</small></span><textarea name="statement" maxlength="1500" rows="2" placeholder="Add context about your teaching role if needed."></textarea></label>
                         </div>
 
                         <footer class="application-submit-area">
@@ -276,7 +280,7 @@
         </footer>
     </div>
     <script type="module" async src="../js/auth-ui.js?v=20261214-teacher-suffix"></script>
-    <script type="module" async src="../js/teacher-application.js?v=20261215-firebase-email"></script>
+    <script type="module" async src="../js/teacher-application.js?v=20261217-proof-finish"></script>
     <script type="module" src="../js/logout.js"></script>
     <script type="module" src="../js/page-transition.js"></script>
     <script type="module" src="../js/password-field.js"></script>

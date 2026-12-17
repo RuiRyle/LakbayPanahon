@@ -86,7 +86,7 @@ test('username signup is retryable and accepts a one-word answer', async () => {
     assert.equal(created.recoveryQuestion, 'food');
     assert.deepEqual(await app.call({ action: 'question-prompt', username: 'STUDENT_TEST' }), { question: 'food' });
     const unknown = { action: 'question-prompt', username: 'unknown_student' };
-    assert.deepEqual(await app.call(unknown), await app.call(unknown));
+    await rejectsWith(app.call(unknown), 'permission-denied');
     assert.deepEqual(await app.call(app.account), created);
     assert.deepEqual(await app.call({ ...app.account, question: 'pet' }), created);
     assert.equal(created.recoveryCode, undefined);
@@ -94,6 +94,20 @@ test('username signup is retryable and accepts a one-word answer', async () => {
     assert.equal([...app.docs.values()].some(doc => JSON.stringify(doc).includes(app.account.answer)), false);
     const result = await app.call({ ...app.account, action: 'sign-in' });
     assert.match(result.token, /^session:/);
+});
+
+test('student sign-in respects capitalization while registration reserves all case variants', async () => {
+    for (const [username, other] of [['ruiryle', 'Ruiryle'], ['RuiRyle', 'ruiryle']]) {
+        const app = fixture();
+        const signup = { ...app.account, username };
+        assert.equal((await app.call(signup)).username, username);
+        const login = { action: 'sign-in', username, passphrase: signup.passphrase };
+        await rejectsWith(app.call({ ...login, username: other }), 'permission-denied');
+        await rejectsWith(app.call({ ...login, username: 'RUIRYLE' }), 'permission-denied');
+        assert.match((await app.call(login)).token, /^session:/);
+        await rejectsWith(app.call({ ...signup, username: other, registrationKey: randomUUID() }), 'already-exists');
+        assert.deepEqual(await app.call({ action: 'question-prompt', username }), { question: 'food' });
+    }
 });
 
 test('five question guesses exhaust attempts across username casing; a successful reset changes the password', async () => {
@@ -112,7 +126,8 @@ test('five question guesses exhaust attempts across username casing; a successfu
     assert.equal(app.revoked.length, 1);
     await rejectsWith(app.call({ ...app.account, action: 'sign-in' }), 'permission-denied');
     await rejectsWith(app.call({ ...data, action: 'backup', code: 'A'.repeat(24) }), 'permission-denied');
-    assert.match((await app.call({ ...data, action: 'sign-in' })).token, /^session:/);
+    await rejectsWith(app.call({ ...data, action: 'sign-in' }), 'permission-denied');
+    assert.match((await app.call({ ...data, username: reset.username, action: 'sign-in' })).token, /^session:/);
 });
 
 test('guardian must confirm the email before receiving an expiring, single-use reset link', async () => {
@@ -210,4 +225,32 @@ test('registration policy blocks new students without affecting teacher-only pau
  f.docs.set('learningSettings/registration',{student:true,teacher:false});
  await f.call(f.account);
  assert([...f.docs.keys()].some(key=>key.startsWith('users/')));
+});
+test('only an active student with a usable saved question can open the answer step', async () => {
+    const app = fixture();
+    await app.call(app.account);
+    const prompt = { action: 'question-prompt', username: app.account.username };
+    const [path, account] = [...app.docs].find(([key]) => key.startsWith('studentAccessAccounts/'));
+    const profilePath = 'users/' + account.uid;
+    const profile = app.docs.get(profilePath);
+    const blocked = () => rejectsWith(app.call(prompt), 'permission-denied');
+    for (const change of [{status:'inactive'}, {username:'another_student'}, {answerHash:''},
+        {answerSalt:''}, {recoveryQuestion:'unknown'}]) {
+        app.docs.set(path, {...account, ...change});
+        await blocked();
+    }
+    app.docs.set(path, account);
+    for (const change of [{role:'teacher'}, {status:'inactive'}]) {
+        app.docs.set(profilePath, {...profile, ...change});
+        await blocked();
+    }
+    app.docs.delete(profilePath);
+    await blocked();
+    app.docs.set(profilePath, profile);
+    assert.deepEqual(await app.call(prompt), {question:'food'});
+    app.docs.delete(path);
+    await blocked();
+    const guardian = fixture();
+    await guardian.call({...guardian.account, guardianEmail:'guardian@example.com'});
+    await rejectsWith(guardian.call(prompt), 'permission-denied');
 });

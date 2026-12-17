@@ -3638,3 +3638,17 @@ body.challenge-web-page .chapter-challenge-intro.challenge-active:has(#chapterCh
     #chapterChallengeQuiz .challenge-choice-text,#chapterChallengeQuiz .challenge-choice::after {display:none}
     #chapterChallengeQuiz #challengeOptions .challenge-choice > select {position:static;opacity:1}
 }
+
+.challenge-evidence-card.is-picked {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+.challenge-evidence-card.is-picked::after {
+    content: "✓ Your clue";
+    display: block;
+    margin-top: .5rem;
+    font-weight: 700;
+}
+:lang(fil) .challenge-evidence-card.is-picked::after {
+    content: "✓ Pinili mong pahiwatig";
+}

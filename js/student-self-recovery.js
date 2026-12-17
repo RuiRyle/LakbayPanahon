@@ -124,8 +124,16 @@ export async function initializeSelfRecovery(mode) {
         try {
             const { studentAccessRequest } = await import('./student-access-client.js');
             if (askQuestion && step === 1) {
-                const result = await studentAccessRequest({ action: 'question-prompt', username: username.value });
+                const submitted = username.value.trim();
+                const result = await studentAccessRequest({ action: 'question-prompt', username: submitted });
                 if (!active) return;
+                if (submitted !== username.value.trim()) {
+                    message('Your username changed. Select Continue to check it again.', true);
+                    return;
+                }
+                if (!result?.question || !Array.from(question.options).some(option => option.value === result.question)) {
+                    throw new Error('Recovery question unavailable');
+                }
                 showQuestion(result.question);
                 message('');
                 code.focus();
@@ -163,6 +171,12 @@ export async function initializeSelfRecovery(mode) {
         } catch (error) {
             if (!active) return;
             const status = error.code?.split('/').at(-1);
+            if (askQuestion && step === 1 && ['permission-denied', 'invalid-argument'].includes(status)) {
+                message('We couldn’t find a recovery question for that username. Check the spelling or try another way to reset your password.', true);
+                username.focus();
+                username.select();
+                return;
+            }
             message(['resource-exhausted', 'invalid-argument', 'failed-precondition'].includes(status) ? error.message
                 : status === 'permission-denied' && askQuestion ? (step === 3
                     ? 'This reset step expired. Select Change username to start again.'

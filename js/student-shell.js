@@ -29,7 +29,23 @@ let stopMaintenance;
 let disposeJoinNotifications;
 let loadTimer;
 let accessCheck = 0;
+let joinOwner;
 let mayLoadRoute = false;
+let titleObserver;
+let languageRevision = 0;
+async function updateShellLanguage(language) {
+    const revision = ++languageRevision;
+    if (language !== 'fil' && document.documentElement.lang !== 'fil') return;
+    try {
+        const {applyStudentInterface} = await import('./student-interface.js');
+        if (revision !== languageRevision) return;
+        document.body.dataset.role = 'student';
+        applyStudentInterface(language === 'fil' ? 'fil' : 'en');
+        frame.title = language === 'fil' ? 'Pahina ng mag-aaral sa LakbayPanahon' : 'LakbayPanahon student workspace';
+    } catch {
+        console.warn('Student translations unavailable. Using English.');
+    }
+}
 function showRecovery() {
     loading.hidden = false;
     recovery.hidden = false;
@@ -76,8 +92,22 @@ frame.addEventListener("load", () => {
         }
         loading.hidden = true;
         frame.inert = false;
-        const pageTitle = frame.contentDocument?.title;
-        if (pageTitle) document.title = `${pageTitle} | LakbayPanahon`;
+        const child = frame.contentDocument;
+        const syncTitle = () => {
+            if (!mayLoadRoute || frame.contentDocument !== child) return;
+            const title = child.title.trim();
+            if (title) document.title = title.includes('LakbayPanahon') ? title : title + ' | LakbayPanahon';
+        };
+        titleObserver?.disconnect();
+        syncTitle();
+        // The language module can finish loading after the frame's load event.
+        titleObserver = new MutationObserver(syncTitle);
+        titleObserver.observe(child.querySelector('title') || child.head, {childList:true, subtree:true, characterData:true});
+        child.addEventListener('lakbay:language-saved', event => {
+            if (mayLoadRoute && frame.contentDocument === child && auth.currentUser?.uid === event.detail?.uid) {
+                void updateShellLanguage(event.detail.language);
+            }
+        });
         syncCurrentRoute();
         frame.contentWindow.addEventListener('hashchange', syncCurrentRoute);
         frame.contentWindow.addEventListener('popstate', syncCurrentRoute);
@@ -87,8 +117,12 @@ frame.addEventListener('error', () => {
     if (mayLoadRoute) { clearTimeout(loadTimer); showRecovery(); }
 });
 
+let pendingExit = null;
 async function openStudentWorkspace(user) {
+    if (user !== auth.currentUser) return;
     const request = ++accessCheck;
+    ++languageRevision;
+    titleObserver?.disconnect();
     nameDialog?.close();
     stopMaintenance?.();
     stopMaintenance = undefined;
@@ -99,6 +133,15 @@ async function openStudentWorkspace(user) {
     const current = () => request === accessCheck && auth.currentUser === user;
     mayLoadRoute = false;
     joinScreen.hidden = true;
+    if (joinOwner !== user?.uid) joinCode.value = '';
+    joinOwner = user?.uid;
+    joinButton.disabled = false;
+    joinCode.readOnly = false;
+    cancelRequest.disabled = false;
+    leaveEndedClass.disabled = false;
+    joinStatus.textContent = '';
+    joinStatus.dataset.state = 'notice';
+    document.getElementById('joinFixName').hidden = true;
     cancelRequest.hidden = true;
     joinTitle.textContent = 'Join your class';
     joinIntro.textContent = 'Ask your teacher for your Grade 5 class code.';
@@ -106,36 +149,51 @@ async function openStudentWorkspace(user) {
     frame.inert = true;
     frame.removeAttribute('src');
     if (!user) {
-        window.location.replace('login.html');
+        window.location.replace(pendingExit || 'login.html');
         return;
     }
+    pendingExit = null;
     startLoading();
     loadingMessage.textContent = 'Checking your class…';
     try {
         const account = (await getDocFromServer(doc(db, 'users', user.uid))).data();
         if (!current()) return;
-        if (account?.role !== 'student' || account.status !== 'active') {
-            window.location.replace(account?.role === 'teacher' ? 'teacher-dashboard.html' :
-                account?.role === 'admin' ? 'admin-dashboard.html' : 'login.html');
-            return;
-        }
-        const endSession = async () => {
+        const endSession = async destination => {
             if (!current()) return;
-            ++accessCheck;
+            const ending = ++accessCheck;
+            pendingExit = destination;
+            clearTimeout(loadTimer);
             mayLoadRoute = false;
             frame.hidden = joinScreen.hidden = frame.inert = true;
             try { await signOut(auth); }
-            finally { window.location.replace('login.html?reason=maintenance'); }
+            catch {
+                if (ending !== accessCheck) return;
+                pendingExit = null;
+                showRecovery();
+                loadingMessage.textContent = 'Could not sign out. Please try again.';
+                return;
+            }
+            if (ending === accessCheck && !auth.currentUser) window.location.replace(destination);
         };
+        if (account?.role === 'teacher' && ['active','pending'].includes(account.status)) {
+            window.location.replace(account.status === 'pending' ? 'teacher-application.html' : 'teacher-dashboard.html');
+            return;
+        }
+        if (account?.role === 'admin' && account.status === 'active') {
+            window.location.replace('admin-dashboard.html');
+            return;
+        }
+        if (account?.role !== 'student' || account.status !== 'active') return endSession('login.html?reason=session-expired');
+        // Use the verified account, never the previous student's browser preference.
+        void updateShellLanguage(account.preferredLanguage);
+        const maintenanceExit = () => endSession('login.html?reason=maintenance');
         const closed = await maintenanceActive();
         if (!current()) return;
-        if (closed) return endSession();
-        stopMaintenance = watchMaintenance(enabled => { if (enabled) void endSession(); });
+        if (closed) return maintenanceExit();
+        stopMaintenance = watchMaintenance(enabled => { if (enabled) void maintenanceExit(); });
         const classroom = await findStudentClass(user);
         if (!current()) return;
         if (!classroom?.active) {
-            clearTimeout(loadTimer);
-            loading.hidden = true;
             const initial = !classroom ? (await getDocFromServer(doc(db, 'classJoinRequests', user.uid))).data() : null;
             if (!current()) return;
             if (initial?.status === 'approved') {
@@ -143,7 +201,7 @@ async function openStudentWorkspace(user) {
                 if (!current()) return;
                 if (approved?.active) return openStudentWorkspace(user);
             }
-            let checkedApproval = false;
+            let lastStatus = initial?.status;
             const updateRequest = value => {
                 const pending = value?.status === 'pending';
                 joinForm.hidden = pending;
@@ -174,20 +232,23 @@ async function openStudentWorkspace(user) {
                 } catch {
                     if (current()) joinStatus.textContent = 'Could not leave this class. Please try again.';
                 } finally {
-                    leaveEndedClass.disabled = false;
+                    if (current()) leaveEndedClass.disabled = false;
                 }
             } : null;
             if (!classroom) {
                 updateRequest(initial);
                 stopWatchingRequest = watchStudentClassRequest(user, value => {
                     if (!current()) return;
-                    if (value?.status === 'approved' && !checkedApproval && initial?.status !== 'approved') {
-                        checkedApproval = true;
+                    const previous = lastStatus;
+                    lastStatus = value?.status;
+                    if (lastStatus === 'approved' && previous !== 'approved') {
                         void openStudentWorkspace(user);
                     }
                     else updateRequest(value);
                 }, () => { if (current()) joinStatus.textContent = 'Could not check your request. Reload this page to try again.'; });
             }
+            clearTimeout(loadTimer);
+            loading.hidden = true;
             joinScreen.hidden = false;
             void import('./student-notifications.js').then(({mountWorkspaceNotifications}) => {
                 if (current()) disposeJoinNotifications = mountWorkspaceNotifications(joinScreen, current, 'student');
@@ -210,34 +271,40 @@ async function openStudentWorkspace(user) {
 
 joinForm.addEventListener('submit', async event => {
     event.preventDefault();
-    if (joinButton.disabled) return;
+    if (joinButton.disabled || joinScreen.hidden || joinForm.hidden || !auth.currentUser) return;
     const user = auth.currentUser;
+    const version = accessCheck;
     joinButton.disabled = true;
     joinCode.readOnly = true;
     joinStatus.textContent = 'Checking your code…';
     try {
         await joinStudentClass(joinCode.value);
-        if (auth.currentUser !== user) return;
+        if (auth.currentUser !== user || version !== accessCheck) return;
         joinCode.value = '';
         joinStatus.textContent = '';
         await openStudentWorkspace(user);
     } catch (error) {
-        if (auth.currentUser !== user) return;
+        if (auth.currentUser !== user || version !== accessCheck) return;
         joinStatus.textContent = error.code === 'permission-denied'
             ? 'This code could not be used. Ask your teacher for the current code.'
             : error.code && error.code !== 'class/membership-unconfirmed'
                 ? 'Could not join right now. Check your connection and try again.'
                 : error.message;
     } finally {
-        joinButton.disabled = false;
-        joinCode.readOnly = false;
+        if (version === accessCheck) {
+            joinButton.disabled = false;
+            joinCode.readOnly = false;
+        }
     }
 });
 cancelRequest.addEventListener('click', async () => {
+    if (cancelRequest.disabled || cancelRequest.hidden || joinScreen.hidden || !auth.currentUser) return;
+    const user = auth.currentUser, version = accessCheck;
+    const current = () => user === auth.currentUser && version === accessCheck;
     cancelRequest.disabled = true;
     try { await cancelStudentClassRequest(); }
-    catch { joinStatus.textContent = 'Could not cancel your request. Please try again.'; }
-    finally { cancelRequest.disabled = false; }
+    catch { if (current() && !cancelRequest.hidden) joinStatus.textContent = 'Could not cancel your request. Please try again.'; }
+    finally { if (current()) cancelRequest.disabled = false; }
 });
 signOutButton.addEventListener('click', async () => {
     signOutButton.disabled = true;

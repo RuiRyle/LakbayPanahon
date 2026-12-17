@@ -40,17 +40,19 @@
     listen.addEventListener('click',()=>{
         if(speaking){stop();return;}if(listen.disabled)return;
         const passages=(expanded?paragraphs:[paragraphs[index]]).filter(element=>element?.textContent.trim());
+        const languages=passages.map(p=>p.lang||'en');
         const parts=passages.map(element=>element.textContent);
         const version=++playbackVersion;
         const highlight=part=>{if(speaking&&version===playbackVersion)paragraphs.forEach(paragraph=>paragraph.classList.toggle('story-read-along',paragraph===passages[part]));};
-        const failed=()=>{stop();audioStatus.hidden=false;audioStatus.textContent='Audio unavailable. Read the explanation below.';};
+        const failed=reason=>{stop();audioStatus.hidden=false;audioStatus.textContent=reason==='no-fil-voice'?'Walang boses na Filipino sa device na ito. Basahin muna ang salin.':'Audio unavailable. Read the explanation below.';};
         speaking=true;renderNarration();
-        if(window.LakbayNarrator)window.LakbayNarrator.play(parts,{onend:stop,onerror:failed,onpart:highlight});
+        if(window.LakbayNarrator)window.LakbayNarrator.play(parts,{languages,onend:stop,onerror:failed,onpart:highlight});
         else {
             const readPart=part=>{
                 if(!speaking||version!==playbackVersion)return;
                 if(part>=parts.length){stop();return;}
                 const utterance=new SpeechSynthesisUtterance(parts[part]);
+                utterance.lang=languages[part]==='fil'?'fil-PH':'en-PH';
                 utterance.onstart=()=>highlight(part);
                 utterance.onend=()=>readPart(part+1);
                 utterance.onerror=()=>{if(version===playbackVersion)failed();};

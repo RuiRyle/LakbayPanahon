@@ -28,7 +28,8 @@ test('profile resolves pins only after matching ownership and active authored co
  const records=new Map(),reads=[];
  const context=vm.createContext({auth:{currentUser:{uid:'ana'}},db:{},document:{getElementById:()=>null},URLSearchParams,
   doc:(_,name,id)=>name+'/'+id,getDoc:async key=>{reads.push(key);return {id:key.split('/')[1],exists:()=>records.has(key),data:()=>records.get(key)};}});
- vm.runInContext(body('evidence-journal.js')+'\n'+body('discovery-wall-page.js'),context);
+ context.window={addEventListener(){}};
+ vm.runInContext(body('museum-exhibits.js')+'\n'+body('evidence-journal.js')+'\n'+body('discovery-wall-page.js'),context);
  records.set('studentArtifacts/ana_a',{userId:'ben',artifactId:'a',chapterId:'c'});
  records.set('artifacts/a',{status:'active',name:'A pot'});
  assert.equal(await context.pinnedDiscovery('ana',{kind:'artifact',id:'a'}),null);assert.equal(reads.length,1);

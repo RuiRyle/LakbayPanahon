@@ -1,4 +1,5 @@
 'use strict';
+const chapterAdaptive = require('./chapter-adaptive');
 
 const {
   randomUUID,
@@ -213,7 +214,7 @@ function createAssessmentService(store, {
     const practice = kind === 'mission' ? (await tx.list('practiceQuestions', 'missionId', mission.id)).filter(active).sort((a, b) => a.id.localeCompare(b.id)) : [];
     if (mission && !integer(mission.xpReward)) fail('assessment/content-unavailable');
     const classroom=await verifyClassroom(tx,uid,input);
-    return {ownMission,chapter,mission,activity,bank,practice,collection,threshold:activity.passingScore,reward:mission?mission.xpReward:0,classroom};
+    return {ownMission,chapter,mission,missions,activity,bank,practice,collection,threshold:activity.passingScore,reward:mission?mission.xpReward:0,classroom};
   }
   async function verifyClassroom(tx,uid,input){
     if(!input.classroom)return null;
@@ -386,6 +387,9 @@ function createAssessmentService(store, {
           hearts: Math.max(0, 3 - mistakes(a)),
           exhausted: missionHeartsDepleted(a),
           lifeline: a.expedition?.lifeline || null,
+          outcomes: Object.fromEntries(a.questions
+            .filter(q => Object.hasOwn(a.answers, q.id))
+            .map(q => [q.id, mark(q, a.answers[q.id])])),
           lastCorrect: a.expedition?.lastCorrect ?? null
         } : null,
       followupQuestions: a.followups.map(q => publicQuestion(q, !!a.followupAnswers[q.id] || !!a.result)),
@@ -529,6 +533,7 @@ function createAssessmentService(store, {
           expiresAt: clock() + policy.attemptTtlSeconds * 1000,
           actions: {}
         };
+        if (a.kind === 'chapter') await chapterAdaptive.planChapter(tx,a,ctx.missions,shared,random);
         tx.create('serverAssessmentAttempts/' + own(uid, attemptId), a);
         tx.create(requestPath, {
           userId: uid,
@@ -620,7 +625,8 @@ function createAssessmentService(store, {
           a.chapterLife = {lastCorrect: mark(question, input.answer)};
           a.answers[question.id] = input.answer;
           if (mistakes(a) >= 5) a.chapterLife.exhausted = true;
-        } else if (input.action === 'answers' && a.kind !== 'mission' && !a.chapterLife) {
+          await chapterAdaptive.advanceChapter(tx,a,question,shared,random);
+        } else if (input.action === 'answers' && a.kind !== 'mission' && !a.chapterLife && !a.chapterPlan) {
           if (!object(input.answers) || Object.keys(input.answers).length !== a.questions.length || a.questions.some(q => !Object.hasOwn(input.answers, q.id))) fail('assessment/unissued-question');
           for (const q of a.questions) mark(q, input.answers[q.id]);
           a.answers = input.answers;
@@ -854,6 +860,7 @@ function createAssessmentService(store, {
             topicMastery: mastery
           });
         }
+        if (a.kind === 'chapter') await chapterAdaptive.saveChapterHistory(tx,a,mark);
         a.result = result;
         a.submittedAt = clock();
         tx.set(p, a);

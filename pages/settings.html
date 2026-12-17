@@ -56,135 +56,136 @@
                 <header class="settings-heading">
                     <div class="settings-heading-copy">
                         <h1>Settings</h1>
-                        <p>Adjust your learning space and find help with your account.</p>
+                        <p>Choose what you want to change.</p>
                     </div>
-                    <div class="settings-storage-badge"><span aria-hidden="true">&#10003;</span><div><strong>Preferences stay here</strong><small>Sound and display choices only.</small></div></div>
                 </header>
 
                 <nav class="settings-section-links" aria-label="Settings sections">
-                    <a href="#sound-settings">Sound &amp; music</a>
-                    <a href="#reading-settings">Reading &amp; display</a>
-                    <a href="#accountSettingsTitle">My account</a>
-                    <a href="#account-data-help">Account help</a>
+                    <a href="#language-settings" data-view="language"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>Language / <span lang="fil">Wika</span></span></a>
+                    <a href="#sound-settings" data-view="device"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><path stroke-width="5" d="M8 6h.1M16 12h.1M9 18h.1"/></svg><span>Sound and display</span></a>
+                    <a href="#accountSettingsTitle" data-view="account"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><span>Account and help</span></a>
                 </nav>
 
                 <div class="settings-layout">
-                    <div class="settings-primary-column">
-                    <section id="sound-settings" class="settings-panel" aria-labelledby="soundSettingsTitle" tabindex="-1">
+                    <section id="language-settings" class="settings-panel" aria-labelledby="languageTitle" tabindex="-1">
                         <div class="settings-panel-heading">
-                            <span class="settings-panel-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></span>
-                            <div><span class="settings-eyebrow">YOUR SOUND</span><h2 id="soundSettingsTitle">Sound &amp; music</h2></div>
+                            <span class="settings-panel-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z"/></svg></span>
+                            <div><span class="settings-eyebrow" id="languageEyebrow">YOUR LANGUAGE</span><h2 id="languageTitle">Language / <span lang="fil">Wika</span></h2></div>
                         </div>
-                        <p class="settings-panel-description">Choose the sounds you hear while exploring and learning.</p>
-
-                        <div class="settings-option">
-                            <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></div>
-                            <div class="settings-option-copy"><h3>Game sounds</h3><p>Hear clicks, clue chimes, answer feedback and rewards. Effects pause during narration.</p></div>
-                            <button class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="Game sounds" data-preference-switch="sounds"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>On</span></button>
-                        </div>
-                        <div class="settings-volume-row">
-                            <label class="settings-volume-label" for="gameSoundVolume">Effect volume <output for="gameSoundVolume" data-volume-output>85%</output></label>
-                            <div class="settings-volume-controls">
-                                <input id="gameSoundVolume" type="range" min="0" max="100" step="5" value="85" data-volume-control="sounds" aria-label="Game sound effect volume">
-                                <button class="settings-preview-button lp-button lp-button-secondary" type="button" data-sound-preview>Play sample</button>
-                            </div>
-                            <p class="settings-music-status" role="status" data-sound-status></p>
-                        </div>
-
-                    <div class="settings-divider" aria-hidden="true"></div>
-                        <div class="settings-option">
-                            <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
-                            <div class="settings-option-copy"><h3>Background music</h3><p>Play the adventure theme while you explore.</p></div>
-                            <button class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="Background music" data-preference-switch="music"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>On</span></button>
-                        </div>
-                        <div class="settings-volume-row">
-                            <label class="settings-volume-label" for="backgroundMusicVolume">Music volume <output for="backgroundMusicVolume" data-volume-output>80%</output></label>
-                            <div class="settings-volume-controls">
-                                <input id="backgroundMusicVolume" type="range" min="0" max="100" step="5" value="80" data-volume-control="music" aria-label="Background music volume">
-                                <button class="settings-preview-button lp-button lp-button-secondary" type="button" data-music-start>Start music</button>
-                            </div>
-                            <p class="settings-music-status" role="status" aria-live="polite" data-music-status>Music may need a click before your browser allows playback.</p>
-                        </div>
-                        <div class="settings-divider" aria-hidden="true"></div>
-                        <div class="settings-option">
-                            <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/></svg></div>
-                            <div class="settings-option-copy"><h3>Focus audio</h3><p>Lower the music during stories and pause it during quizzes and practice.</p></div>
-                            <button class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="Focus audio" data-preference-switch="focus-audio"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>On</span></button>
-                        </div>
-
-
+                        <form id="languageForm">
+                            <fieldset disabled>
+                                <legend id="languagePrompt">Which language would you like to use?</legend>
+                                <div class="language-options">
+                                    <label lang="en"><input type="radio" name="language" value="en"><span><strong>English</strong><small>Let’s explore!</small></span></label>
+                                    <label lang="fil"><input type="radio" name="language" value="fil"><span><strong>Filipino</strong><small>Tara, maglakbay tayo!</small></span></label>
+                                </div>
+                                <p id="languageHelp">Choose a language, then select Save language. Some lessons may still use English.</p>
+                                <div class="language-actions">
+                                    <span id="languageStatus" role="status" aria-live="polite"></span>
+                                    <button type="submit" disabled>Save language</button>
+                                </div>
+                            </fieldset>
+                        </form>
                     </section>
+                    <div class="settings-storage-badge"><span aria-hidden="true">&#10003;</span><div><strong>Saved on this device</strong><small>Changes save automatically on this browser.</small></div></div>
+                    <div class="settings-primary-column">
+                        <section id="sound-settings" class="settings-panel" aria-labelledby="soundSettingsTitle" tabindex="-1">
+                            <div class="settings-panel-heading">
+                                <span class="settings-panel-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></span>
+                                <div><span class="settings-eyebrow">YOUR SOUND</span><h2 id="soundSettingsTitle">Sound &amp; music</h2></div>
+                            </div>
+                            <p class="settings-panel-description">Choose the sounds you hear while exploring and learning.</p>
 
-                    <section id="reading-settings" class="settings-panel" aria-labelledby="accessibilitySettingsTitle" tabindex="-1">
-                        <div class="settings-panel-heading">
-                            <span class="settings-panel-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M5 5 3.5 3.5M19 5l1.5-1.5"/></svg></span>
-                            <div><span class="settings-eyebrow">YOUR COMFORT</span><h2 id="accessibilitySettingsTitle">Reading &amp; display</h2></div>
-                        </div>
-                        <p class="settings-panel-description">Make pages easier to read and comfortable to use.</p>
-
-                        <div class="settings-option">
-                            <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h6m4 0h6M4 17h2m4 0h10"/><circle cx="12" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></div>
-                            <div class="settings-option-copy"><h3>Reduce animations</h3><p>Use fewer moving effects across pages and cards. Your device’s accessibility setting is always respected.</p></div>
-                            <button class="settings-switch" type="button" role="switch" aria-checked="false" aria-label="Reduce animations" data-preference-switch="motion"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>Off</span></button>
-                        </div>
+                            <div class="settings-option">
+                                <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></div>
+                                <div class="settings-option-copy"><h3>Game sounds</h3><p>Hear clicks, clue chimes, answer feedback and rewards. Effects pause during narration.</p></div>
+                                <button class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="Game sounds" data-preference-switch="sounds"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>On</span></button>
+                            </div>
+                            <div class="settings-volume-row">
+                                <label class="settings-volume-label" for="gameSoundVolume">Effect volume <output for="gameSoundVolume" data-volume-output>85%</output></label>
+                                <div class="settings-volume-controls">
+                                    <input id="gameSoundVolume" type="range" min="0" max="100" step="5" value="85" data-volume-control="sounds" aria-label="Game sound effect volume">
+                                    <button class="settings-preview-button lp-button lp-button-secondary" type="button" data-sound-preview>Play sample</button>
+                                </div>
+                                <p class="settings-music-status" role="status" data-sound-status></p>
+                            </div>
 
                         <div class="settings-divider" aria-hidden="true"></div>
+                            <div class="settings-option">
+                                <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+                                <div class="settings-option-copy"><h3>Background music</h3><p>Play the adventure theme while you explore.</p></div>
+                                <button class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="Background music" data-preference-switch="music"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>On</span></button>
+                            </div>
+                            <div class="settings-volume-row">
+                                <label class="settings-volume-label" for="backgroundMusicVolume">Music volume <output for="backgroundMusicVolume" data-volume-output>80%</output></label>
+                                <div class="settings-volume-controls">
+                                    <input id="backgroundMusicVolume" type="range" min="0" max="100" step="5" value="80" data-volume-control="music" aria-label="Background music volume">
+                                    <button class="settings-preview-button lp-button lp-button-secondary" type="button" data-music-start>Start music</button>
+                                </div>
+                                <p class="settings-music-status" role="status" aria-live="polite" data-music-status>Music may need a click before your browser allows playback.</p>
+                            </div>
+                            <div class="settings-divider" aria-hidden="true"></div>
+                            <div class="settings-option">
+                                <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/></svg></div>
+                                <div class="settings-option-copy"><h3>Focus audio</h3><p>Lower the music during stories and pause it during quizzes and practice.</p></div>
+                                <button class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="Focus audio" data-preference-switch="focus-audio"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>On</span></button>
+                            </div>
 
-                        <div class="settings-option">
-                            <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg></div>
-                            <div class="settings-option-copy"><h3>Increase contrast</h3><p>Make text, borders and important controls easier to distinguish across student pages.</p></div>
-                            <button class="settings-switch" type="button" role="switch" aria-checked="false" aria-label="Increase contrast" data-preference-switch="contrast"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>Off</span></button>
-                        </div>
 
-                        <div class="settings-divider" aria-hidden="true"></div>
+                        </section>
 
-                        <div class="settings-option settings-reading-option">
-                            <div class="settings-option-icon settings-reading-icon" aria-hidden="true">Aa</div>
-                            <div class="settings-option-copy"><h3>Reading size</h3><p>Choose a comfortable text size for lessons and menus. It applies across student pages.</p></div>
-                            <label class="settings-reading-control" for="studentReadingSize"><span>Text size</span><select id="studentReadingSize" class="lp-field" data-reading-size><option value="standard">Standard</option><option value="large">Large</option><option value="larger">Extra large</option></select></label>
-                        </div>
+                        <section id="reading-settings" class="settings-panel" aria-labelledby="accessibilitySettingsTitle" tabindex="-1">
+                            <div class="settings-panel-heading">
+                                <span class="settings-panel-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M5 5 3.5 3.5M19 5l1.5-1.5"/></svg></span>
+                                <div><span class="settings-eyebrow">YOUR COMFORT</span><h2 id="accessibilitySettingsTitle">Reading &amp; display</h2></div>
+                            </div>
+                            <p class="settings-panel-description">Make pages easier to read and comfortable to use.</p>
 
-                        <div class="settings-reading-sample">
-                            <strong>Reading preview</strong>
-                            <p>Look at the map. Which island is farthest north?</p>
-                        </div>
+                            <div class="settings-option">
+                                <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h6m4 0h6M4 17h2m4 0h10"/><circle cx="12" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></div>
+                                <div class="settings-option-copy"><h3>Reduce animations</h3><p>Use fewer moving effects across pages and cards. Your device’s accessibility setting is always respected.</p></div>
+                                <button class="settings-switch" type="button" role="switch" aria-checked="false" aria-label="Reduce animations" data-preference-switch="motion"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>Off</span></button>
+                            </div>
 
+                            <div class="settings-divider" aria-hidden="true"></div>
+
+                            <div class="settings-option">
+                                <div class="settings-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg></div>
+                                <div class="settings-option-copy"><h3>Increase contrast</h3><p>Make text, borders and important controls easier to distinguish across student pages.</p></div>
+                                <button class="settings-switch" type="button" role="switch" aria-checked="false" aria-label="Increase contrast" data-preference-switch="contrast"><span class="settings-switch-track" aria-hidden="true"><span></span></span><span class="settings-switch-state" data-switch-state>Off</span></button>
+                            </div>
+
+                            <div class="settings-divider" aria-hidden="true"></div>
+
+                            <div class="settings-option settings-reading-option">
+                                <div class="settings-option-icon settings-reading-icon" aria-hidden="true">Aa</div>
+                                <div class="settings-option-copy"><h3>Reading size</h3><p>Choose a comfortable text size for lessons and menus. It applies across student pages.</p></div>
+                                <label class="settings-reading-control" for="studentReadingSize"><span>Text size</span><select id="studentReadingSize" class="lp-field" data-reading-size><option value="standard">Standard</option><option value="large">Large</option><option value="larger">Extra large</option></select></label>
+                            </div>
+
+                            <div class="settings-reading-sample">
+                                <strong>Reading preview</strong>
+                                <p>Look at the map. Which island is farthest north?</p>
+                            </div>
+                        </section>
+                    </div>
+                    <div class="settings-device-footer">
                         <div class="settings-actions">
-                            <p class="settings-saved-note lp-status"><span aria-hidden="true">&#10003;</span> Changes save automatically on this browser.</p>
-                            <button class="settings-reset-button lp-button lp-button-secondary" type="button" data-preferences-reset>Reset to defaults</button>
+                            <p class="settings-saved-note lp-status">Reset both sound and display. Your language and progress will stay the same.</p>
+                            <button class="settings-reset-button lp-button lp-button-secondary" type="button" data-preferences-reset>Reset sound and display</button>
                         </div>
                         <p class="settings-action-status" data-preferences-reset-status role="status" aria-live="polite"></p>
-                    </section>
                     </div>
-
-                    <aside class="settings-side-column">
-                        <section class="settings-account-panel" aria-labelledby="accountSettingsTitle">
-                            <span class="settings-eyebrow">YOUR EXPLORER ID</span>
-                            <h2 id="accountSettingsTitle">Account</h2>
-                            <p>Update the name and avatar shown across your learning journey.</p>
-                            <a href="my-profile.html" class="settings-profile-link"><span>Edit my profile</span><span aria-hidden="true">&#8594;</span></a>
-                            <a href="#account-data-help" class="settings-help-shortcut">Privacy and account help <span aria-hidden="true">&#8595;</span></a>
-                        </section>
-                        <section class="settings-note-panel" aria-label="About these settings">
-                            <span class="settings-note-icon" aria-hidden="true">&#10022;</span>
-                            <div><h2>Your choices, your pace</h2><p>Sound, music, motion, contrast and reading preferences stay on this device. They do not change your class or learning progress.</p></div>
-                        </section>
-                    </aside>
                 </div>
 
-                <section id="account-data-help" class="settings-panel settings-data-panel" aria-labelledby="accountDataHelpTitle" tabindex="-1">
-                    <div class="settings-panel-heading">
-                        <span class="settings-panel-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span>
-                        <div><h2 id="accountDataHelpTitle">Account help</h2></div>
-                    </div>
-                    <p class="settings-panel-description">Your data means information saved about you and your learning. Here are the things you can manage now.</p>
-
+                <section class="settings-panel settings-account-group" aria-labelledby="accountSettingsTitle">
+                    <h2 id="accountSettingsTitle" tabindex="-1">My account</h2>
                     <div class="settings-data-actions">
                         <article class="settings-data-card">
                             <span class="settings-data-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span>
                             <h3>Your name &amp; avatar</h3>
-                            <p>Open Edit Profile, make your changes, then choose Save Profile. Your sign-in email cannot be changed there.</p>
-                            <a href="my-profile.html">Open my profile <span aria-hidden="true">&#8594;</span></a>
+                            <p>Change your avatar or ask to fix your name in My Profile.</p>
+                            <a class="settings-profile-link" href="my-profile.html">Open my profile <span aria-hidden="true">&#8594;</span></a>
                         </article>
                         <article class="settings-data-card">
                             <span class="settings-data-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z"/><path d="M9 7h6M9 10h4"/></svg></span>
@@ -199,7 +200,13 @@
                             <a href="my-class.html">Open my class <span aria-hidden="true">&#8594;</span></a>
                         </article>
                     </div>
+                </section>
 
+                <section id="account-data-help" class="settings-panel settings-data-panel" aria-labelledby="accountDataHelpTitle" tabindex="-1">
+                    <div class="settings-panel-heading">
+                        <span class="settings-panel-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span>
+                        <div><h2 id="accountDataHelpTitle">Account help</h2></div>
+                    </div>
                     <div class="settings-data-guidance">
                         <div class="settings-data-questions">
                             <h3>Good to know</h3>
@@ -212,7 +219,7 @@
                                 <div class="settings-data-answer"><p>No. Log Out signs you out of the website. Progress already saved to your account remains for your next visit. Check that your activity has finished saving before you leave.</p><p>Log out when you finish on a shared computer. Keep your password private.</p></div>
                             </details>
                             <details>
-                                <summary>What does Reset to defaults change?<span class="settings-disclosure-icon" aria-hidden="true"></span></summary>
+                                <summary>What happens if I reset sound and display?<span class="settings-disclosure-icon" aria-hidden="true"></span></summary>
                                 <div class="settings-data-answer"><p>It resets the sound, music, motion, contrast and reading choices in this browser. These choices can stay on a shared computer after you log out.</p><p>Resetting preferences does not delete your account, saved clues or learning progress.</p></div>
                             </details>
                         </div>
@@ -243,6 +250,8 @@
     </div>
 
     <script type="module" src="../js/auth-guard.js"></script>
+    <script type="module" src="../js/student-language.js"></script>
+    <script type="module" src="../js/student-language-settings.js"></script>
     <script type="module" src="../js/student-data-download.js"></script>
     <script type="module" src="../js/logout.js"></script>
     <script type="module" src="../js/page-transition.js"></script>

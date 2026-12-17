@@ -13,19 +13,77 @@ import {learningCommunityState,renderLearningCommunity} from './learning-communi
 
 const page=document.getElementById('journeyPageContent'),status=document.getElementById('journeyPageStatus');
 const stats = document.getElementById('journeyStats');
+const exploreButton=document.getElementById('journeyExplore');
+const startLink=document.getElementById('journeyStart');
+const welcome=document.getElementById('journeyWelcome');
+const milestone=document.getElementById('journeyMilestone');
+const journeyLinks=document.getElementById('journeyLinks');
+function positionExplore(){
+    const button=exploreButton.getBoundingClientRect();
+    if(button.bottom<0||button.top>window.innerHeight){
+        closeExplore();
+        return;
+    }
+    const gap=10;
+    const width=Math.min(304,document.documentElement.clientWidth-2*gap);
+    const below=window.innerHeight-button.bottom-gap*2;
+    const above=button.top-gap*2;
+    const upwards=below<300&&above>below;
+    Object.assign(journeyLinks.style,{
+        width:width+'px',
+        left:Math.max(gap,Math.min(button.left,document.documentElement.clientWidth-width-gap))+'px',
+        maxHeight:Math.max(0,upwards?above:below)+'px',
+        top:upwards?'auto':button.bottom+gap+'px',
+        bottom:upwards?window.innerHeight-button.top+gap+'px':'auto'
+    });
+}
+if(journeyLinks.showPopover){
+    journeyLinks.addEventListener('beforetoggle',event=>{
+        const open=event.newState==='open';
+        exploreButton.setAttribute('aria-expanded',String(open));
+        if(open){
+            positionExplore();
+            window.addEventListener('resize',positionExplore);
+            document.addEventListener('scroll',positionExplore,true);
+        }else{
+            window.removeEventListener('resize',positionExplore);
+            document.removeEventListener('scroll',positionExplore,true);
+        }
+    });
+}else{
+    exploreButton.addEventListener('click',()=>{
+        exploreButton.setAttribute('aria-expanded',String(exploreButton.getAttribute('aria-expanded')!=='true'));
+    });
+}
+function closeExplore(){
+    journeyLinks.hidePopover?.();
+    exploreButton.setAttribute('aria-expanded','false');
+}
+journeyLinks.addEventListener('click',event=>{
+    if(event.target.closest('a'))closeExplore();
+});
+exploreButton.parentElement.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&exploreButton.getAttribute('aria-expanded')==='true'){
+        closeExplore();
+        exploreButton.focus();
+    }
+});
 let generation=0;
 function text(tag,value,className) {const node=document.createElement(tag);node.textContent=value;if(className)node.className=className;return node;}
 function pathLink(label,url) {const node=text('a',label,'text-button');node.href=url;return node;}
-function renderTopicStatuses(container,topics,chapterByMission){
+function renderTopicStatuses(container,topics,chapterByMission,hasQuiz){
     container.replaceChildren();
     if(!topics.length){
         const empty=text('div','','journal-review-empty');
-        empty.append(text('strong','No topics to revisit right now'),
-            text('p','Keep exploring. New suggestions will appear as you complete quizzes and practice.'));
+        empty.append(text('strong',hasQuiz?'You’re all caught up!':'Your practice starts after a quiz'),
+            text('p',hasQuiz?'Keep exploring. You can revisit any finished mission.':'Finish your first mission quiz to see which topics to try again.'));
         container.append(empty);
         return;
     }
-    const labels={'review-needed':'Review the lesson','lesson-revisited':'Lesson revisited','practising':'Building understanding','practice-goal-reached':'Practice goal reached'};
+    const labels={'review-needed':'Read again','lesson-revisited':'Ready to practice','practising':'Keep going','practice-goal-reached':'Practice goal reached'};
+    const goals=text('details','','journey-goals');
+    const finished=topics.filter(topic=>topic.state==='practice-goal-reached').length;
+    goals.append(text('summary','Practice goals reached ('+finished+')'));
     for(const topic of topics){
         const chapter=chapterByMission.get(topic.missionId);if(!chapter)continue;
         const card=document.createElement('article');card.className='journey-topic-card';card.dataset.state=topic.state;
@@ -33,18 +91,19 @@ function renderTopicStatuses(container,topics,chapterByMission){
         const heading=text('h3',topic.label||topic.topic);
         const message=topic.state==='practice-goal-reached'
             ? 'You met this topic’s practice goal. Return later to check what you remember.'
-            : topic.state==='practising'?'You have started practising this topic. Keep going at your own pace.'
-            : topic.state==='lesson-revisited'?'You revisited the story. Try practice to check your understanding.'
-            : 'Your saved quiz or practice suggests another look at this topic.';
+            : topic.state==='practising'?'Try another question when you’re ready.'
+            : topic.state==='lesson-revisited'?'You read the story again. Try a question to see what you remember.'
+            : 'Read this part of the story again, then try a practice question.';
         const action=topic.state==='review-needed'||topic.state==='practice-goal-reached'
             ? pathLink('Revisit Story','story.html?'+new URLSearchParams({chapter,mission:topic.missionId,reviewTopic:topic.topic}))
-            : pathLink('Practise This Topic','practice.html?'+new URLSearchParams({chapter,mission:topic.missionId,topic:topic.topic,review:'1'}));
+            : pathLink('Practice this topic','practice.html?'+new URLSearchParams({chapter,mission:topic.missionId,topic:topic.topic,review:'1'}));
         const actions=text('div','','journal-topic-actions');
         action.classList.add('journal-topic-primary');
-        actions.append(action,pathLink('Practise with Bayani','bayani-ai.html?'+new URLSearchParams({chapter,mission:topic.missionId,topic:topic.topic,label:topic.label||topic.topic})));
+        actions.append(action,pathLink('Practice with Bayani','bayani-ai.html?'+new URLSearchParams({chapter,mission:topic.missionId,topic:topic.topic,label:topic.label||topic.topic})));
         card.append(stage,heading,text('p',message),actions);
-        container.append(card);
+        (topic.state==='practice-goal-reached'?goals:container).append(card);
     }
+    if(finished)container.append(goals);
 }
 function renderPath(groups,state) {
     const path=document.getElementById('journeyPath');path.replaceChildren();
@@ -63,7 +122,7 @@ function renderPath(groups,state) {
             const label=!chapter.ready?'Preparing':chapter.completed?'Completed':!chapter.accessible?'Locked':chapter.id===state.chapter?.id?'Current chapter':'Available';
             const chapterState=chapter.completed?'is-complete':!chapter.accessible?'is-locked':currentChapter?'is-current':'is-available';
             const progress = chapter.missions.length
-                ? `${chapter.completedMissions} of ${chapter.missions.length} missions finished` : '';
+                ? `${chapter.completedMissions} of ${chapter.missions.length} ${chapter.missions.length===1?'mission':'missions'} finished` : '';
             const summaryCopy = text('span', '', 'journey-chapter-summary-copy');
             summaryCopy.append(heading);
             if (chapter.ready && !chapter.accessible) {
@@ -90,6 +149,19 @@ function renderPath(groups,state) {
                 stateBadge.prepend(lockIcon);
             }
             summary.append(artwork, summaryCopy, stateBadge);
+            if (details.dataset.state === 'current') {
+                summary.setAttribute('aria-current', 'step');
+                if (path.childElementCount || chapterIndex > 0) {
+                    const jump = text('button', 'Go to my chapter', 'journey-find-chapter');
+                    jump.type = 'button';
+                    jump.addEventListener('click', () => {
+                        details.open = true;
+                        summary.focus({preventScroll:true});
+                        summary.scrollIntoView({block:'start'});
+                    });
+                    path.prepend(jump);
+                }
+            }
             details.append(summary);
             const body=document.createElement('div');body.className='journey-chapter-body';
             if(!chapter.ready)body.append(text('p','This chapter is being prepared.'));
@@ -127,10 +199,23 @@ function renderPath(groups,state) {
     }
 }
 // Visual enrichment only; all access and next-action routes come from the existing state.
-function decorateExplorerJournal(state,user){
- const message=document.querySelector('.journey-page-heading .adventure-tagline');
- if(message)message.textContent=user.displayName?user.displayName.split(' ')[0]+', continue your discoveries.':'Your next adventure awaits.';
+function decorateExplorerJournal(state){
  const host=document.getElementById('journeyNextAction');
+ const action=host.querySelector('a.journey-action-button');
+ if(action){
+  startLink.href=action.getAttribute('href');
+  startLink.textContent=action.textContent;
+  startLink.hidden=false;
+ }
+ if(state.kind==='complete')welcome.textContent='You finished your journey! Look back at what you’ve learned.';
+ else if(state.kind==='challenge')welcome.textContent='Ready for the chapter challenge? '+state.chapter.title;
+ else if(state.mission?.title)welcome.textContent=(state.started||state.draft||state.attempt?'Up next • ':'Your first mission • ')+state.mission.title;
+ const alternatives=host.querySelectorAll('.journey-review-link');
+ if(alternatives.length){
+  const menu=text('details','','journey-alternatives');
+  menu.append(text('summary','More ways to learn'),...alternatives);
+  host.querySelector('.journey-details').append(menu);
+ }
 
  if (state.chapter) {
   const artwork = text('div', '', 'journal-next-art');
@@ -143,32 +228,55 @@ function decorateExplorerJournal(state,user){
   const compass = text('span', '', 'journal-next-compass');
   compass.append(text('span', '', 'interface-icon interface-icon--compass'));
   artwork.append(image, compass);
-  host.append(artwork);
+  const card = host.querySelector('.journey-checkpoint-card');
+  const chapter = card?.querySelector('.journey-chapter-label');
+  if (!chapter) {
+   host.append(artwork);
+   return;
+  }
+
+  // Keep the chapter illustration beside the recommendation, independent of progress and extra links.
+  const destination = text('div', '', 'journey-destination');
+  const guide = text('div', '', 'journey-destination-guide');
+  const view = text('div', '', 'journey-destination-view');
+  view.append(artwork, chapter);
+  for (const child of [...card.children]) {
+   if (child.matches('.journey-progress-breakdown,.journey-alternatives,.lp-status-panel,button')) continue;
+   guide.append(child);
+  }
+  if (action && guide.contains(action)) guide.append(action);
+  destination.append(guide, view);
+  card.prepend(destination);
  }
 }
-function renderProgressStop(countId, meterId, percentId, label, finished, total) {
-    const count = document.getElementById(countId);
-    const meter = document.getElementById(meterId);
-    count.textContent = total ? `${finished} of ${total} ${label} done` : 'Coming soon';
-    meter.hidden = total === 0;
-    meter.max = total || 1;
-    meter.value = finished;
-    document.getElementById(percentId).textContent = total ? `${Math.floor(finished / total * 100)}%` : '';
-}
-
-function renderOverallProgress(groups, state, missionHref) {
+function renderOverallProgress(groups, state, missionHref, village) {
     const published = groups.flatMap(era => era.chapters.filter(chapter => chapter.ready));
     const missions = published.flatMap(chapter => chapter.missions);
     const missionsDone = missions.filter(mission => mission.completed).length;
-    renderProgressStop('journeyMissionCount', 'journeyOverallMeter', 'journeyMissionPercent', 'missions',
-        missionsDone, missions.length);
+    document.getElementById('journeyMissionCount').textContent = missions.length
+        ? `${missionsDone} of ${missions.length} ${missions.length===1?'mission':'missions'} done` : 'Missions coming soon';
+    const nextPlace = village.stations.find(place=>!place.unlocked);
+    const remaining = nextPlace?.required - village.count;
+    document.getElementById('journeyUnlockGoal').textContent = !village.total ? ''
+        : nextPlace ? `${remaining} more ${remaining===1?'mission':'missions'} to unlock ${nextPlace.title}.`
+        : 'You unlocked every place in History Village!';
     const overall = document.getElementById('journeyOverallPercent');
     const percent = missions.length ? Math.floor(missionsDone / missions.length * 100) : 0;
     overall.textContent = missions.length ? `${percent}%` : '—';
     overall.parentElement.style.setProperty('--journey-score-fill', `${percent}%`);
 
     const done = published.filter(chapter => chapter.completed).length;
-    renderProgressStop('journeyChapterCount', 'journeyChapterTotalMeter', 'journeyChapterPercent', 'chapters', done, published.length);
+    const meter = document.getElementById('journeyChapterTotalMeter');
+    meter.hidden = !published.length;
+    meter.max = published.length || 1;
+    meter.value = done;
+    document.getElementById('journeyChapterCount').textContent = published.length
+        ? `${done} of ${published.length} ${published.length===1?'chapter':'chapters'} done` : 'Chapters coming soon';
+    document.getElementById('journeyChapterPercent').textContent = published.length ? Math.floor(done/published.length*100)+'%' : '';
+    document.getElementById('journeyChapterGoal').textContent = !published.length ? ''
+        : done===published.length ? 'You finished every chapter!'
+        : state.kind==='challenge' ? 'Your chapter challenge is ready!'
+        : 'Pass a chapter challenge to earn a passport stamp.';
 
     const details = document.getElementById('journeyProgressDetails');
     details.replaceChildren();
@@ -224,9 +332,37 @@ function renderOverallProgress(groups, state, missionHref) {
     }
 }
 
+function showCollectionProgress(uid,stamps,village){
+    const places=village.stations.filter(place=>place.unlocked);
+    const stamp=document.querySelector('#passportStamps .passport-stamp-copy');
+    if(stamp&&stamps[0]?.date)stamp.prepend(text('span','Latest stamp','journey-stamp-label'));
+    if(!village.total)return;
+    // The first visit establishes a baseline. A reload should never replay an award.
+    const key='lakbay:journey-milestones:'+uid;
+    try{
+        const seen=JSON.parse(localStorage.getItem(key)||'null');
+        const stampCount=stamps.length,placeCount=places.length;
+        localStorage.setItem(key,JSON.stringify({
+            stamps:Math.max(seen?.stamps||0,stampCount),places:Math.max(seen?.places||0,placeCount)
+        }));
+        if(!seen||!Number.isInteger(seen.places)||!Number.isInteger(seen.stamps))return;
+        const news=[];
+        if(stampCount>seen.stamps)news.push(stampCount-seen.stamps===1?'You earned a new stamp!':'You earned '+(stampCount-seen.stamps)+' new stamps!');
+        if(placeCount>seen.places)news.push('You unlocked '+places.at(-1).title+'!');
+        if(news.length){
+            milestone.href=stampCount>seen.stamps?'#journeyCollections':'#learningCommunityPanel';
+            milestone.textContent=news.join(' ')+' See my collection →';
+            milestone.hidden=false;
+        }
+    }catch{ /* Progress still works when browser storage is unavailable. */ }
+}
+
 async function loadJourneyPage() {
     const user=auth.currentUser,request=++generation;const current=()=>request===generation&&auth.currentUser?.uid===user?.uid;
     page.hidden=true;stats.hidden=true;status.textContent=user?'Loading your saved journey...':'Sign in to view your journey.';
+    startLink.hidden=true;startLink.href='#nextStepTitle';startLink.textContent='Next step';
+    welcome.textContent='See what you’ve finished and what to do next.';
+    milestone.hidden=true;milestone.textContent='';
     const nextAction=document.getElementById('journeyNextAction');
     nextAction.replaceChildren(text('p',user?'Finding your next activity from your saved progress...':'Sign in to see your next activity.'));
     nextAction.setAttribute('aria-busy',String(Boolean(user)));
@@ -257,23 +393,26 @@ async function loadJourneyPage() {
         state.storyProgressUnavailable = results[7].status === 'rejected';
         renderStudentJourney(nextAction,state,loadJourneyPage,{showProgress:true});
         renderPath(groups,state);
-        renderPassport(document.getElementById('passportStamps'),passportEntries(groups,chapterProgress,user.uid),createChapterBadgeArtwork);
+        const stamps=passportEntries(groups,chapterProgress,user.uid);
+        const village=learningCommunityState(groups,missionProgress,user.uid);
+        renderPassport(document.getElementById('passportStamps'),stamps,createChapterBadgeArtwork);
         renderLearningCommunity(
             document.getElementById('learningCommunity'),
-            learningCommunityState(groups,missionProgress,user.uid),
+            village,
             state,
             nextAction.querySelector('a.journey-action-button')
         );
-        decorateExplorerJournal(state,user);
-        renderOverallProgress(groups, state, nextAction.querySelector('a.journey-action-button')?.getAttribute('href'));
+        decorateExplorerJournal(state);
+        renderOverallProgress(groups, state, nextAction.querySelector('a.journey-action-button')?.getAttribute('href'),village);
         const reviewPanel=document.getElementById('journeyReviewTopics');
-        reviewPanel.closest('.journey-review').hidden = reviewAvailable && !topicStates.length;
-        if(reviewAvailable)renderTopicStatuses(reviewPanel,topicStates,accessible);
+        if(reviewAvailable)renderTopicStatuses(reviewPanel,topicStates,accessible,attempts.length>0);
         else {reviewPanel.replaceChildren(text('p','We could not load your review topics. You can still continue your mission.'));}
         status.textContent=state.optionalGuidanceUnavailable?'You can still open your chapters. Some progress or review details could not load.':'';
+        showCollectionProgress(user.uid,stamps,village);
         stats.hidden=false;page.hidden=false;
     } catch(error) {
         if(!current())return;
+        startLink.hidden=true;startLink.href='#nextStepTitle';
         console.warn('Journey page unavailable:',error);status.textContent=studentLoadMessage(error,'We could not load your journey. Choose Retry Loading Journey to try again.');
         renderStudentJourney(nextAction,{kind:'error'},loadJourneyPage);
     } finally {if(current()){nextAction.setAttribute('aria-busy','false');}}

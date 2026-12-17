@@ -65,6 +65,29 @@ export function assignmentProgressState(record, assignment, unavailable = false,
     if(['closed','withdrawn'].includes(assignment.status))return {status:'incomplete',label:'No verified completion before ending',timing:assignment.status==='closed'?'Activity closed':'Activity withdrawn'};
     return {status:'incomplete',label:record?.attempted ? 'Quiz attempted · review suggested' : 'Not yet completed',timing:due && deadline < now ? 'Past due · not yet completed' : due ? 'Due ' + assignmentDueInput(assignment.dueAt) : 'No due date'};
 }
+// A saved classroom attempt is evidence of a submission. Personal progress, help
+// requests and approaching deadlines do not change whether the goal was passed.
+export function assignmentLifecycle(assignment, evidence, readiness) {
+    if (assignment.status === 'withdrawn') return {student:'Withdrawn - no longer required',teacher:'Withdrawn',category:'ended'};
+    const closed = assignment.status === 'closed';
+    const result = !evidence || evidence.unavailable ? 'unavailable'
+        : evidence.completed ? 'passed' : evidence.attempted ? 'review' : 'waiting';
+    const student = closed ? 'Closed activity' : result === 'unavailable' ? 'Progress unavailable'
+        : result === 'passed' ? 'Completed' : readiness === 'unknown' ? 'Progress unavailable' : readiness === 'unavailable' ? 'Content unavailable'
+        : readiness === 'locked' ? 'Earlier lessons needed' : result === 'review' ? 'Try again'
+        : readiness === 'complete' && assignment.assignmentType !== 'targeted-review' ? 'Class quiz needed' : 'Ready to start';
+    if (result === 'unavailable') return {student,teacher:'Unavailable',category:result};
+    if (result === 'passed') return {student,teacher:'Passed',category:result};
+    if (result === 'review') return {student,teacher:closed?'Submitted before closing · did not pass':'Submitted · review suggested',category:result};
+    if (closed) return {student,teacher:'No saved submission',category:'ended'};
+    if (readiness === 'locked') return {student,teacher:'Earlier lessons needed',category:'locked'};
+    const teacher = readiness === 'unavailable' ? 'Lesson unavailable'
+        : readiness === 'unknown' ? 'No submission · readiness unknown'
+        : readiness === 'complete' && assignment.assignmentType !== 'targeted-review' ? 'Personal mission finished · class quiz needed'
+        : 'Awaiting quiz';
+    return {student,teacher,category:result};
+}
+
 // A review is based on newly saved evidence, never a historical completion flag.
 export function reviewEvidence(assignment,attempts,userId,now=Date.now()) {
     const anchor=assignment.assignedAt?.toMillis?.(),ended=['closed','withdrawn'].includes(assignment.status),cutoff=ended?assignment.endedAt?.toMillis?.():now;
@@ -123,4 +146,23 @@ export function reviewInterventionSummary(evidence,stages,followup=null){
   else {state=followup.change>0?'higher-practice-score':followup.change<0?'lower-practice-score':'same-practice-score';after='After guidance: '+followup.latest+'% (before guidance: '+followup.baseline+'%; change: '+(followup.change>0?'+':'')+followup.change+' percentage points).';next=followup.change>0?'A higher practice score is observed. Ask for a supporting clue and a new example before judging understanding.':'Another understanding check is useful. Discuss the specific misconception before assigning more work.';}
  }
  return {state,before,support,after,next,limit:'Saved practice scores may use different questions. This does not establish mastery, retention, or that guidance caused a change.'};
+}
+
+// Recognition is independent of quiz results, XP and leaderboard standings.
+export const recognitionBadges=[
+    {id:'effort',title:'Steady Explorer',reason:'You kept trying, even when it was hard.',icon:'M3 19 10 6l4 8 2-4 5 9H3ZM10 6V2h6l-2 2 2 2h-6'},
+    {id:'growth',title:'Rising Star',reason:'Your work shows how much you have improved.',icon:'m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z'},
+    {id:'curiosity',title:'Curious Historian',reason:'You asked a thoughtful question about history.',icon:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6M8 8a2 2 0 1 1 3 2l-1 1m0 2v.1'},
+    {id:'explanation',title:'Storyteller',reason:'You explained an idea clearly in your own words.',icon:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'}
+];
+export function recognitionIcon(parent,badge){
+    const medal=document.createElement('span');
+    medal.className='recognition-medal';
+    medal.dataset.badge=badge.id;
+    medal.setAttribute('aria-hidden','true');
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',badge.icon);
+    svg.append(path);medal.append(svg);parent.append(medal);
 }

@@ -262,8 +262,12 @@ function initializeAuthUI() {
                     if (auth.currentUser !== signedInUser) {
                         throw Object.assign(Error("Your session changed. Sign in again before finishing your student profile."), {code:"registration/session-changed"});
                     }
-                    if(!canResume&&!createdStudent&&(await getDocFromServer(doc(db,'learningSettings','registration'))).data()?.student===false){
-                        showMessage(message,'Student registration is temporarily paused.','error');return;
+                    if(!canResume&&!createdStudent){
+                        const policy=(await getDocFromServer(doc(db,'learningSettings','registration'))).data();
+                        if(auth.currentUser!==signedInUser)throw Object.assign(Error('Your session changed. Sign in again before submitting.'),{code:'registration/session-changed'});
+                        if(policy?.student===false){
+                            showMessage(message,'Student registration is temporarily paused.','error');return;
+                        }
                     }
                     const user = createdStudent || (canResume ? signedInUser : (await createUserWithEmailAndPassword(auth,email,password)).user);
                     createdStudent=user;
@@ -477,12 +481,12 @@ function initializeAuthUI() {
             try {
                 if (await maintenanceActive()) return window.location.replace('login.html?reason=maintenance');
                 await prepareAuthPersistence();
-                if (auth.currentUser?.uid !== signedInUser?.uid) {
+                if (auth.currentUser !== signedInUser) {
                     throw Object.assign(Error("Your session changed. Sign in again before submitting."), {code: "registration/session-changed"});
                 }
                 if (!canResume && !createdTeacher) {
                     const policy=(await getDocFromServer(doc(db,'learningSettings','registration'))).data();
-                    if(auth.currentUser?.uid!==signedInUser?.uid)throw Object.assign(Error('Your session changed.'),{code:'registration/session-changed'});
+                    if(auth.currentUser!==signedInUser)throw Object.assign(Error('Your session changed.'),{code:'registration/session-changed'});
                     if(policy?.teacher===false){
                         showMessage(message,policy.message||'Teacher registration is temporarily paused. Please try again later.', 'error');
                         return;
@@ -617,6 +621,12 @@ function initializeAuthUI() {
             loginBusy = true;
             setButtonLoading(submitButton, true, "Logging in...");
             let session = null;
+            const startingSession = auth.currentUser;
+            const checkStartingSession = () => {
+                if (auth.currentUser !== startingSession) {
+                    throw Object.assign(Error("The sign-in session changed."), {code:"auth/session-changed"});
+                }
+            };
             let usernameAuthenticated = false;
             const checkSession = () => {
                 if (!session || auth.currentUser !== session) {
@@ -625,18 +635,21 @@ function initializeAuthUI() {
             };
             try {
                 await prepareAuthPersistence(document.getElementById("rememberMe")?.checked === true);
+                checkStartingSession();
                 let user;
                 if (useUsername) {
                     if (await maintenanceActive()) throw Object.assign(Error(maintenanceMessage), {code:'auth/maintenance'});
                     const { studentAccessRequest } = await import('./student-access-client.js');
+                    checkStartingSession();
                     const { token } = await studentAccessRequest({ action: 'sign-in', username: identity, passphrase: password });
+                    checkStartingSession();
                     ({ user } = await signInWithCustomToken(auth, token));
                     usernameAuthenticated = true;
                 } else {
                     ({ user } = await signInWithEmailAndPassword(auth, identity, password));
                 }
                 if (passwordInput.value === password) passwordInput.value = "";
-                if (auth.currentUser?.uid === user.uid) session = auth.currentUser;
+                if (auth.currentUser === user) session = user;
                 checkSession();
 
                 const profile = await getDocFromServer(doc(db, "users", user.uid));
@@ -664,7 +677,7 @@ function initializeAuthUI() {
                     throw Object.assign(Error('Account access is unavailable.'), { code: 'auth/profile-access-denied' });
                 }
                 if (role === "teacher" && ["pending", "active"].includes(status)) {
-                    if (status === "pending" || !teacherVerifiedRevision || user.emailVerified !== true) {
+                    if (status === "pending" || !Number.isSafeInteger(teacherVerifiedRevision) || teacherVerifiedRevision < 1 || user.emailVerified !== true) {
                         openSignedInPage('teacher-application.html');
                         return;
                     }
@@ -697,8 +710,8 @@ function initializeAuthUI() {
                 const badUsernameCredentials = useUsername && error.code === 'functions/permission-denied';
                 if ((credentialErrors.has(error.code) || badUsernameCredentials) && passwordInput.value === password) passwordInput.value = "";
                 let feedback = getLoginErrorMessage(error.code);
-                if (useUsername && !usernameAuthenticated) {
-                    if (badUsernameCredentials) feedback = 'Check your username and password. Select Forgot password? to see your recovery options.';
+                if (useUsername && !usernameAuthenticated && error.code !== 'auth/session-changed') {
+                    if (badUsernameCredentials) feedback = 'Check your username and password. Capital letters matter. For older accounts, try typing your username in lowercase.';
                     else if (['functions/resource-exhausted', 'functions/failed-precondition', 'app/verification-unavailable'].includes(error.code)) feedback = error.message;
                     else if (error.code !== 'auth/session-persistence-unavailable') feedback = 'Username sign-in is temporarily unavailable. Try again in a moment.';
                 }

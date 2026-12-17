@@ -608,3 +608,108 @@ body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summar
 body.discovery-museum-page.lakbay-theme[data-role="student"] .achievement-summary-card strong {
     font-size: clamp(1rem, 3vw, 1.4rem);
 }
+
+/* Collection hall */
+body.discovery-museum-page.lakbay-theme[data-role="student"] #student-main .achievements-hero {
+    padding:clamp(20px,2.2vw,32px) clamp(20px,2.8vw,40px);
+    position:relative;isolation:isolate;overflow:hidden;
+    border:1px solid #947e55;border-radius:23px;margin-bottom:16px;
+    background:linear-gradient(95deg,#102e3efa 5%,#102f40e8 38%,#102e4287 76%,#102838b8),
+        url("../assets/landing/hero-coastal-dawn.webp") center 52% / cover #113446;
+    box-shadow:inset 0 -26px 50px #071e3040,0 10px 30px #06101a33;
+}
+body.discovery-museum-page.lakbay-theme[data-role="student"] #student-main .achievements-hero h1 {
+    color:#ffe8b5;font-size:clamp(1.75rem,3.15vw,2.8rem);text-wrap:balance;
+    line-height:1.12;margin:0 0 10px;text-shadow:0 2px 8px #071d2e;
+}
+body.discovery-museum-page.lakbay-theme[data-role="student"] #student-main .achievements-hero p {
+    max-width:44ch;line-height:1.5;color:#e1edf2;
+}
+.discovery-museum-page .museum-hero-display {
+    position:relative;padding:0 4% 8px;border:0;align-items:end;
+    background:radial-gradient(ellipse at 60% 75%,#ffdc8652,transparent 72%);
+}
+.museum-hero-display::after {
+    content:"";position:absolute;bottom:0;left:1%;right:1%;height:8px;
+    background:linear-gradient(#f2d598,#8b6035 36%,#4f3828 42%,#916841);
+    box-shadow:0 6px 8px #061c2c99;border-radius:60% 60% 6px 6px;
+}
+.discovery-museum-page .museum-hero-display img {max-height:clamp(90px,11vw,154px);filter:drop-shadow(0 7px 5px #04141ced)}
+.discovery-museum-page #student-main .achievement-summary-grid {margin:0 0 16px;gap:12px}
+.discovery-museum-page #student-main .achievement-summary-card {
+    min-width:0;min-height:0;padding:13px 18px;gap:14px;
+    background:linear-gradient(110deg,#183749,#102b3d);border:1px solid #436172;border-radius:17px;
+}
+.discovery-museum-page #student-main .achievement-summary-card[aria-pressed=true] {
+    background:linear-gradient(115deg,#25514e,#173b42);border-color:#d3b471;
+    box-shadow:inset 0 -3px #e6bf73,0 5px 12px #05162240;
+}
+.discovery-museum-page #student-main .achievement-summary-card>div:last-child {
+    flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:6px;
+}
+.discovery-museum-page #student-main .achievement-summary-card>div>span {color:#eaf4f8;font-size:1.05rem;font-weight:750}
+.discovery-museum-page #student-main .achievement-summary-card strong {
+    font-size:1.04rem;line-height:1.2;padding:6px 12px;border-radius:22px;
+    background:#0c2434;color:#c8dbe5;overflow-wrap:anywhere;
+}
+.discovery-museum-page #student-main .achievement-summary-card[aria-pressed=true] strong {background:#ffde99;color:#162e3c}
+.discovery-museum-page #student-main .achievement-summary-card .achievement-summary-icon {
+    width:49px;height:49px;border-radius:50%;background:radial-gradient(circle,#40534b,#102738);
+}
+.discovery-museum-page #student-main .achievement-summary-icon img {width:81%;height:81%}
+.discovery-museum-page #student-main .achievement-section {border-radius:21px;padding:clamp(16px,2vw,26px);background:linear-gradient(145deg,#143346,#0e2739 75%)}
+.discovery-museum-page #student-main .achievement-section .section-heading {margin:0 0 17px;padding:0 0 16px}
+.discovery-museum-page #student-main .achievement-section .section-heading>div {width:100%;min-width:0}
+.discovery-museum-page #student-main .section-heading h2 {margin:0;font-size:clamp(1.38rem,2.2vw,1.9rem);color:#f2f5f5}
+.discovery-museum-page #student-main .achievement-section .section-heading p {margin:5px 0 0;line-height:1.45;font-size:.96rem}
+#artifacts:not(:has(#artifactEmpty:not([hidden]))) .section-heading>div {display:grid;grid-template-columns:1fr auto;gap:0 14px;align-items:center}
+#artifacts:not(:has(#artifactEmpty:not([hidden]))) .museum-gallery-tools {display:contents}
+#artifacts .museum-introduction {grid-column:1}
+#artifacts .museum-wall-link {grid-row:1/3;grid-column:2;display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:13px;background:#193e44;border-color:#5d817a;color:#ffdda1}
+#student-main .museum-search {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+#student-main .museum-search input {flex:1 1 200px;min-width:0;max-width:30rem;padding:11px 14px;color:#edf6fa;border:1px solid #517388;background:#0b2133;border-radius:12px;font:inherit}
+#student-main .museum-search input::placeholder {color:#bed4df}
+#student-main .museum-search [role=status] {color:#c6dde2}
+#student-main .museum-search [hidden],#student-main .badge-collection>article[hidden] {display:none!important}
+.discovery-museum-page #student-main .achievement-artifact-card {border-radius:19px;border-color:#466877;background:#122f41;box-shadow:0 6px 14px #05172442}
+.discovery-museum-page #student-main .artifact-card .achievement-badge-content {gap:9px;padding:17px}
+.discovery-museum-page #student-main .achievement-badge-content h3 {line-height:1.28;color:#ffe4a8;font-size:1.18rem;margin:0}
+.discovery-museum-page #student-main .achievement-badge-content p {color:#d0e2e9;line-height:1.55;margin:0}
+.discovery-museum-page #student-main .achievement-earned-date {color:#addbcc;font-size:.84rem}
+.discovery-museum-page #student-main .artifact-card-actions .artifact-view-button {border-radius:12px;background:linear-gradient(115deg,#ffe5ac,#eab765);color:#102537;font-weight:800}
+.discovery-museum-page #student-main .achievement-badge-card {background:linear-gradient(140deg,#1b4247,#112b40);border:1px solid #567875;border-radius:18px}
+.discovery-museum-page #student-main .achievement-empty-state:not([hidden]) {
+    display:flex;align-items:center;justify-content:center;gap:clamp(18px,3vw,36px);padding:clamp(18px,3vw,34px);
+    border:1px solid #507678;border-radius:18px;background:radial-gradient(ellipse at 15% 60%,#23504f,#112d41 70%);
+}
+#student-main .achievement-empty-state .museum-starter-preview {margin:0;display:grid;justify-items:center;gap:8px;flex:0 1 210px;color:#dcebef;text-align:center}
+#student-main .achievement-empty-state .museum-starter-art {width:100%;height:auto;max-width:210px;border:2px solid #c6ac72;border-radius:13px}
+#student-main .achievement-empty-state strong {font-size:1.23rem;color:#ffe4aa}
+#student-main .achievement-empty-state p {margin:7px 0 14px;line-height:1.45}
+#student-main .achievement-empty-state a {display:inline-flex;justify-content:center;align-items:center;min-height:46px;padding:11px 17px;border-radius:13px}
+@media(max-width:760px) {
+    body.discovery-museum-page.lakbay-theme[data-role="student"] #student-main .achievements-hero {grid-template-columns:1fr;text-align:center;padding:18px;gap:12px}
+    body.discovery-museum-page.lakbay-theme[data-role="student"] #student-main .achievements-hero p {margin:auto;font-size:.93rem}
+    .discovery-museum-page .museum-hero-display {max-width:256px;width:100%;justify-self:center}
+    .discovery-museum-page .museum-hero-display img {max-height:76px}
+    #artifacts:not(:has(#artifactEmpty:not([hidden]))) .section-heading>div {display:block}
+    #artifacts .museum-wall-link {margin-top:12px}
+    .discovery-museum-page #student-main .achievement-summary-card {padding:11px;gap:9px}
+    .discovery-museum-page #student-main .achievement-summary-card>div>span {font-size:.94rem;overflow-wrap:normal}
+    .discovery-museum-page #student-main .achievement-summary-card .achievement-summary-icon {width:38px;height:38px}
+    .discovery-museum-page #student-main .achievement-summary-card strong {font-size:.94rem;padding:4px 9px}
+}
+@media(max-width:580px) {
+    .discovery-museum-page #student-main .achievement-summary-grid {gap:9px}
+    .discovery-museum-page #student-main .achievement-summary-card {flex-direction:column;justify-content:center;gap:6px}
+    .discovery-museum-page #student-main .achievement-summary-card>div:last-child {justify-content:center;flex:0 1 auto;gap:6px;width:100%}
+    .discovery-museum-page #student-main .achievement-empty-state:not([hidden]) {flex-direction:column;text-align:center;gap:14px}
+    #student-main .achievement-empty-state .museum-starter-preview {flex:none;max-width:100%}
+    #student-main .achievement-empty-state .museum-starter-art {max-width:172px}
+}
+@media(prefers-reduced-motion:no-preference) {
+    .discovery-museum-page:not(.lakbay-reduce-motion) .museum-hero-display img {animation:museum-arrival .55s ease-out both}
+    .discovery-museum-page:not(.lakbay-reduce-motion) .museum-hero-display .museum-hero-jar {animation-delay:.1s}
+    .discovery-museum-page:not(.lakbay-reduce-motion) #student-main .achievement-summary-card:hover {border-color:#f4ce86}
+}
+@keyframes museum-arrival {from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}

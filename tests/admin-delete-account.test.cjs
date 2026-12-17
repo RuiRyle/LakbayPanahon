@@ -43,7 +43,7 @@ test('blocks active classes and Plus, accepts archived classes',async()=>{
 test('removes student credentials and roster membership, preserves historical records',async()=>{
     const {rows,run}=fixture();
     rows.get('users/u').studentId='LP-1';
-    rows.set('studentAccessAccounts/LP-1',{uid:'u',username:'juan'});
+    rows.set('studentAccessAccounts/LP-1',{uid:'u',username:'Juan'});
     const index='studentAccessUsernames/'+require('node:crypto').createHash('sha256').update('student-username:juan').digest('hex');
     rows.set(index,{studentId:'LP-1'});
     rows.set('classMembers/u_a',{userId:'u'});

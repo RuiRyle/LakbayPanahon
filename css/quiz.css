@@ -1995,7 +1995,7 @@ body.lakbay-theme.mission-quiz-web[data-role="student"] .mission-checkpoint.flag
     background: #1d4942;
     color: #f2fff6;
 }
-.mission-quiz-web .mission-checkpoint.answered .mission-checkpoint-dot::after {
+.mission-quiz-web .mission-checkpoint[data-outcome] .mission-checkpoint-dot::after {
     content: '✓' / '';
     position: absolute;
     inset: auto -2px -2px auto;
@@ -2941,12 +2941,32 @@ body.mission-quiz-web.lakbay-theme[data-role="student"] #missionCheckpoints .mis
     color:#cce2ed;border:2px solid #5e8292;border-radius:50%;font-size:1rem;
 }
 body.mission-quiz-web.lakbay-theme[data-role="student"] #missionCheckpoints .answered .mission-checkpoint-dot {
-    background:#175047;color:#d7ffed;border-color:#7bbfa7;
+    background:#28485f;color:#e1f2ff;border-color:#96bdcf;
 }
 body.mission-quiz-web.lakbay-theme[data-role="student"] #missionCheckpoints .current .mission-checkpoint-dot {
     background:#ffda8c;color:#102b41;border-color:#ffe7ae;box-shadow:0 0 0 5px #edc27329;
 }
-#missionCheckpoints .current .mission-checkpoint-dot::after {content:none}
+#quizContent #missionCheckpoints .mission-checkpoint[data-outcome] .mission-checkpoint-dot {
+    position:relative; background:#175047; color:#d7ffed; border-color:#7bbfa7;
+}
+#quizContent #missionCheckpoints .mission-checkpoint[data-outcome="incorrect"] .mission-checkpoint-dot {
+    background:#582e3d; color:#fff3ed; border-color:#ffab9f;
+}
+#missionCheckpoints .mission-checkpoint[data-outcome] .mission-checkpoint-dot::after {
+    width:18px; height:18px; font-size:14px; box-shadow:0 0 0 2px #102538;
+}
+#missionCheckpoints .mission-checkpoint[data-outcome="incorrect"] .mission-checkpoint-dot::after {
+    content:'×' / ''; background:#ffb5aa; color:#4c1722; font-size:17px;
+}
+@media (prefers-reduced-motion:no-preference) {
+    body:not(.lakbay-reduce-motion) #missionCheckpoints .just-graded .mission-checkpoint-dot::after {
+        animation:quiz-mark-arrival .26s ease-out;
+    }
+}
+@keyframes quiz-mark-arrival {
+    from { transform:scale(.6); opacity:.4; }
+    70% { transform:scale(1.12); }
+}
 #quizContent .quiz-heart-meter .quiz-heart-tokens span {font-size:1.45rem;width:36px;height:36px}
 #quizContent #quizLifeline {border-radius:99px;min-height:46px;border:1px solid #8bbdaf;background:#174341;color:#dbfff0}
 #quizContent #quizLifeline:disabled {opacity:.76}

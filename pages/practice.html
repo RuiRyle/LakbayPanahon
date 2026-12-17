@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="../css/app-dialog.css">
     <link rel="stylesheet" href="../css/contrast-refinements.css">
 <link rel="stylesheet" href="../css/interface-icons.css">
+<link rel="stylesheet" href="../css/learning-view.css">
 </head>
 
 
@@ -235,6 +236,7 @@
         ====================================== -->
 
         <div class="practice-page">
+            <div class="activity-view-bar"><a id="practiceExit" class="activity-exit" href="my-journey.html">Exit practice</a><div class="learning-view-controls" aria-label="Learning view"><button type="button" data-learning-fullscreen class="view-expand-button" aria-label="Enter full screen" title="Enter full screen" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="view-expand" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="view-collapse" d="M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5"/></svg></button><span role="status" data-learning-fullscreen-status></span></div></div>
 
 
             <!-- LOADING -->
@@ -314,7 +316,7 @@
 
                     <progress id="practiceRoundMeter" class="practice-round-meter" aria-label="Position in practice round" max="1" value="0"></progress>
                     <p id="practiceTopicContext" class="practice-topic-context" hidden></p>
-                    <h2 id="practiceQuestion">
+                    <h2 id="practiceQuestion" lang="en" translate="no">
                         Practice Question
                     </h2>
 
@@ -329,7 +331,7 @@
 
                     <div
                         class="practice-options"
-                        id="practiceOptions" role="group" aria-labelledby="practiceQuestion" aria-describedby="practiceAnswerHelp"
+                        id="practiceOptions" lang="en" translate="no" role="group" aria-labelledby="practiceQuestion" aria-describedby="practiceAnswerHelp"
                     ></div>
 
 
@@ -477,5 +479,5 @@
 
 <script type="module" src="../js/page-transition.js"></script>
     <script type="module" src="../js/expedition-ui.js"></script>
-<script type="module" src="../js/level-rewards.js"></script></body>
+<script type="module" src="../js/level-rewards.js"></script><script type="module" src="../js/learning-view.js"></script></body>
 </html>

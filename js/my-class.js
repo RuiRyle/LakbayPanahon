@@ -1,10 +1,10 @@
 import {classroomAssignmentEvidence} from './classroom-submission-policy.js';
 import {appConfirm} from './app-dialog.js';
-import {reviewEvidence,assignmentProgressState,publicationVersion} from './teacher-class-policy.js';
+import {reviewEvidence,assignmentLifecycle,publicationVersion} from './teacher-class-policy.js';
 import {studentLoadMessage} from './student-status.js';
 import {classAnnouncementSeenKey,classAnnouncementVersion,publishedAnnouncements,renderClassAnnouncements} from './class-announcements.js';
 import {acknowledgeClassActivity,acknowledgeReflectionGuidance,classActivityUpdateKinds,notificationActivityType} from './class-notification-state.js';
-import {renderStudentFeedback,renderClassmates,renderMissionHelp,renderClassReplyIndicator,renderReviewReflection,renderStudentReviewStages} from './student-feedback.js';
+import {renderRecognitionAwards,renderStudentFeedback,renderClassmates,renderMissionHelp,renderClassReplyIndicator,renderReviewReflection,renderStudentReviewStages} from './student-feedback.js';
 ﻿import {auth,db} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {collection,doc,getDocFromServer,getDocs,getDocsFromServer,onSnapshot,query,where} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
@@ -107,6 +107,79 @@ const classroomMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');c
 function openVisibleClassDirectory(card) {
  card?.querySelector('.class-community-view:not([hidden]) .classmates-panel')?.dispatchEvent(new Event('classmates:open'));
 }
+// The overview points into the same classroom panels, preserving filters, access checks and quiz attribution.
+function renderClassOverview(overview, card, record, items, sections) {
+ const task=text('section','','class-next-step');
+ const news=text('section','','class-latest-note');
+ overview.prepend(task,news);
+ function heading(label,icon){
+  const title=text('h3','');
+  const mark=text('span','','interface-icon interface-icon--'+icon);
+  mark.setAttribute('aria-hidden','true');
+  title.append(mark,text('span',label));
+  return title;
+ }
+ function openPanel(label,index,item){
+  const button=text('button',label,'class-overview-action');
+  button.type='button';
+  button.addEventListener('click',()=>{
+   if(item){
+    card.dispatchEvent(new CustomEvent('class-open-activities',{detail:{
+     assignmentId:item.dataset.assignmentId,activityType:item.dataset.assignmentType
+    }}));
+   }else{
+    sections[index].button.click();
+    sections[index].button.focus();
+   }
+  });
+  return button;
+ }
+ function refreshTask(){
+  const active=items.filter(item=>item.dataset.ended!=='true');
+  const pending=active.filter(item=>item.dataset.state!=='complete');
+  const ready=pending.filter(item=>item.dataset.state!=='unknown'&&item.querySelector('.assignment-primary-action'));
+  const next=ready.find(item=>item.dataset.waiting!=='true')||ready[0]||pending.find(item=>item.dataset.state==='locked')||pending[0];
+  const unavailable=record.assignmentError||(!ready.length&&pending.some(item=>item.dataset.state==='unknown'));
+  const archived=record.status!=='active';
+  const key=JSON.stringify([archived,unavailable,next?.dataset.assignmentType,next?.dataset.assignmentId]);
+  if(task.dataset.view===key)return;
+  task.dataset.view=key;
+  task.replaceChildren(heading('Your next activity','book-open'));
+  if(archived||unavailable){
+   task.append(text('p',archived?'This class is archived. Your completed missions remain saved.':'Open Activities to check your assignments and retry loading.'),
+    openPanel('View activities',1));
+  }else if(next){
+   const title=text('h4',next.querySelector('.assignment-heading h4').textContent);
+   title.translate=false;
+   task.append(title);
+   const due=next.querySelector('.assignment-due');
+   if(due)task.append(due.cloneNode(true));
+   const label=next.querySelector('.assignment-state');
+   if(label)task.append(text('p',label.textContent,'class-next-status'));
+   task.append(openPanel(next.dataset.state==='locked'?'See requirements':'View activity',1,next));
+  }else{
+   task.append(text('h4',active.length?'All caught up!':'No assignments yet'),
+    text('p',active.length?'You finished all your current activities.':'Your teacher’s assignments will appear here.'),
+    active.length?openPanel('View activities',1):link('Go to My Journey','my-journey.html'));
+  }
+ }
+ function refreshNews(){
+  news.replaceChildren(heading('Latest announcement','mail'));
+  const latest=publishedAnnouncements(record.announcements||[],record.id)[0];
+  if(record.announcementError){
+   news.append(text('p','Announcements could not load.'),openPanel('View announcements',2));
+  }else if(latest){
+   const title=text('h4',latest.title),preview=text('p',latest.body,'class-note-preview');
+   title.translate=preview.translate=false;
+   news.append(title,preview,openPanel('Read announcement',2));
+  }else news.append(text('p','Your teacher’s announcements will appear here.'));
+ }
+ refreshTask();
+ refreshNews();
+ card.addEventListener('class-help-state',refreshTask);
+ card.addEventListener('class-announcements-updated',refreshNews);
+}
+
 function organizeClass(card,record){
  const navigation=text('nav','','class-section-nav');navigation.setAttribute('role','tablist');navigation.setAttribute('aria-label','Class sections');
  const sections=[
@@ -115,7 +188,7 @@ function organizeClass(card,record){
   ['Announcements','class-updates-view','mail'],
   ['Leaderboard','class-community-view','landmark']
  ].map(([label,className,icon])=>({label,icon,panel:text('div','',className)}));
- for(const child of [...card.children]){if(child.matches('header,.class-description,.class-action-status'))continue;const target=child.matches('.class-feedback')?sections[0]:child.matches('.classmates-panel')?sections[3]:child.matches('.class-announcements')?sections[2]:sections[1];target.panel.append(child);}
+ for(const child of [...card.children]){if(child.matches('header,.class-description,.class-action-status'))continue;const target=child.matches('.class-feedback,.recognition-awards')?sections[0]:child.matches('.classmates-panel')?sections[3]:child.matches('.class-announcements')?sections[2]:sections[1];target.panel.append(child);}
  const activate=(entry,focus=false)=>{classSectionViews.set(card.dataset.classId,entry.label);for(const item of sections){const active=item===entry;item.panel.hidden=!active;item.button.setAttribute('aria-selected',String(active));item.button.tabIndex=active?0:-1;}if(focus)entry.button.focus();animateClassView(entry.panel);if(card.isConnected&&!card.hidden)openVisibleClassDirectory(card);};
  for(const [index,entry] of sections.entries()){
   const button=text('button','','class-section-button');button.type='button';entry.button=button;
@@ -156,7 +229,7 @@ function organizeClass(card,record){
  const guidanceDrawer=overview.querySelector('.class-guidance-drawer');
  if (guidanceDrawer) {
   const teacherUpdates=text('section','','class-teacher-updates');
-  teacherUpdates.append(text('h3','From your teacher','class-teacher-updates-title'));
+  teacherUpdates.setAttribute('aria-label','From your teacher');
   teacherUpdates.append(guidanceDrawer);
   overview.append(teacherUpdates);
  }
@@ -171,7 +244,7 @@ function organizeClass(card,record){
   const filterItems=()=>{
    for(const item of items){
     const ended=item.dataset.ended==='true',complete=item.dataset.state==='complete';
-    const matches={all:true,todo:!ended&&!complete,waiting:item.dataset.waiting==='true',complete:!ended&&complete,ended};
+    const matches={all:true,todo:!ended&&!complete,waiting:!ended&&item.dataset.waiting==='true',complete:!ended&&complete,ended};
     item.hidden=!matches[filter.value];
    }
    for(const group of [endedHistory,history]){
@@ -183,6 +256,7 @@ function organizeClass(card,record){
   };
   filter.addEventListener('change',filterItems);card.addEventListener('class-help-state',filterItems);filterItems();
  }
+ renderClassOverview(overview,card,record,items,sections);
  const unseenKey=classAnnouncementSeenKey(auth.currentUser?.uid,card.dataset.classId);
  let announcementVersion=record.announcementError?'':classAnnouncementVersion(publishedAnnouncements(record.announcements||[],record.id),record.announcementVersionTeacherName);
  let announcementsSeen=false;
@@ -191,8 +265,13 @@ function organizeClass(card,record){
   const feedback=overview.querySelector('.class-feedback');
   const unread=Number(feedback?.dataset.unread||0);
   const news=!announcementsSeen&&!!announcementVersion;
-  sections[2].caption.textContent='Announcements'+(news?' - New':'');
-  sections[0].caption.textContent='Overview'+(unread?' - '+unread+' new feedback':'');
+  for(const [entry,value] of [[sections[2],news?'New':''],[sections[0],unread?String(unread):'']]){
+   let badge=entry.button.querySelector('.class-tab-update');
+   if(!value){badge?.remove();continue;}
+   if(!badge){badge=text('small','','class-tab-update');entry.button.append(badge);}
+   badge.textContent=value;
+   if(entry===sections[0])badge.setAttribute('aria-label',unread+' new feedback');
+  }
   if(!guidanceDrawer)return;
   guidanceDrawer.dataset.unread=String(unread>0);
   const badge=guidanceDrawer.querySelector('.class-guidance-status');
@@ -236,6 +315,17 @@ function organizeClass(card,record){
    const item=[...sections[2].panel.querySelectorAll('[data-announcement-id]')].find(row=>row.dataset.announcementId===id);
    if(item){sections[2].button.click();reveal(item);}
    onResolved(Boolean(item));
+  }else if(kind==='recognition'){
+   activate(sections[0]);
+   const awards=overview.querySelector('.recognition-awards');
+   const showAward=()=>{
+    const award=[...awards.querySelectorAll('[data-award-id]')].find(item=>item.dataset.awardId===id);
+    if(award&&!overview.hidden)reveal(award);
+    onResolved(Boolean(award));
+   };
+   if(!awards)onResolved(false);
+   else if(awards.dataset.state==='loading')awards.addEventListener('awards-loaded',showAward,{once:true});
+   else showAward();
   }else if(kind==='feedback'){
    activate(sections[0]);
    const drawer=feedback?.closest('details');
@@ -275,12 +365,17 @@ function renderClass(record,path,progress,progressAvailable,request,uid,attempts
  const notice=text('p','','class-action-status');notice.setAttribute('role','status');card.append(notice);
  leave.addEventListener('click',async()=>{if(generation!==request||auth.currentUser?.uid!==uid)return;if(!(await appConfirm('Leave this class? Your saved mission progress and rewards will remain.')))return;if(generation!==request||auth.currentUser?.uid!==uid)return;leave.disabled=true;const session=sessionGeneration;try{await leaveStudentClass(record.id);if(sessionGeneration===session&&auth.currentUser?.uid===uid){classroomReturnHandled=true;window.dispatchEvent(new Event('lakbay:class-updates-changed'));window.top.location.replace(new URL('student-shell.html', window.location.href).href);}}catch(error){if(generation===request){notice.textContent=error.code==='class/membership-unconfirmed'?error.message:'Could not leave this class. Please try again.';leave.disabled=false;}}});
  if(record.description)card.append(text('p',record.description,'class-description'));
- const classEvidence=a=>classroomAssignmentEvidence(a,attempts,record.membership,uid);
- const completed=a=>a.status==='withdrawn'?false:a.assignmentType==='targeted-review'?(attemptsAvailable&&reviewEvidence(a,attempts,uid).completed&&!reviewEvidence(a,attempts,uid).unavailable):(attemptsAvailable&&!classEvidence(a).unavailable&&classEvidence(a).completed);
- const assignmentEvidenceKnown=a=>progressAvailable&&(a.assignmentType==='targeted-review'?(attemptsAvailable&&!reviewEvidence(a,attempts,uid).unavailable):attemptsAvailable&&!classEvidence(a).unavailable);
- const completedInJourney=assignment=>progress.some(p=>p.userId===uid&&p.chapterId===assignment.chapterId&&p.missionId===assignment.missionId&&p.completed===true);
- const quizIsNext=assignment=>assignment.assignmentType!=='targeted-review'&&
-  (classEvidence(assignment).attempted||completedInJourney(assignment));
+ // Evaluate each submission once so the overview, progress count and activity
+ // all use the same evidence. A journey read failure only affects navigation.
+ const evidenceByAssignment=new Map();
+ for(const assignment of record.assignments){
+  const result=!attemptsAvailable?null:assignment.assignmentType==='targeted-review'
+   ?reviewEvidence(assignment,attempts,uid)
+   :classroomAssignmentEvidence(assignment,attempts,record.membership,uid);
+  evidenceByAssignment.set(assignment,result?.unavailable?null:result);
+ }
+ const assignmentEvidenceKnown=a=>!!evidenceByAssignment.get(a);
+ const completed=a=>a.status!=='withdrawn'&&evidenceByAssignment.get(a)?.completed===true;
  const activeAssignments=record.assignments.filter(a=>a.status==='published');
  const makeRetry=()=>{
   const retry=text('button','Refresh Classes','text-button');
@@ -300,6 +395,7 @@ function renderClass(record,path,progress,progressAvailable,request,uid,attempts
  renderClassAnnouncements(card,record);
  const targetFeedback=!classroomReturnHandled&&classroomReturnParams.get('classroom')===record.id&&
   classroomReturnParams.get('update')==='feedback'?classroomReturnParams.get('item'):null;
+ renderRecognitionAwards(card,record,()=>generation===request&&auth.currentUser?.uid===uid);
  renderStudentFeedback(card,record,path,()=>generation===request&&auth.currentUser?.uid===uid,targetFeedback);
  const activityHeading=text('header','','class-activities-heading');
  const activityIcon=text('span','','interface-icon interface-icon--book-open');
@@ -337,24 +433,33 @@ function renderClass(record,path,progress,progressAvailable,request,uid,attempts
  for(const assignment of record.assignments){
   const item=document.createElement('article');item.className='class-assignment';item.dataset.assignmentId=assignment.id;const ended=['closed','withdrawn'].includes(assignment.status);item.dataset.ended=String(ended);
   const mission=path.find(m=>m.id===assignment.missionId&&m.chapterId===assignment.chapterId);
-  const review=assignment.assignmentType==='targeted-review',evidence=review&&attemptsAvailable?reviewEvidence(assignment,attempts,uid):null;
+  const review=assignment.assignmentType==='targeted-review',evidence=evidenceByAssignment.get(assignment);
   item.dataset.assignmentType=review?'targeted-review':'class-goal';
-  const complete=progressAvailable&&completed(assignment);
+  const complete=completed(assignment);
   const evidenceKnown=assignmentEvidenceKnown(assignment);
-  if(review){item.append(text('p','Your teacher picked this topic for you to review. Read their instructions, review the lesson, then pass the quiz again.'));if(!attemptsAvailable||evidence?.unavailable)item.append(text('p','Review results could not be verified. Refresh Classes to check again.','class-warning'));else if(evidence?.attempted)item.append(text('p','Latest review score: '+(evidence.latest??'unavailable')+'%'+(evidence.baseline!=null?' | Before assignment: '+evidence.baseline+'%':'')+(evidence.change!=null?' | Change: '+(evidence.change>0?'+':'')+evidence.change+' percentage points':'')+'. '+(evidence.completed?'Practice goal reached. Your explanation and teacher guidance are separate steps.':'Keep practicing and try again.')));}
-  const deadline=dueDate(assignment.dueAt),late=!complete&&deadline&&deadline.getTime()<Date.now();item.dataset.state=ended?assignment.status:!evidenceKnown?'unknown':complete?'complete':!mission||!mission.accessible?'locked':late?'late':'available';
+  const readiness=!progressAvailable?'unknown':!mission?'unavailable':!mission.accessible?'locked':mission.completed?'complete':'ready';
+  const lifecycle=assignmentLifecycle(assignment,evidence,readiness);
+  if(review){item.append(text('p','Your teacher picked this topic for you to review. Read their instructions, review the lesson, then pass the quiz again.'));if(!evidenceKnown)item.append(text('p','Review results could not be verified. Refresh Classes to check again.','class-warning'));else if(evidence?.attempted)item.append(text('p','Latest review score: '+(evidence.latest??'unavailable')+'%'+(evidence.baseline!=null?' | Before assignment: '+evidence.baseline+'%':'')+(evidence.change!=null?' | Change: '+(evidence.change>0?'+':'')+evidence.change+' percentage points':'')+'. '+(evidence.completed?'Practice goal reached. Your explanation and teacher guidance are separate steps.':'Keep practicing and try again.')));}
+  const deadline=dueDate(assignment.dueAt),late=!complete&&deadline&&deadline.getTime()<Date.now();item.dataset.state=ended?assignment.status:!evidenceKnown?'unknown':complete?'complete':!progressAvailable?'unknown':!mission?'missing':!mission.accessible?'locked':late?'late':'available';
   const heading=text('div','','assignment-heading');
   const meta=text('div','','assignment-meta');
-  meta.append(text('span',ended?(assignment.status==='closed'?'Closed activity':'Withdrawn - no longer required'):!evidenceKnown?'Progress unavailable':complete?'Completed':!mission?'Content unavailable':!mission.accessible?'Earlier lessons needed':late?'Past due':'Ready','assignment-state'+(complete?' is-complete':'')));
+  meta.append(text('span',lifecycle.student,'assignment-state'+(complete?' is-complete':'')));
+  item.dataset.outcome=lifecycle.category;
+  if(!ended&&late&&evidenceKnown)meta.append(text('span','Past due','assignment-overdue'));
+  if(!ended&&!review&&evidence?.attempted&&Number.isFinite(evidence.bestScore)){
+   meta.append(text('span','Best class quiz: '+evidence.bestScore+'%','assignment-best-score'));
+  }
   if(!ended&&deadline)meta.append(text('p','Due '+deadline.toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'})+' (Philippine time)','assignment-due'));
   const purpose=text('span','','assignment-purpose');
   const purposeIcon=text('span','','interface-icon interface-icon--'+(review?'search':'book-open'));
   purposeIcon.setAttribute('aria-hidden','true');
   purpose.append(purposeIcon,review?'Personal review':'Class assignment');
-  heading.append(purpose,text('h4',assignment.title||mission?.title||'Assigned mission'),meta);
+  const assignmentName=text('h4',assignment.title||mission?.title||'Assigned mission');
+  if(assignment.title)assignmentName.translate=false;
+  heading.append(purpose,assignmentName,meta);
   item.prepend(heading);
-  if(!review&&!ended&&completedInJourney(assignment)&&!complete)item.append(text('p','You finished this mission in My Journey. Take the quiz here to send your result to your teacher.','class-completion-note'));
-  if(!ended&&progressAvailable&&mission&&!mission.accessible&&record.status==='active'){
+  if(!review&&!ended&&mission?.completed&&evidenceKnown&&!complete)item.append(text('p','You finished this mission in My Journey. Take the quiz here to send your result to your teacher.','class-completion-note'));
+  if(!ended&&!complete&&progressAvailable&&mission&&!mission.accessible&&record.status==='active'){
    const readiness=assignmentReadiness(path,assignment),preparation=text('div','','assignment-preparation');
    preparation.append(text('strong','This lesson is further along your journey'),text('p','Being assigned a mission does not skip earlier lessons. Complete your next learning step first; this assignment will stay here.'));
    if(readiness.next)preparation.append(text('p','Your next lesson: '+readiness.next.title),link('Continue earlier lesson','story.html?'+new URLSearchParams({chapter:readiness.next.chapterId,mission:readiness.next.id})));
@@ -366,13 +471,13 @@ function renderClass(record,path,progress,progressAvailable,request,uid,attempts
   if(ended)item.append(text('p',assignment.status==='closed'?'Your teacher finished this activity. Earlier results and messages stay here; new independent learning does not change this activity.':'Your teacher cancelled this activity. You do not need to finish it. Your own learning progress and rewards are unchanged.','class-ended-note'));
   if(ended&&assignment.status==='closed')item.append(text('p',!evidenceKnown?'Earlier results could not be verified.':complete?'Completed before this activity closed.':'No verified completion recorded before this activity closed.','class-ended-outcome'));
   if(ended&&dueDate(assignment.endedAt))item.append(text('p','Ended '+dueDate(assignment.endedAt).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'})+' (Philippine time)','assignment-ended-date'));
-  if(!ended&&deadline&&progressAvailable&&mission&&!mission.accessible)item.append(text('p','If you cannot reach this lesson before the due date, use Ask your teacher for help below.','class-completion-note'));
+  if(!ended&&!complete&&deadline&&progressAvailable&&mission&&!mission.accessible)item.append(text('p','If you cannot reach this lesson before the due date, use Ask your teacher for help below.','class-completion-note'));
   if(ended){item.append(link('Continue my own learning','my-journey.html'));}
   else if(progressAvailable&&mission?.accessible&&record.status==='active'){
    const actions=text('div','','assignment-actions');
    const lesson=link(review?(assignment.reviewTopic?'Review this topic':'Revisit lesson'):complete?'Review Lesson':'Open Lesson','story.html?'+new URLSearchParams({chapter:assignment.chapterId,mission:assignment.missionId,...(review&&assignment.reviewTopic?{reviewTopic:assignment.reviewTopic}:{})}),record.id,assignment.id);
-   const quiz=link(complete?'Try another class quiz':'Take class quiz','quiz.html?'+new URLSearchParams({chapter:assignment.chapterId,mission:assignment.missionId}),record.id,assignment.id);
-   if(!complete){const next=quizIsNext(assignment)?quiz:lesson;next.classList.add('assignment-primary-action');actions.append(next,next===lesson?quiz:lesson);}
+   const quiz=link(complete?'Try another class quiz':evidence?.attempted?'Retry class quiz':'Take class quiz','quiz.html?'+new URLSearchParams({chapter:assignment.chapterId,mission:assignment.missionId}),record.id,assignment.id);
+   if(!complete){const next=evidence?.attempted||(!review&&mission.completed)?quiz:lesson;next.classList.add('assignment-primary-action');actions.append(next,next===lesson?quiz:lesson);}
    else actions.append(lesson,quiz);
    heading.after(actions);
   }
@@ -417,7 +522,7 @@ async function loadClasses({background=false}={}){
  const returningClass=classroomReturnParams.get('classroom');
  const updateKind=classroomReturnParams.get('update'),updateId=classroomReturnParams.get('item'),activityType=classroomReturnParams.get('type');
  const activityUpdate=['reply','guidance',...classActivityUpdateKinds].includes(updateKind);
- const openingUpdate=!classroomReturnHandled&&returningClass&&updateId&&(activityUpdate||['announcement','feedback'].includes(updateKind));
+ const openingUpdate=!classroomReturnHandled&&returningClass&&updateId&&(activityUpdate||['announcement','feedback','recognition'].includes(updateKind));
  const readMemberships=openingUpdate?getDocsFromServer:getDocs;
  try{
   const memberships=rows(await readMemberships(query(collection(db,'classMembers'),where('userId','==',user.uid)))).filter(m=>m.userId===user.uid&&m.status==='active');if(!current())return;
@@ -432,22 +537,12 @@ async function loadClasses({background=false}={}){
    emblem.setAttribute('aria-hidden','true');
    emblem.append(text('span','','interface-icon interface-icon--book-open'));
    const copy=text('div','','class-enrollment-copy');
-   const title=text('h2','Ready to join your class?');
+   const title=text('h2','No class code yet?');
    title.id='classEnrollmentTitle';
-   copy.append(title,text('p','Ask your teacher for a class code. You can keep exploring on your own while you wait.'));
-   const actions=text('div','','class-enrollment-actions');
-   const enterCode=text('button','Enter class code','lp-button lp-button-primary');
-   enterCode.type='button';
-   enterCode.addEventListener('click',()=>{
-    joinDrawer.open=true;
-    (code.disabled?joinSummary:code).focus();
-   });
-   const continueJourney=link('Continue My Journey','my-journey.html');
-   continueJourney.classList.add('lp-button','lp-button-secondary');
-   actions.append(enterCode,continueJourney);
-   empty.append(emblem,copy,actions);
+   copy.append(title,text('p','Ask your teacher for a class code. Enter it above to request access.'));
+   empty.append(emblem,copy);
    container.append(empty);
-   status.textContent=openingUpdate?'This notification is no longer available. You are not currently in a class.':'You have not joined a class yet.';
+   status.textContent=openingUpdate?'This notification is no longer available. You are not currently in a class.':'';
    if(openingUpdate)classroomReturnHandled=true;
    return;
   }
@@ -622,7 +717,8 @@ joinForm.addEventListener('submit',async event=>{
  joining=true;joinButton.disabled=true;joinStatus.textContent='Checking your class code…';
  try{
   const result=await joinStudentClass(classCode,invite=>appConfirm(
-   `Join ${invite.className||'the classroom linked to this code'}${invite.teacherName?' taught by '+invite.teacherName:''}?\n\nCode: ${invite.code}\nThis code joins one classroom only.`
+   `Ask to join ${invite.className||'the classroom linked to this code'}${invite.teacherName?' taught by '+invite.teacherName:''}?\n\nCode: ${invite.code}\nYour teacher needs to approve your request.`,
+   {confirmLabel:document.documentElement.lang==='fil'?'Ipadala ang hiling':'Send request'}
   ));
   if(!current())return;
   if(result.cancelled){joinStatus.textContent='Join cancelled. You can check the code and try again.';code.focus();return;}
@@ -631,6 +727,7 @@ joinForm.addEventListener('submit',async event=>{
    window.top.location.replace(new URL('student-shell.html?route=my-class.html',window.location.href).href);
    return;
   }
+  clearClassCodeError();
   selectedClassId=result.classId;
   classroomReturnHandled=true;
   classSectionViews.set(result.classId,'Overview');

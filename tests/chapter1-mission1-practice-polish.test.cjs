@@ -60,17 +60,18 @@ function feedbackContext() {
     const correct = source.slice(source.indexOf('function renderCorrectPracticeFeedback('), source.indexOf('function handleIncorrectAnswer('));
     const incorrect = source.slice(source.indexOf('function handleIncorrectAnswer('), source.indexOf('function goToNextPracticeQuestion('));
     const classes = {add() {}, remove() {}};
-    const options = 'ABCD'.split('').map(letter => ({dataset: {option: letter}, classList: classes, disabled: false}));
+    const options = 'ABCD'.split('').map(letter => ({setAttribute(){},dataset: {option: letter}, classList: classes, disabled: false}));
     const context = {
         practiceOptions: {querySelectorAll: () => options},
-        practiceFeedback: {classList: classes},
-        practiceFeedbackTitle: {focus() {}},
+        practiceFeedback: {classList: classes,querySelector:()=>null},
+        requestedTopic:null,missionId:"test",practiceMisconceptionSupport:()=>null,practiceAnswerHelp:{},practiceFeedbackTitle: {focus() {}},
         practiceExplanation: {textContent: '', children: [], appendChild(item) { this.children.push(item); }},
         checkAnswerButton: {}, practicePolicy: {questionLimit: 5}, practiceQuestions: [1, 2, 3, 4, 5],
         currentPracticeIndex: 0, currentAttemptCount: 2, selectedAnswer: 'A', lastIncorrectAnswer: null,
         questionMastered: false, savePracticeDraft() {}, document: {createElement: () => ({textContent: ''})}
     };
-    vm.runInNewContext(correct + '\n' + incorrect, context);
+    const hints=fs.readFileSync(require.resolve('../js/practice-review.js'),'utf8').match(/function practiceRetryHint[\s\S]*?\n}/)[0];
+    vm.runInNewContext(hints+'\n'+correct + '\n' + incorrect, context);
     return context;
 }
 
@@ -80,11 +81,11 @@ test('real practice handlers show the selected-choice hint on mistakes and resum
         for (const [choice, hint] of Object.entries(question.answerHints)) {
             const context = feedbackContext();
             context.handleIncorrectAnswer(question, choice);
-            assert.equal(context.practiceExplanation.textContent, hint);
+            assert.equal(context.practiceExplanation.textContent, "Hint: " + hint);
             assert.equal(context.checkAnswerButton.textContent, 'Choose Another Answer');
             assert.equal(context.currentAttemptCount, 2);
             context.handleIncorrectAnswer(question, choice);
-            assert.equal(context.practiceExplanation.textContent, hint);
+            assert.equal(context.practiceExplanation.textContent, "Hint: " + hint);
             assert.equal(context.currentAttemptCount, 2);
         }
     }

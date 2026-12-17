@@ -2,7 +2,12 @@ const fs=require('fs'),path=require('path'),os=require('os'),{pathToFileURL}=req
 const {runFixture}=require('./student-missing-features-browser.cjs');const root=path.resolve(__dirname,'..'),out=fs.mkdtempSync(path.join(os.tmpdir(),'lakbay-era-route-'));
 const source=f=>fs.readFileSync(path.join(root,'js',f),'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];?/g,'').replace(/export /g,'');
 const catalog=require('../functions/audit-student-handoff.cjs').catalog().snapshot.collections;
+const localization=require('./student-interface-source.cjs');
 const script=`
+const setLanguage=(()=>{
+${localization}
+return applyStudentInterface;})();
+
 const instructionalSnapshot=(_,load)=>load();
 const auth={currentUser:{uid:'student'}}, db={};
 let listener,gate=null,completed=false,eraCompleted=false,failedCollection=null;
@@ -48,7 +53,10 @@ await loadChapters('e2','Era two');await tick();check(document.getElementById('e
 renderEraOverview(era);eraError.hidden=true;await loadChapters('early-philippine-communities','Era one');await tick();await new Promise(r=>setTimeout(r,650));check(document.documentElement.scrollWidth<=innerWidth+1,'No horizontal overflow');
 const h=document.getElementById('eraOverview').getBoundingClientRect();check(h.height<900,'Header remains bounded on small screens');
 document.documentElement.dataset.studentTextSize='larger';check(document.documentElement.scrollWidth<=innerWidth+1,'Larger text fits viewport');
+setLanguage('fil');await tick();
+check(toggle.innerText.includes('Lahat ng kabanata'),'Filipino chapter menu');
 toggle.click();await new Promise(r=>setTimeout(r,500));
+check(toggle.innerText.includes('Itago ang mga kabanata')&&document.documentElement.scrollWidth<=innerWidth+1,'Filipino list opens and fits');
 const first=chapterList.querySelector('.chapter-card');
 check(first.querySelector('.era-chapter-actions').contains(first.querySelector('.chapter-button')),'Chapter action occupies its own action column');
 if(innerWidth>950){const copy=first.querySelector('.chapter-content').getBoundingClientRect(),actions=first.querySelector('.era-chapter-actions').getBoundingClientRect();check(copy.right<=actions.left+1,'Desktop chapter content and actions do not overlap');check(first.getBoundingClientRect().height<300,'Desktop chapter card stays compact');}

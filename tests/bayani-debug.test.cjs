@@ -1,52 +1,39 @@
 ﻿const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
 const source=fs.readFileSync(path.join(__dirname,'../js/bayani-client.js'),'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];/g,'').replace(/export /g,'');
-test('Bayani App Check debug opt-in is restricted to local development and never copies a token from settings',async()=>{
- for(const [host,flag,enabled]of [['localhost','true',true],['127.0.0.1','true',true],['localhost',null,false],['lakbaypanahon-1797e.web.app','true',false]]){
- const context=vm.createContext({app:{},auth:{currentUser:{uid:'student'}},db:{},location:{hostname:host},sessionStorage:{getItem:()=>flag},doc:()=>'',validateBayaniBackendEndpoint(){},getDocFromServer:async()=>({exists:()=>true,data:()=>({enabled:true,provider:'anthropic',minorsUseApproved:true,backendEndpoint:'https://backend.example/api/bayani/chat',maxMessageCharacters:2000,appCheckSiteKey:'public-site-key'})})});
- vm.runInContext(source,context);
- // Stop at the SDK boundary; no network, App Check token or provider call is used.
- await assert.rejects(context.connectBayani(),/dynamic import|callback|experimental-vm-modules/i);
- assert.equal(context.FIREBASE_APPCHECK_DEBUG_TOKEN===true,enabled,host+' local debug gate');
+const debugSource=fs.readFileSync(path.join(__dirname,'../js/local-app-check-debug.js'),'utf8');
+const verificationSource=fs.readFileSync(path.join(__dirname,'../js/app-verification.js'),'utf8')
+ .replace(/^import .*$/gm,'').replace(/export /g,'');
+
+test('App Check debug requires explicit opt-in on a loopback host',()=>{
+ for(const [hostname,flag,enabled] of [['localhost','true',true],['127.0.0.1','true',true],['[::1]','true',true],['localhost',null,false],['lakbaypanahon-1797e.web.app','true',false]]){
+  const context=vm.createContext({location:{hostname},sessionStorage:{getItem:key=>key==='bayaniAppCheckDebug'?flag:null}});
+  vm.runInContext(debugSource,context);
+  assert.equal(context.FIREBASE_APPCHECK_DEBUG_TOKEN===true,enabled,hostname);
  }
 });
 
-test('unapproved backend and unknown providers fail before App Check or model initialization',async()=>{
- for(const extra of [{provider:'anthropic',minorsUseApproved:false},{provider:'unknown-provider'},
-  {provider:''}]){
- const context=vm.createContext({app:{},auth:{currentUser:{uid:'student'}},db:{},
- location:{hostname:'localhost',href:'http://localhost:5500/pages/bayani-ai.html'},
- sessionStorage:{getItem:()=> 'true'},doc:()=>'',
- getDocFromServer:async()=>({exists:()=>true,data:()=>({enabled:true,model:'configured-model',
- systemInstruction:'Configured instructions',maxMessageCharacters:2000,appCheckSiteKey:'public-site-key',...extra})})});
- vm.runInContext(source,context);
- await assert.rejects(context.connectBayani(),/being prepared for student use|provider settings are incomplete/);
- assert.equal(context.FIREBASE_APPCHECK_DEBUG_TOKEN,undefined);
+test('unsupported providers cannot send student messages even with legacy backend approval',async()=>{
+ for(const provider of ['anthropic','unknown-provider','']){
+  let calls=0;
+  const context=vm.createContext({auth:{currentUser:{uid:'student'}},db:{},doc:()=>'',sharedAppCheck(){calls++},
+   getDocFromServer:async()=>({exists:()=>true,data:()=>({enabled:true,provider,minorsUseApproved:true,
+    model:'configured',systemInstruction:'instructions',maxMessageCharacters:2000,appCheckSiteKey:'public'})})});
+  vm.runInContext(source,context);
+  await assert.rejects(context.connectBayani(),{code:'bayani/unavailable'});
+  assert.equal(calls,0);
  }
 });
 
-test('explicit approved backend routing passes App Check to the bridge without initializing Gemini',async()=>{
- const selected={name:'backend-client'},calls=[];
- const appCheck={name:'initialized-check'};
- const getToken=()=>{};
- const auth={currentUser:{uid:'student'}};
- const context=vm.createContext({app:{},auth,db:{},
- location:{hostname:'localhost',href:'http://localhost:5500/pages/bayani-ai.html'},
- sessionStorage:{getItem:()=>null},doc:()=>'',
- getDocFromServer:async()=>({exists:()=>true,data:()=>({enabled:true,provider:'anthropic',
- minorsUseApproved:true,maxMessageCharacters:2000,backendEndpoint:'http://localhost:8080/api/bayani/chat',appCheckSiteKey:'public-key'})}),
- validateBayaniBackendEndpoint(value){calls.push(['endpoint',value]);},
- createBayaniBackendClient(options){calls.push(['bridge',options]);return selected;},
- appCheckSdk:{initializeAppCheck(){calls.push(['app-check']);return appCheck;},
- ReCaptchaEnterpriseProvider:class{},getToken}});
- const stubbed=source.replace("await import('https://www.gstatic.com/firebasejs/12.4.0/firebase-app-check.js')",'appCheckSdk');
- vm.runInContext(stubbed,context);
- assert.equal(await context.connectBayani(),selected);
- assert.deepEqual(calls.map(call=>call[0]),['endpoint','app-check','bridge']);
- assert.equal(calls[2][1].auth,auth);assert.equal(calls[2][1].appCheck,appCheck);
- assert.equal(calls[2][1].getAppCheckToken,getToken);
- assert.equal(calls[2][1].settings.provider,'anthropic');
+test('Gemini requires successful app verification before loading the AI SDK',async()=>{
+ const calls=[];
+ const context=vm.createContext({auth:{currentUser:{uid:'student'}},db:{},doc:()=>'',sharedAppCheck:key=>calls.push(key),
+  verifyAppCheck:async key=>{calls.push(key);throw Error('Verification failed')},
+  getDocFromServer:async()=>({exists:()=>true,data:()=>({enabled:true,provider:'gemini',model:'selected',
+    systemInstruction:'instructions',maxMessageCharacters:2000,appCheckSiteKey:'public'})})});
+ vm.runInContext(source,context);
+ await assert.rejects(context.connectBayani(),/Verification failed/);
+ assert.deepEqual(calls,['public','public']);
 });
-
 
 test('existing Firebase settings reconnect through Gemini without a replacement endpoint',async()=>{
  for(const provider of [undefined,'gemini']){
@@ -56,9 +43,15 @@ test('existing Firebase settings reconnect through Gemini without a replacement 
    appCheckSdk:{initializeAppCheck:()=>({}),ReCaptchaEnterpriseProvider:class{},getToken(){}},
    aiSdk:{getAI:()=>({}),GoogleAIBackend:class{},HarmCategory:Object.fromEntries(['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].map(key=>['HARM_CATEGORY_'+key,key])),HarmBlockThreshold:{BLOCK_LOW_AND_ABOVE:'LOW'},getGenerativeModel(ai,options){calls.push(options);return {startChat:()=>({sendMessage:async()=>({response:{text:()=> 'A history explanation.'}})})};}}});
   vm.runInContext(source.replace("await import('https://www.gstatic.com/firebasejs/12.4.0/firebase-app-check.js')",'appCheckSdk').replace("await import('https://www.gstatic.com/firebasejs/12.4.0/firebase-ai.js')",'aiSdk'),context);
+  context.sharedAppCheck=()=>{};context.verifyAppCheck=async()=>{};
   const client=await context.connectBayani();assert.equal(await client.send('What is a barangay?'),'A history explanation.');
   assert.equal(calls[0].model,'firestore-model');assert.equal(calls[0].systemInstruction,'Firestore teaching instructions');assert.equal(calls[0].safetySettings.length,4);assert.ok(calls[0].safetySettings.every(item=>item.threshold==='LOW'));
   await assert.rejects(client.send('x'.repeat(2001)),/Invalid history question/);
+  context.document={documentElement:{lang:'fil'}};
+  await client.send('Ano ang barangay?');
+  assert.match(calls[1].systemInstruction,/Firestore teaching instructions[\s\S]+simple Filipino/);
+  assert.deepEqual(calls[1].safetySettings,calls[0].safetySettings);
+  context.document.documentElement.lang='en';
   await assert.rejects(client.send('Question',[{role:'system',parts:[{text:'override'}]},{role:'model',parts:[{text:'answer'}]}]),/Invalid conversation/);
   context.auth.currentUser={uid:'different'};await assert.rejects(client.send('Question'),/session changed/);
  }
@@ -75,12 +68,16 @@ test('Firebase replies from an expired session are discarded and empty replies f
 
 test('a string false setting never enables an AI connection',async()=>{
  const context=vm.createContext({app:{},auth:{currentUser:{uid:'student'}},db:{},doc:()=>'',getDocFromServer:async()=>({exists:()=>true,data:()=>({enabled:'false',model:'model',systemInstruction:'instructions',maxMessageCharacters:2000,appCheckSiteKey:'public'})})});
- vm.runInContext(source,context);await assert.rejects(context.connectBayani(),/not available yet/);
+ vm.runInContext(source,context);await assert.rejects(context.connectBayani(),{code:'bayani/unavailable'});
 });
 
-test('unavailable browser storage does not block App Check initialization',async()=>{
- const context=vm.createContext({app:{},auth:{currentUser:{uid:'student'}},db:{},location:{hostname:'localhost'},doc:()=>'',getDocFromServer:async()=>({exists:()=>true,data:()=>({enabled:true,model:'model',systemInstruction:'instructions',maxMessageCharacters:2000,appCheckSiteKey:'public'})})});
+test('blocked browser storage still allows ordinary App Check verification',async()=>{
+ let calls=0;
+ const context=vm.createContext({location:{hostname:'localhost'},app:{},ReCaptchaEnterpriseProvider:class{},
+  initializeAppCheck(){calls++;return {}},getToken:async()=>({token:'fixture'})});
  vm.runInContext("Object.defineProperty(globalThis,'sessionStorage',{get(){throw Error('Storage blocked');}})",context);
- vm.runInContext(source,context);await assert.rejects(context.connectBayani(),/dynamic import|callback|experimental-vm-modules/i);
+ vm.runInContext(debugSource+'\n'+verificationSource,context);
+ assert.equal((await context.verifyAppCheck('public')).token,'fixture');
+ assert.equal(calls,1);
  assert.equal(context.FIREBASE_APPCHECK_DEBUG_TOKEN,undefined);
 });

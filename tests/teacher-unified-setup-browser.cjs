@@ -29,6 +29,20 @@ const fallback=()=>document.getElementById('teacherApplicationForm').dataset.cre
  const appKey='teacherApplications/new-teacher',userKey='users/new-teacher';
  get('teacherQualificationAcknowledged').checked=true;f.requestSubmit();
  check(!records.has(appKey)&&get('applicationMessage').textContent.includes('Attach proof of teaching'),'application cannot be submitted without proof');
+ const upload=get('teacherEvidenceFile');
+ check(!get('teacherProofUpload').hidden&&!f.querySelector('[name=proofChoice]')&&get('teacherProofExamples').querySelectorAll('li').length===5,'five static examples and immediate upload');
+ const tryFile=(name,type,size)=>{const data=new DataTransfer();data.items.add(new File([new Uint8Array(size)],name,{type}));upload.files=data.files;upload.dispatchEvent(new Event('change'));};
+ tryFile('id.pdf','image/png',12);
+ check(!upload.validity.valid,'mismatched extension rejected');
+ check(get('teacherUploadTitle').textContent==='Check your file','invalid file has a clear heading');
+ tryFile('course.png','image/png',256001);
+ check(!upload.validity.valid,'oversize image rejected');
+ tryFile('letter.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',512000);
+ check(upload.validity.valid,'Word letter accepted at size limit');
+ check(get('teacherUploadTitle').textContent==='File selected','valid selection is acknowledged');
+ get('clearTeacherEvidenceFile').click();
+ check(!upload.files.length&&upload.validity.valid,'cleared file resets validity');
+ f.requestSubmit();check(!records.has(appKey)&&get('applicationFileName').textContent.includes('Attach proof'),'empty upload blocked');
  const attachProof=()=>{const files=new DataTransfer();files.items.add(new File(['%PDF-1.7'],'certificate.pdf',{type:'application/pdf'}));const input=get('teacherEvidenceFile');input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));};
  // Simulate losing connectivity immediately after the first successful write.
  const saveRecord=records.set.bind(records);
@@ -52,6 +66,7 @@ const fallback=()=>document.getElementById('teacherApplicationForm').dataset.cre
  check(get('teacherSetupDetails').hidden&&get('submittedTeacherApplication').closest('.application-status-card')&&!get('reloadApplication').hidden,'pending review keeps status and submission in one place');
  records.set(appKey,{...records.get(appKey),status:'needs_changes',decisionReason:'Please add proof of teaching.',evidenceRevision:0,evidenceName:'',evidenceUploadedAt:null});records.delete('teacherEvidence/new-teacher');get('reloadApplication').click();await waitFor(()=>!busy&&document.body.dataset.setupPhase==='details','changes requested');
  check(get('teacherDecisionReason').textContent==='Please add proof of teaching.','review feedback appears with the editable form');
+ check(!get('proofRevisionHelp').hidden,'supporting document instructions appear during correction');
  get('teacherQualificationAcknowledged').checked=true;attachProof();f.requestSubmit();await waitFor(()=>document.body.dataset.setupPhase==='review'&&!busy,'resubmission');
  const latest=records.get(appKey);check(latest.revision===2&&latest.status==='submitted','revised application has a new revision');
  records.set(appKey,{...latest,status:'approved',evidenceRevision:0});records.delete('teacherEvidence/new-teacher');
@@ -67,6 +82,8 @@ const fallback=()=>document.getElementById('teacherApplicationForm').dataset.cre
 
  records.set(appKey,{...latest,status:'draft',statement:'Existing note'});
  await load();
+ check(get('proofPickerText').textContent==='Replace file','existing file can be replaced');
+ check(validateSubmission(readSubmission()),'returning to the existing proof needs no replacement');
  check(f.elements.statement.value==='Existing note'&&get('teacherApplicationStatus').textContent==='Not Submitted','previously saved details carry forward into Step 3');
  check(location.href===original&&document.documentElement.scrollWidth<=innerWidth+1&&!window.fixtureErrors.length,'all setup stages fit the screen without runtime errors');
  parent.postMessage({state:'PASS',width:innerWidth,checks},'*');

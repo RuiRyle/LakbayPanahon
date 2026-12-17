@@ -639,3 +639,149 @@ body.classroom-refined-page.lakbay-theme[data-role="student"] .class-teacher-upd
     .class-overview-view:has(.class-teacher-updates) > .class-next-step { grid-column: 1; }
     .class-overview-view > .class-teacher-updates { grid-column: 1 / -1; }
 }
+
+/* Student overview: show the next action first, then news and private feedback. */
+#studentClasses .class-overview-view > :is(.class-next-step,.class-latest-note) {
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    align-self:stretch;
+    box-sizing:border-box;
+    gap:.7rem;
+    padding:clamp(16px,2.3vw,26px);
+    border:1px solid #486d7c;
+    border-radius:18px;
+    color:#eff8f7;
+    background:linear-gradient(130deg,#193d4a,#112d40);
+    min-width:0;
+}
+#studentClasses .class-overview-view > .class-next-step {
+    background:radial-gradient(ellipse at top right,#426a5066,transparent 70%),linear-gradient(115deg,#16433f,#123342);
+    border-color:#789e87;
+}
+#studentClasses .class-overview-view :is(.class-next-step,.class-latest-note) h3 {
+    display:flex;
+    align-items:center;
+    gap:.7rem;
+    font:inherit;
+    font-size:1rem;
+    line-height:1.4;
+    font-weight:750;
+    letter-spacing:normal;
+    color:#ffe2a2;
+    margin:0;
+}
+#studentClasses .class-overview-view h3 .interface-icon {
+    width:1.35rem;
+    height:1.35rem;
+    flex:none;
+}
+#studentClasses .class-overview-view :is(.class-next-step,.class-latest-note) h4 {
+    font:700 clamp(1.23rem,2vw,1.6rem)/1.28 Georgia,serif;
+    color:#fff8e6;
+    margin:0;
+    text-wrap:pretty;
+}
+#studentClasses .class-overview-view :is(.class-next-step,.class-latest-note) p {
+    font-size:1rem;
+    color:#d2e5eb;
+    line-height:1.55;
+    margin:0;
+}
+#studentClasses .class-note-preview {
+    display:-webkit-box;
+    -webkit-line-clamp:3;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
+    white-space:pre-line;
+}
+#studentClasses .class-overview-view :is(.class-overview-action,.class-next-step > a) {
+    margin: auto 0 0;
+    padding:.72rem 1.1rem;
+    min-height:46px;
+    border:1px solid #ffdb92;
+    border-radius:12px;
+    background:linear-gradient(#ffe2a0,#efc171);
+    color:#112e3c;
+    font:inherit;
+    font-weight:750;
+    text-align:center;
+    justify-content:center;
+    text-decoration:none;
+    white-space:normal;
+    box-sizing:border-box;
+    max-width:100%;
+    cursor:pointer;
+}
+#studentClasses .class-latest-note .class-overview-action { background:#173747; color:#ffe2a2; border-color:#829d9d; }
+#studentClasses .class-overview-action:focus-visible { outline:3px solid #ffe1a0; outline-offset:4px; }
+#studentClasses .class-section-nav { gap:6px; padding:6px; border-radius:16px; background:#0b2332; }
+#studentClasses .class-section-button { min-height:48px; border-radius:11px; line-height:1.35; }
+#studentClasses .class-section-button[aria-selected=true] { background:#ffdf9b; color:#102d3b; border-color:#ffdf9b; }
+#studentClasses .class-teacher-updates { grid-column:1/-1; }
+@media (max-width:640px) {
+    #studentClasses .class-overview-view :is(.class-overview-action,.class-next-step > a) {width:100%}
+    #studentClasses .class-section-nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    #studentClasses .class-section-button {min-width:0;padding:10px 4px;white-space:normal;overflow-wrap:anywhere}
+}
+@media (hover:hover) {
+    #studentClasses .class-overview-action:hover {filter:brightness(1.12)}
+}
+#studentClasses .class-overview-view .class-latest-note .class-overview-action { background:#173747; color:#ffe2a2; border-color:#829d9d; }
+#studentClasses .class-tab-update {
+    display:inline-grid;
+    place-items:center;
+    padding:.15rem .45rem;
+    min-width:1.4rem;
+    box-sizing:border-box;
+    background:#a7ebd4;
+    color:#0c3936;
+    font-size:.82rem;
+    line-height:1.35;
+    border-radius:1rem;
+}
+#studentClasses .class-section-button[aria-selected=true] .class-tab-update {background:#123b41;color:#fef4ce}
+#studentClasses .class-section-nav .class-section-button {flex-wrap:wrap;gap:.35rem}
+#student-main .my-class-content:has(.student-class-card) .class-hero-art figcaption {
+    position:absolute;
+    width:1px;
+    height:1px;
+    padding:0;
+    clip-path:inset(50%);
+    overflow:hidden;
+}
+#studentClasses .class-overview-view .class-teacher-updates {padding:0;background:transparent;border:none}
+#studentClasses .class-overview-view .class-guidance-drawer {margin:0}
+@media(max-width:640px){
+    #studentClasses .student-class-card > header {display:flex;flex-direction:row;align-items:flex-start;flex-wrap:wrap;gap:10px}
+    #studentClasses .student-class-card > header > div {flex:1 1 12rem;min-width:0}
+    #studentClasses .student-class-options summary {font-size:.9rem;min-height:44px;box-sizing:border-box}
+}
+
+/* Submission, due date and questions are separate signals. */
+#studentClasses .assignment-meta :is(.assignment-overdue,.assignment-best-score) {
+    display:inline-flex;
+    align-items:center;
+    padding:.35rem .7rem;
+    border-radius:.65rem;
+    font-size:.92rem;
+    line-height:1.4;
+    font-weight:700;
+    background:#103542;
+    color:#cde9f2;
+    border:1px solid #527787;
+}
+#studentClasses .assignment-meta .assignment-overdue {
+    background:#482e2a;
+    border-color:#bd8067;
+    color:#ffd4bc;
+}
+#studentClasses .class-assignment[data-outcome="review"] .assignment-state {
+    background:#493e27;
+    color:#ffe1a0;
+    border-color:#b59754;
+}
+#studentClasses .class-overview-view .class-next-step .class-next-status {
+    font-weight:700;
+    color:#b3ecd8;
+}

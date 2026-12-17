@@ -3,7 +3,7 @@ const root=path.join(__dirname,'..');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'lakbay-mission-flow-'));
 const {fixtureSource}=require('./fixtures/assessment-api-browser.cjs');
 const rawSource=name=>fs.readFileSync(path.join(root,'js',name),'utf8').replace(/import[\s\S]*?from\s+["'][^"']+["'];/g,'').replace(/export /g,'');
-const source=name=>fixtureSource(name,rawSource(name),'fixtureRecords');
+const source=name=>fixtureSource(name,rawSource(name),'fixtureRecords').replace('assessmentState=()=>null','assessmentState=()=>hintReply');
 const fixture=require('./fixtures/mission-quiz-catalog.json'),plan=require('../data/mission-quiz-flow-migration.json');
 const catalogs={quizzes:fixture.quizzes,questions:fixture.questions};
 for(const write of plan.writes){const[name,id]=write.path.split('/');if(!catalogs[name])continue;const old=catalogs[name].find(q=>q.id===id);if(old)Object.assign(old,write.fields);else catalogs[name].push({id,...write.fields});}
@@ -16,6 +16,10 @@ const styles=[...fs.readFileSync(path.join(root,'pages/quiz.html'),'utf8').match
 page=page.replace('<head>','<head><base href="'+require('node:url').pathToFileURL(path.join(root,'pages')).href+'/">');
 page=page.replace("</head>","<style>"+styles+"</style></head>");
 const script=`
+const setLanguage=(()=>{
+${require('./student-interface-source.cjs')}
+return applyStudentInterface;})();
+${require("./fixtures/learning-header.cjs")}
 ${rawSource("assessment-motion.js")}
 let lastQuizError='';console.error=(...errors)=>{lastQuizError=errors.join(' ')};
 const {artifactDisplayName,artifactExhibitHref,createArtifactArtwork}=(()=>{
@@ -99,6 +103,7 @@ async function answerSet(correct){
  if(${process.argv.includes("--mobile")}) document.body.style.maxWidth="390px";
  const fits=id=>{const node=document.getElementById(id);check(node.scrollWidth<=node.clientWidth+2,'Overflow in '+id+' '+node.scrollWidth+'/'+node.clientWidth+' '+[...node.querySelectorAll('*')].filter(el=>el.getBoundingClientRect().right>node.getBoundingClientRect().right+3).slice(0,5).map(el=>el.className||el.id));};
  await tick();check(!quizContent.hidden,'Quiz did not load: '+quizError.textContent);
+ await checkLearningHeader(check);
  check(questions.length===5,'Quiz did not select five questions');
  check(document.getElementById('quizMissionBriefing')&&questionCard.hidden,'New attempt skips briefing');
  missionRewards={base:25,firstTry:3,perfect:3};
@@ -121,13 +126,20 @@ async function answerSet(correct){
  check(document.querySelector('#quizMissionBriefing button').textContent==='Start Mission Quiz','Wrong quiz start label');
  check(document.querySelector('#quizMissionBriefing .quiz-briefing-guide').textContent.includes('use a hint'),'Missing first try rule');
  check(!quizRestartMessage().includes('first try bonus'),'Restart warns before the attempt starts');
- fits('quizMissionBriefing'); await beginIfNeeded(); fits('questionCard'); fits('quizOptions');
+ setLanguage('fil');await tick();
+ check(document.querySelector('#quizMissionBriefing button').textContent==='Simulan ang pagsusulit','Filipino briefing');
+ fits('quizMissionBriefing'); await beginIfNeeded();await tick();
+ check(questionProgress.textContent==='Tanong 1 sa 5'&&questionText.textContent===questions[0].question,'Filipino progress and original question');
+ check(missionCheckpoints.querySelector('[aria-label]').getAttribute('aria-label').startsWith('Tanong 1'),'Checkpoint language');
+ setLanguage('en'); fits('questionCard'); fits('quizOptions');
  check(!questionCard.hidden&&quizStarted&&!document.getElementById('quizMissionBriefing'),'Begin expedition failed');
  const firstId=questions[0].id;
  for(const chosen of ['A','B']){
     quizExpedition={hearts:3};
     studentAnswers[firstId]=chosen;
     displayQuestion();
+    check(!missionCheckpoints.querySelector('[data-outcome]')&&answeredProgress.textContent.startsWith('0 of '),'Unconfirmed choice counted as graded');
+    check(getComputedStyle(missionCheckpoints.querySelector('.mission-checkpoint-dot'),'::after').content==='none','Unconfirmed choice has a result symbol');
     fits('quizExpedition');
     check(previousQuestionButton.hidden && document.getElementById('flagQuestionButton').hidden,'Expedition exposes a change-answer action');
     hintReply={answers:{},expedition:{hearts:3,lifeline:{questionId:firstId,option:'B'}}};
@@ -146,8 +158,36 @@ async function answerSet(correct){
     check(studentAnswers[firstId]===(chosen==='A'?'A':undefined),'Hint changed the wrong selection');
     check(nextQuestionButton.disabled===(chosen==='B'),'Confirmation state after hint');
  }
+ const secondId=questions[1].id;
+ hintReply={answers:{[firstId]:'B'},questions,expedition:{hearts:2,lastCorrect:false}};
+ quizExpedition=expeditionView(hintReply);
+ studentAnswers={...hintReply.answers};
+ displayQuestion();
+ check(missionCheckpoints.querySelector('.current')?.dataset.outcome==='incorrect','Wrong answer must show immediately after heart loss');
+ currentQuestionIndex=1;
+ displayQuestion();
+ check(missionCheckpoints.firstChild.dataset.outcome==='incorrect'&&!missionCheckpoints.querySelector('.current').dataset.outcome,'Wrong answer lost when advancing');
+ studentAnswers={[firstId]:'B',[secondId]:'A'};
+ hintReply={answers:{...studentAnswers},expedition:{hearts:2,outcomes:{[firstId]:false,[secondId]:true}}};
+ quizExpedition=expeditionView(hintReply);
+ currentQuestionIndex=2;
+ displayQuestion();
+ const markers=[...missionCheckpoints.querySelectorAll('.mission-checkpoint-dot')];
+ const symbol=i=>getComputedStyle(markers[i],'::after').content;
+ check(symbol(0).includes('×')&&symbol(1).includes('✓')&&symbol(2)==='none','Mixed answer markers are incorrect');
+ check(markers[0].getAttribute('aria-label').includes('Incorrect')&&markers[1].getAttribute('aria-label').includes('Correct'),'Missing accessible results');
+ check(getComputedStyle(markers[0]).backgroundColor!==getComputedStyle(markers[1]).backgroundColor,'Incorrect marker looks correct');
+ check(answeredProgress.textContent.startsWith('2 of '),'Incorrect answer missing from progress');
+ setLanguage('fil');await tick();
+ check(markers[0].getAttribute('aria-label')==='Tanong 1, Mali'&&markers[1].getAttribute('aria-label')==='Tanong 2, Tama','Filipino checkpoint outcomes');
+ check(document.getElementById('quizHearts').textContent==='2 sa 3 puso'&&quizExpedition.hearts===2,'Filipino hearts remaining');
+ check(answeredProgress.textContent==='Nasagutan ang 2 sa 5','Filipino confirmed count');
+ fits('questionCard');fits('quizOptions');
+ setLanguage('en');
+ currentQuestionIndex=0;
  quizExpedition=null;
- delete studentAnswers[firstId];
+ studentAnswers={};
+ hintReply=undefined;
  displayQuestion();
  check(questions.every(question=>question.difficulty==='medium'),'First-time learner did not start at blueprint difficulty');
  const openingQuestion=questions[0];
@@ -238,11 +278,15 @@ async function answerSet(correct){
  await tick();const fieldNotes=document.getElementById('missionLearningSummary');check(fieldNotes&&fieldNotes.textContent.includes('What your quiz shows')&&fieldNotes.textContent.includes('What you can revisit'),'Mission learning summary missing');check(fieldNotes.querySelector('a[href*="reviewTopic="]'),'Learning summary omits topic-review action');check(!fieldNotes.querySelector('img'),'Summary interprets catalog text as HTML');check(resultNextHref?.includes('chapter-challenge.html')&&continueResultButton.textContent==='Open Chapter Challenge','All completed missions do not offer chapter challenge');
 
  check(quizResult.dataset.outcome==='passed'&&!missionRewardCard.hidden&&missionRewardCard.classList.contains('new-expedition-reward'),'New reward reveal missing');
+ check(document.getElementById('quizFullscreen').offsetWidth>=44&&quizFocusExit.offsetWidth>0,'Missing results header controls');
  const originalReceipt=lastCompletionResult,originalReward=lastMissionReward;
  lastCompletionResult={...originalReceipt,xpBreakdown:{base:25,firstTry:3,perfect:3}};
  lastMissionReward=31;
  displayMissionRewards(); displayMissionRewards();
  check(missionRewardCard.querySelectorAll('.mission-xp-parts dd').length===3 && missionXpReward.textContent.includes('31 XP'),'XP breakdown missing or duplicated');
+ setLanguage('fil');await tick();
+ check(missionRewardCard.textContent.includes('Bonus sa unang subok')&&missionXpReward.textContent.includes('31 XP'),'Filipino reward breakdown');
+ fits('missionRewardCard');setLanguage('en');
  checkRewards(missionRewardCard); fits('missionRewardCard');
  quizResult.removeAttribute('data-fresh-result');
  displayMissionRewards();

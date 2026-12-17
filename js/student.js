@@ -61,7 +61,7 @@ async function loadStudentDashboard(access) {
         }
 
 
-        for (const id of ['studentXp','topXp','studentLevel','topStudentLevel','missionsCompleted','badgesEarned','levelProgressXp','nextLevelText']) setText(id, 'Loading?');
+        for (const id of ['studentXp','topXp','studentLevel','topStudentLevel','missionsCompleted','badgesEarned','levelProgressXp','nextLevelText']) setText(id, 'Loading…');
 
         try {
 

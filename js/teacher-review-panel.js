@@ -4,7 +4,7 @@ import {doc,getDocFromServer} from 'https://www.gstatic.com/firebasejs/12.4.0/fi
 import {reviewTeacherApplication} from './teacher-application-review.js';
 import {showTeacherEvidence} from './teacher-evidence-viewer.js';
 import {readTeacherEvidence} from './teacher-application-client.js';
-import {APPLICANT_LABELS,approvedTeacherName,registeredTeacherName,reviewFields} from './teacher-application-policy.js?v=20261214-teacher-suffix';
+import {teacherEvidenceExpired,APPLICANT_LABELS,approvedTeacherName,registeredTeacherName,reviewFields} from './teacher-application-policy.js?v=20261217-proof-review';
 import {decideTeacherNameCorrection,loadTeacherNameCorrection} from './admin-accounts.js?v=20261214-teacher-suffix';
 export function loadTeacherReviewSnapshot(uid){return getDocFromServer(doc(db,'teacherApplications',uid));}
 export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,{showNameCorrection=false}={}){
@@ -148,7 +148,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  const general=application.applicantType==='general_teacher';
  const factsPanel=add('section','',main);factsPanel.className='qualification-facts-panel';add('h4',focusedReview?'Application details':'Qualification details',factsPanel);
  const details=add('dl','',factsPanel);details.className='qualification-facts';
- for(const [label,key]of [['Institution','institution'],['Location','locality'],['Teaching role','roleTitle'],['Institution website (applicant supplied)','officialWebsite'],['Work email (applicant supplied)','workEmail'],['PRC registration number','prcNumber'],['Endorsing supervisor','sponsorName'],['Supervisor contact (applicant supplied)','sponsorContact'],['Teaching statement','statement']])if(application[key]){const item=add('div','',details);if(focusedReview&&key==='statement')item.className='review-statement';add('dt',label,item);add('dd',application[key],item);}
+ for(const [label,key]of [['Institution','institution'],['Location','locality'],['Teaching role','roleTitle'],['Institution website (applicant supplied)','officialWebsite'],['Work email (applicant supplied)','workEmail'],['PRC registration number','prcNumber'],['Endorsing supervisor','sponsorName'],['Supervisor contact (applicant supplied)','sponsorContact'],[general?'Note for the reviewer':'Teaching statement','statement']])if(application[key]){const item=add('div','',details);if(focusedReview&&key==='statement')item.className='review-statement';add('dt',label,item);add('dd',application[key],item);}
  if(focusedReview){
   for(const [label,value] of [['Registered name',accountName],['Submission',application.revision===1?'First submission':application.revision?'Submission '+application.revision:'']]){
    if(!value)continue;
@@ -158,9 +158,19 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  if(!details.childElementCount&&general)add('p','No note from the applicant.',factsPanel);
  if(!details.childElementCount&&!general){for(const label of ['Institution','Location','Teaching role','Teaching statement']){const item=add('div','',details);add('dt',label,item);add('dd','Not provided',item);}}
  const summary=add('section','',side);summary.className='qualification-summary-panel';add('h4','Application summary',summary);
- for(const [label,available]of [['Applicant details',!!application.legalName],...(general?[]:[['Institution',!!application.institution]]),['Teaching statement',!!application.statement],['Verified email',application.emailVerified===true],['Supporting evidence',!!application.evidenceRevision]]){const row=add('p','',summary);row.className='qualification-summary-item';row.dataset.available=String(available);const mark=add('span',available?'\u2713':'\u2014',row);mark.setAttribute('aria-hidden','true');add('span',label+': '+(available?'Provided':'Not recorded'),row);}
+ for(const [label,available]of [['Applicant details',!!application.legalName],...(general?[]:[['Institution',!!application.institution]]),[general?'Optional note':'Teaching statement',!!application.statement],['Verified email',application.emailVerified===true],['Supporting evidence',!!application.evidenceRevision]]){const row=add('p','',summary);row.className='qualification-summary-item';row.dataset.available=String(available);const mark=add('span',available?'\u2713':'\u2014',row);mark.setAttribute('aria-hidden','true');add('span',label+': '+(available?'Provided':'Not recorded'),row);}
  add('p','Provided data is not proof of verification.',summary).className='teacher-note';
- const documents=add('section','',main);documents.className='qualification-documents-panel';add('h4','Supporting document',documents);
+ const documents=add('section','',main);documents.className='qualification-documents-panel';add('h4','Proof of teaching',documents);
+ const reviewed=['approved','declined','needs_changes'].includes(application.status);
+ const expired=!!application.evidenceRevision && teacherEvidenceExpired(application.evidenceUploadedAt);
+ const available=!!application.evidenceRevision&&!expired;
+ const approvalBlocked=!emailVerified||(general&&!available);
+ if(hasApplication){
+  const proof=add('div','',documents);proof.className='review-proof';
+  proof.dataset.state=available?'available':reviewed?'reviewed':'missing';
+  add('span',available?'Private file':reviewed?'Review closed':expired?'Expired':'No file',proof);
+  add('strong',available?'Submitted document':reviewed?'Document removed':'Document unavailable',proof);
+ }
  if(document.body.dataset.adminView==='applications'){
   const iconHeadings=[[factsPanel,'M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7'],[summary,'M8 5H5v16h14V5h-3 M8 3h8v5H8z M8 12h8 M8 16h6'],[documents,'M8 13l7-7a4 4 0 0 1 6 6L10 22a6 6 0 0 1-8-8L13 3']];
   for(const [panel,path]of iconHeadings){const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.classList.add('qualification-section-icon');icon.innerHTML='<path d="'+path+'"/>';panel.querySelector('h4').prepend(icon);}
@@ -169,7 +179,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  if(application.decisionReason)add('p','Last reason sent to the applicant: '+application.decisionReason,focusedReview?workflow:root).className='qualification-previous-reason';
  const notice=add('p','',next);notice.className='qualification-notice';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
  if(application.evidenceRevision){
-  if(application.evidenceUploadedAt?.toMillis?.()+30*86400000<=Date.now()){
+  if(expired){
    let removed=false;
    try{await readTeacherEvidence(profile.id,application);removed=true;}catch{}
    if(!root.isConnected||auth.currentUser!==user)return;
@@ -183,7 +193,8 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
    fileIcon.innerHTML='<path d="M5 2h19l11 11v29a4 4 0 0 1-4 4H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="#ffdf96"/><path d="M24 2v11h11" fill="#cf9945"/><path d="M10 21h17m-17 6h17m-17 6h10" stroke="#785325" stroke-width="2.6" stroke-linecap="round"/>';
    documentRow.prepend(fileIcon);
    const upload=application.evidenceUploadedAt?.toDate?.();
-   add('small',upload?'Uploaded '+upload.toLocaleDateString('en-PH',{dateStyle:'medium',timeZone:'Asia/Manila'}):'Private attachment',documentRow);
+   const format=application.evidenceName?.match(/\.(pdf|docx|jpe?g|png)$/i)?.[1].toUpperCase();
+   add('small',[format,upload?'Uploaded '+upload.toLocaleDateString('en-PH',{dateStyle:'medium',timeZone:'Asia/Manila'}):'Private attachment'].filter(Boolean).join(' · '),documentRow);
   }
   const view=add('button',focusedReview?'View document':'View Private Evidence',documentRow);view.type='button';view.addEventListener('click',async()=>{view.disabled=true;
   const caption=view.textContent;
@@ -192,11 +203,18 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   error.setAttribute('role','alert');error.textContent='';
   try{await showTeacherEvidence(profile.id,application);}catch(e){if(root.isConnected)error.textContent=e.message;}finally{view.textContent=caption;view.disabled=false;}});}
  }
- else add('p','No supporting document attached. Request one if you need it.',documents).className='teacher-note';
+ else add('p',reviewed?'File access ended when this review closed.':'No proof is available to review.',documents).className='teacher-note';
  if(!hasApplication){if(!focusedReview)add('p','The teacher must complete and submit Teacher Application after signing in. Qualification approval is unavailable until a submission is received.').className='qualification-submission-guidance';return;}
  const evidenceHelp=focusedReview?documents:root;
- if(application.applicantType==='licensed_teacher'){const link=add('a','Open official PRC verification',evidenceHelp);link.href='https://verification.prc.gov.ph/Verification';link.target='_blank';link.rel='noopener noreferrer';link.className='qualification-source-link';}
- add('p',general?'Check that the name matches the applicant and the document confirms their teaching role.':'Use an independently obtained institutional contact. A school email, an uploaded ID or a PRC record alone does not prove the applicant owns those credentials. Do not record unnecessary sensitive information.',evidenceHelp).className='teacher-note';
+ if(available&&general){
+  const guide=add('div','',focusedReview?factsPanel:documents);guide.className='review-proof-guide';
+  add('strong','What to check',guide);
+  const list=add('ul','',guide);
+  add('li',application.legalName?'Match the name on the document to '+application.legalName+'.':'Confirm the applicant’s full name.',list);
+  add('li','Confirm a teaching role or qualification. Independent educators can provide an instructor profile, course listing or workshop program.',list);
+ }
+ if(available&&application.applicantType==='licensed_teacher'){const link=add('a','Verify a Philippine PRC ID ↗',evidenceHelp);link.href='https://verification.prc.gov.ph/Verification';link.target='_blank';link.rel='noopener noreferrer';link.className='qualification-source-link';}
+ if(!general)add('p','Use an independently obtained institutional contact. A school email, an uploaded ID or a PRC record alone does not prove the applicant owns those credentials. Do not record unnecessary sensitive information.',evidenceHelp).className='teacher-note';
  if(application.status!=='submitted')return;
  if(application.applicantType==='school_teacher')add('p','For school affiliation, verify identity and current institutional affiliation. This review does not establish professional licensure.',evidenceHelp).className='teacher-note';
  const decisionHeading=focusedReview?add('h2','Review decision'):null;
@@ -206,9 +224,9 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
  }
  const form=add('form','');form.className='qualification-review-form';
  form.innerHTML='<label>Decision<select name="decision"><option value="needs_changes">Request more information</option><option value="approved">Approve & Activate</option><option value="declined">Decline application</option></select></label><label class="application-check"><input type="checkbox" name="identity">I checked that the applicant owns the claimed identity.</label><label class="application-check"><input type="checkbox" name="affiliation">I independently confirmed the current institutional affiliation.</label><label class="application-check"><input type="checkbox" name="prc">Licensed route: I checked the PRC record and current credential details.</label><label class="application-check"><input type="checkbox" name="endorsement">Student-teacher/facilitator route: I confirmed the supervisor/organization endorsement.</label><label>Institution verification reference (admin only)<textarea name="affiliationReference" maxlength="500" placeholder="Record the independent contact method and result."></textarea></label><label>PRC or endorsement reference (only for those routes)<textarea name="credentialReference" maxlength="500" placeholder="Record the checked source/result, without unnecessary personal details."></textarea></label><label>Reason / next steps shown to the applicant<textarea name="reason" required minlength="5" maxlength="500"></textarea></label><button type="submit">Review &amp; confirm decision</button>';
- form.elements.decision.querySelector('option[value="approved"]').disabled=!emailVerified;
+ form.elements.decision.querySelector('option[value="approved"]').disabled=approvalBlocked;
  if(general){
-  form.elements.identity.closest('label').lastChild.textContent='I reviewed the document and confirmed the applicant’s name and teaching role.';
+  form.elements.identity.closest('label').lastChild.textContent='I checked the applicant’s name and confirmed their teaching role or qualification.';
   for (const name of ['affiliation','affiliationReference']) form.elements[name].closest('label').hidden=true;
  }
  if(general||application.applicantType==='school_teacher')for(const name of ['prc','endorsement','credentialReference'])form.elements[name].closest('label').hidden=true;
@@ -245,6 +263,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
    if(!value)return;
   }
   decisionEffect.textContent=effects[value];
+  if(general&&value==='needs_changes')decisionEffect.textContent+=' One clear document is enough. If a second is necessary, ask the teacher to combine both in one PDF up to 500 KB.';
   if(focusedReview){
    form.elements.reason.placeholder=value==='needs_changes'?'Explain what is missing and what the teacher should submit.':value==='declined'?'Explain why this application cannot be approved.':'Summarize what you verified.';
    form.querySelector('button[type=submit]').textContent=value==='approved'?'Review approval':value==='declined'?'Review decline':'Review change request';
@@ -268,7 +287,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   const choice=add('button',label,choices);choice.type='button';choice.dataset.decision=value;
   if(focusedReview){
    const hints={approved:profile.status==='inactive'?'Access stays suspended':profile.status==='pending'?'Give classroom access':'Confirm qualifications',needs_changes:'Ask for a revised submission',declined:'Give a reason for declining'};
-   const hint=value==='approved'&&!emailVerified?'Waiting for email verification':hints[value];
+   const hint=value==='approved'&&approvalBlocked?(!emailVerified?'Waiting for email verification':'Request a new document'):hints[value];
    choice.replaceChildren();
    const symbols={approved:'M5 12l4 4L19 6',needs_changes:'M4 20l5-1L20 8l-4-4L5 15z M13 7l4 4',declined:'M6 6l12 12M6 18L18 6'};
    const symbol=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -276,7 +295,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
    symbol.innerHTML='<path d="'+symbols[value]+'"/>';choice.append(symbol);
    add('strong',label,choice);add('span',hint,choice);
   }
-  choice.disabled=value==='approved'&&!emailVerified;
+  choice.disabled=value==='approved'&&approvalBlocked;
   choice.addEventListener('click',()=>{
    form.elements.decision.value=value;
    if(!stale)feedback.textContent='';
@@ -315,7 +334,7 @@ export async function mountTeacherReview(root,profile,onReviewed,loadedSnapshot,
   form.dataset.decisionState=saving?'saving':uncertain?'unconfirmed':saved?'saved':'editing';
   const locked=saving||saved||!!uncertain;
   form.dataset.decisionLocked=String(locked);
-  form.querySelectorAll('input,select,textarea,button').forEach(e=>e.disabled=locked||(!emailVerified&&e.dataset.decision==='approved')||(stale&&e.type==='submit'));
+  form.querySelectorAll('input,select,textarea,button').forEach(e=>e.disabled=locked||(approvalBlocked&&e.dataset.decision==='approved')||(stale&&e.type==='submit'));
  };
  reloadReview.addEventListener('click',async()=>{
   if(saving||!active())return;

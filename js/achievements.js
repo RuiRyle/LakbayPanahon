@@ -128,7 +128,39 @@ function renderChapterExhibits(userId) {
     }
     chapterExhibits.hidden = !seen.size;
 }
+function addMuseumSearch(view) {
+    const grid=view.grid;
+    if(grid.childElementCount<6)return;
+    const tools=document.createElement('div');
+    tools.className='museum-search';
+    const input=document.createElement('input');
+    input.type='search';
+    input.placeholder=view.kind==='badge'?'Find a badge':'Find an artifact';
+    input.setAttribute('aria-label',input.placeholder);
+    input.setAttribute('aria-controls',grid.id);
+    input.autocomplete='off';
+    const clear=document.createElement('button');
+    clear.type='button';clear.className='text-button';clear.textContent='Clear search';clear.hidden=true;
+    const result=document.createElement('span');
+    result.setAttribute('role','status');
+    const normalize=value=>value.normalize('NFD').replace(/\p{M}/gu,'').trim().toLocaleLowerCase();
+    function filter(){
+        const term=normalize(input.value);
+        let visible=0;
+        for(const card of grid.children){
+            card.hidden=!!term&&!normalize(card.querySelector('h3').textContent).includes(term);
+            if(!card.hidden)visible++;
+        }
+        clear.hidden=!input.value;
+        result.textContent=!term?'':visible?visible+' / '+grid.childElementCount:'No matches. Try another name.';
+    }
+    input.addEventListener('input',filter);
+    clear.addEventListener('click',()=>{input.value='';filter();input.focus();});
+    tools.append(input,clear,result);grid.before(tools);
+    view.search=tools;
+}
 function resetCollection(view) {
+    view.search?.remove();view.search=null;
     view.grid.setAttribute('aria-busy','false');
     view.count.textContent = "\u2014"; view.grid.replaceChildren(); view.empty.hidden = true;
     view.loading.hidden = true; view.status.textContent = ""; view.retry.hidden = true;
@@ -184,6 +216,7 @@ async function loadCollection(user, view) {
             }
             if (view.kind === 'badge' && item.id === requestedBadge) badgeTarget = card;
         }
+        addMuseumSearch(view);
         if (exhibitTrigger && !requestedExhibitOpened) {
             requestedExhibitOpened = true;
             void showCollection('artifacts', false);

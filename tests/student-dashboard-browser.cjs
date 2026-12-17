@@ -12,7 +12,7 @@ const container=document.getElementById('newJourneyState');
 const input={userId:'student',eras:[],chapters:[{id:'c 1&x',status:'active',title:'<img src=x onerror=alert(1)>',order:1}],missions:[{id:'m?1',chapterId:'c 1&x',status:'active',title:'First lesson',introduction:'A Firestore lesson'}],challenges:[{id:'ch1',chapterId:'c 1&x',status:'active'}],chapterProgress:[],missionProgress:[],attempts:[]};
 (async()=>{
  renderStudentJourney(container,resolveStudentJourney(input));
- let action=container.querySelector('a');check(action.textContent==='Start Learning','Start action missing');
+ let action=container.querySelector('a');check(action.textContent==='Start your first mission','Start action missing');
  let target=new URL(action.href);check(target.pathname.endsWith('story.html'),'Start did not open lesson');check(target.searchParams.get('chapter')==='c 1&x'&&target.searchParams.get('mission')==='m?1','Lesson parameters lost');
  check(!container.querySelector('img')&&container.textContent.includes('<img'),'Firestore title was injected as markup');
  const draft={id:'draft',userId:'student',chapterId:'c 1&x',missionId:'m?1',kind:'quiz',state:{attemptId:'draft-attempt'},updatedAt:{toMillis:()=>20}};

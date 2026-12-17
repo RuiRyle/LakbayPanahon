@@ -24,9 +24,9 @@ function check(value,label){assert.ok(value,label);checks.push(label);}
  check(await evaluate("!document.querySelector('#loginForm button[type=submit]').disabled&&!document.getElementById('loginMessage').textContent"),'reload recovers sign-in after the script connection returns');
 
  await send('Page.navigate',{url:base+'/pages/teacher-register.html'});
- await wait("location.pathname.endsWith('teacher-application.html')&&document.body.dataset.setupPhase==='account'&&document.getElementById('teacherRegisterForm')?.dataset.authReady==='true'");
- check(await evaluate("document.body.dataset.unifiedTeacherSetup==='true'&&!document.getElementById('teacherSetupAccount').hidden&&document.getElementById('applicationWorkspace').hidden"),'legacy registration URL opens the unified account setup in the actual Firebase-connected preview');
- check(await evaluate("document.querySelectorAll('[data-application-step]').length===4&&!document.querySelector('#teacherRegisterForm button[type=submit]').disabled"),'unified setup has four steps and its secure account handler is ready');
+ await wait("location.pathname.endsWith('teacher-application.html')&&document.body.dataset.setupPhase==='account'&&document.getElementById('teacherApplicationForm')?.dataset.authReady==='true'");
+ check(await evaluate("document.body.dataset.unifiedTeacherSetup==='true'&&!document.getElementById('teacherSetupAccount').hidden&& !document.getElementById('applicationWorkspace').hidden"),'legacy registration URL opens the unified account setup in the actual Firebase-connected preview');
+ check(await evaluate("document.querySelectorAll('[data-application-step]').length===3&&!document.querySelector('#teacherApplicationForm button[type=submit]').disabled"),'unified setup has three steps and its secure account handler is ready');
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(250);
  check(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),'unified registration page fits mobile before account creation');
  console.log(JSON.stringify({pass:true,mode:'real-browser-login-startup-only; no sign-in or Firestore reads',checks},null,2));

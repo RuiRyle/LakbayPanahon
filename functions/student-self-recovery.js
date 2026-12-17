@@ -54,4 +54,10 @@ function queueGuardianMail(db, tx, { email, username, code, mode, expires }) {
     return ref;
 }
 
-module.exports = { recoveryCredentials, matchesAnswer, queueGuardianMail };
+function hasRecoveryQuestion(account) {
+    return questions.has(account?.recoveryQuestion) &&
+        /^[a-f0-9]{128}$/.test(account.answerHash || '') &&
+        /^[a-f0-9]{32}$/.test(account.answerSalt || '');
+}
+
+module.exports = { recoveryCredentials, matchesAnswer, queueGuardianMail, hasRecoveryQuestion };

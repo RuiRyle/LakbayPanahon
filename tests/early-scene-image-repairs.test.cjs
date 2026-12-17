@@ -16,7 +16,7 @@ test('image repairs preserve authored lesson behavior and guard the dated scene 
 });
 test('every previously unresolved early snapshot image now has a local authored candidate',()=>{
     const {review}=require('../functions/audit-early-content-local.cjs');
-    const inputs=fs.readdirSync('data').filter(f=>f.endsWith('.json')&&!/^chapter\d+-/.test(f)).map(file=>({file,data:JSON.parse(fs.readFileSync('data/'+file))}));
+    const inputs=fs.readdirSync('data').filter(f=>f.endsWith('.json')&&!/^chapter\d+-/.test(f)).map(file=>({file,data:JSON.parse(fs.readFileSync('data/'+file,'utf8').replace(/^\uFEFF/,''))}));
     const report=review(snapshot,inputs);
     const missing=report.chapters.flatMap(c=>c.missions).flatMap(m=>m.missingLocalImages);
     assert.equal(missing.length,59);

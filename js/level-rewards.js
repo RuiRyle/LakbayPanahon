@@ -6,6 +6,39 @@ import {rewardTrack,nextMilestone,explorerRewards,explorerRewardState,equippedEx
 import {saveStudentAppearance} from './classmate-appearance.js';
 
 const host=document.getElementById('levelRewardsCollection');
+const rewardToggle=document.getElementById('profileRewardToggle');
+const titleChoice=document.getElementById('explorerTitleChoice');
+function revealRewards(open){
+ if(!host||!rewardToggle)return;
+ host.hidden=!open;
+ rewardToggle.setAttribute('aria-expanded',String(open));
+}
+rewardToggle?.addEventListener('click',()=>{
+ revealRewards(host.hidden);
+ if(!host.hidden){host.focus({preventScroll:true});host.scrollIntoView({block:'start'});}
+});
+function profileTitle(){
+ if(!titleChoice)return state?.title||'';
+ titleChoice.replaceChildren();titleChoice.disabled=!state;
+ if(!state)return '';
+ const key='lakbay:explorer-title:'+uid;
+ let saved='';
+ try{saved=localStorage.getItem(key)||'';}catch{}
+ for(const reward of state.unlocked){
+  const option=text('option',reward.title);
+  option.value=reward.frameId;titleChoice.append(option);
+ }
+ const chosen=state.unlocked.find(reward=>reward.frameId===saved)||state.unlocked.at(-1);
+ titleChoice.value=chosen.frameId;
+ titleChoice.onchange=()=>{
+  const next=state?.unlocked.find(reward=>reward.frameId===titleChoice.value);
+  if(!next||auth.currentUser?.uid!==uid)return;
+  document.getElementById('profileExplorerTitle').textContent=next.title;
+  try{localStorage.setItem(key,next.frameId);}
+  catch{document.getElementById('profileTitleHint').textContent='Your title could not be saved in this browser.';}
+ };
+ return chosen.title;
+}
 let generation=0,uid=null,state=null,frameId='none',saving=false,cosmeticsReady=false,stops=[],previousLevel=null;
 let failedFrame = null;
 let pendingFrame = null;
@@ -26,6 +59,11 @@ function paintFrame(){
  }
 }
 function updateSummary(){
+ const journeyRewards=document.getElementById('journeyRewards');
+ if(journeyRewards){
+  journeyRewards.hidden=!state;
+  journeyRewards.textContent=state?'Level '+state.level+(Number.isSafeInteger(totalXp)&&totalXp>=0?' · '+totalXp.toLocaleString('en-PH')+' XP':''):'';
+ }
  const dashboardTitle=document.getElementById('dashboardExplorerTitle');
  if(dashboardTitle)dashboardTitle.textContent=state?.title??'';
  const preview=document.getElementById('nextExplorerReward');
@@ -49,7 +87,7 @@ function updateSummary(){
   }else preview.textContent='Level rewards will appear when your saved level is available.';
  }
  const identity=document.querySelector('.profile-identity-copy');
- if(identity){let title=document.getElementById('profileExplorerTitle');if(!title){title=text('p','','explorer-earned-title');title.id='profileExplorerTitle';identity.append(title);}title.textContent=state?state.title:'';}
+ if(identity){let title=document.getElementById('profileExplorerTitle');if(!title){title=text('p','','explorer-earned-title');title.id='profileExplorerTitle';identity.append(title);}title.textContent=profileTitle();}
 }
 const categories=new Map([
  ['frame','Avatar frames'],['journal','Journal covers'],['banner','Profile banners'],
@@ -58,6 +96,11 @@ const categories=new Map([
 function linkedCategory(){
  return rewardTrack.find(r=>'#reward-level-'+r.level===location.hash)?.kind;
 }
+function revealLinkedReward(){
+ if(linkedCategory()||location.hash==='#levelRewardsCollection')revealRewards(true);
+}
+revealLinkedReward();
+window.addEventListener('hashchange',revealLinkedReward);
 let category=linkedCategory()||'frame';
 let openedLinkedFrame=false;
 window.addEventListener('hashchange',()=>{
@@ -73,13 +116,22 @@ function renderCollection(){
  const equippedReward=explorerRewards.find(reward=>reward.frameId===equippedFrame);
  const header=text('header','','level-rewards-heading');
  const intro=text('div','');
- intro.append(text('h2','Level rewards'),text('p','Choose an avatar frame or another unlocked reward.'));
+ intro.append(text('h2','Frames and level rewards'));
  header.append(intro);
+ const close=text('button','Close rewards','reward-close');
+ close.type='button';
+ close.onclick=()=>{revealRewards(false);rewardToggle.focus();};
+ header.append(close);
  const summary=text('dl','','level-rewards-summary');
- if(equippedFrame!==null)summary.append(text('dt','Wearing now'),text('dd',equippedReward?.frameName||'No frame'));
- if(state && nextMilestone(state.level))summary.append(text('dt','Next unlock'),text('dd',rewardLabel(nextMilestone(state.level))));
- if(summary.childElementCount)header.append(summary);
+ const addSummary=(title,value)=>{
+  const group=text('div','');
+  group.append(text('dt',title),text('dd',value));summary.append(group);
+ };
+ if(equippedFrame!==null)addSummary('Wearing now',equippedReward?.frameName||'No frame');
+ const next=state&&nextMilestone(state.level);
+ if(next)addSummary('Next unlock at Level '+next.level,rewardLabel(next));
  host.replaceChildren(header);
+ if(summary.childElementCount)host.append(summary);
  const status=text('p',saving?'Saving your frame...':state?(cosmeticsReady?'Your frame choice saves to your account.':'Checking your saved frame...'):'Loading your saved level...');status.id='levelRewardsStatus';status.tabIndex=-1;status.setAttribute('role','status');host.append(status);
  if(!state)return;
  const linkedFrame = !openedLinkedFrame && new URLSearchParams(location.search).get('preview') === 'frame'
@@ -102,7 +154,7 @@ function renderCollection(){
   button.append(text('span',label,'reward-category-label'));
   button.setAttribute('aria-pressed',String(kind===category));
   button.setAttribute('aria-controls','rewardCategoryCards');
-  button.onclick=()=>{category=kind;renderCollection();};
+  button.onclick=()=>{if(category!==kind){category=kind;renderCollection();}};
   filters.append(button);
  }
  host.append(filters);
@@ -121,7 +173,7 @@ function renderCollection(){
   seal.src='../assets/brand/lakbay-sun.svg';
   seal.alt='';
   sample.append(seal);
-  card.append(sample,text('span',equipped?'Wearing now':unlocked?'Owned':'Unlocks at Level '+reward.level,'reward-ownership'),text('h3',reward.frameName),text('p',reward.title+' title'),text('p','Appears around your avatar on My Profile and in the student header.'));
+  card.append(sample,text('span',equipped?'Wearing now':unlocked?'Owned':'Unlocks at Level '+reward.level,'reward-ownership'),text('h3',reward.frameName),text('p',reward.title+' title'));
   const button=text('button',!unlocked?'Locked':equipped?'Unequip Frame':'Equip Frame');button.type='button';button.disabled=!unlocked||saving||!cosmeticsReady;button.setAttribute('aria-label',(equipped?'Unequip ':unlocked?'Equip ':'Unlock at Level '+reward.level+': ')+reward.frameName+' frame');
   button.dataset.frameId=reward.frameId;
   const checking=pendingFrame?.triedFrame===reward.frameId;
@@ -129,7 +181,8 @@ function renderCollection(){
    button.disabled=!unlocked||saving||!checking;
    if(checking){button.textContent='Check Saved Change';button.setAttribute('aria-label','Check saved change for '+reward.frameName+' frame');}
   }
-  button.addEventListener('click',()=>equip(checking?pendingFrame.selected:equipped?unframedExplorer:reward.frameId));card.append(button);
+  button.addEventListener('click',()=>equip(checking?pendingFrame.selected:equipped?unframedExplorer:reward.frameId));
+  if(unlocked)card.append(button);
   if (checking||failedFrame === reward.frameId) {
    const error = text('p',checking?'The save could not be confirmed. Check the saved change when you reconnect.':'This change is not on your account. You can try this frame again.','lp-status-panel display-reward-feedback');
    error.id = 'frame-save-error-' + reward.level;
@@ -167,6 +220,8 @@ function renderCollection(){
   grid.append(card);
  }
  host.append(grid);
+ if(focused===null)return;
+ if(focused.classList.contains('reward-close'))close.focus({preventScroll:true});
  if(focused?.dataset.category)filters.querySelector('[data-category="'+focused.dataset.category+'"]').focus({preventScroll:true});
  const focusedPreview=focused?.closest('.level-frame-preview')?.dataset.previewFrame;
  if(focused?.dataset.displayRewardAction){

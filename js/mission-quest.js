@@ -443,7 +443,11 @@
         const currentStep = isRead ? (reading.expanded ? readingParts : reading.index + 1)
             : index + 1 + (hasReading ? readingParts - 1 : 0);
         const stepLabel = `Page ${currentStep} of ${totalSteps}`;
-        if (stepName.textContent !== stepLabel) stepName.textContent = stepLabel;
+        // The visible counter can be translated. Only page changes should redraw it.
+        if (stepName.dataset.step !== stepLabel) {
+            stepName.dataset.step = stepLabel;
+            stepName.textContent = stepLabel;
+        }
         sceneProgress.max = Math.max(1, totalSteps);
         sceneProgress.value = Math.max(0, currentStep);
         sceneProgress.setAttribute('aria-valuetext', stepLabel);

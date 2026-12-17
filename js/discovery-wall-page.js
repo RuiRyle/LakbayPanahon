@@ -28,37 +28,47 @@ async function pinnedDiscovery(userId,pin){
 }
 function renderWallEntry(pin,item,userId,isCurrent){
     const card=document.createElement('article');card.className='discovery-wall-card';
-    if(item?.artifact)card.append(createArtifactArtwork(item.artifact,'discovery-wall-authored-icon'));
-    else card.append(createExplorerArt(pin.kind==='artifact'?'artifact':'journal'));
+    card.dataset.kind=pin.kind;
+    const art=document.createElement('div');art.className='wall-art';
+    art.append(item?.artifact?createArtifactArtwork(item.artifact,'discovery-wall-authored-icon'):createExplorerArt(pin.kind==='artifact'?'artifact':'journal'));
+    card.append(art);
     const type=document.createElement('span');type.className='eyebrow';type.textContent=pin.kind==='artifact'?'ARTIFACT':'SAVED CLUE';
     const heading=document.createElement('h3');heading.textContent=item?.title||'Discovery unavailable';
     const copy=document.createElement('p');copy.textContent=item?.copy||'This discovery could not be opened. Refresh to retry, or remove its pin.';
+    if(item?.title)heading.translate=false;
+    if(item?.copy && item.copy!=='A keepsake from your learning journey.')copy.translate=false;
     card.append(type,heading,copy);
-    if(item){const link=document.createElement('a');link.className='text-button';link.textContent=pin.kind==='artifact'?'View exhibit':'Revisit lesson';link.href=item.href;card.append(link);}
-    card.append(createDiscoveryPinControl({userId,...pin,isCurrent,onChange:loadDiscoveryWall,showWallLink:false}));grid.append(card);
+    const actions=document.createElement('div');actions.className='wall-actions';
+    heading.id='wall-item-'+grid.childElementCount;
+    if(item){const link=document.createElement('a');link.className='text-button';link.textContent=pin.kind==='artifact'?'View exhibit':'Revisit lesson';link.href=item.href;link.setAttribute('aria-describedby',heading.id);actions.append(link);}
+    const control=createDiscoveryPinControl({userId,...pin,isCurrent,onChange:loadDiscoveryWall,showWallLink:false});
+    control.querySelector('button').setAttribute('aria-describedby',heading.id);
+    actions.append(control);card.append(actions);grid.append(card);
 }
 async function loadDiscoveryWall(){
     const userId=auth.currentUser?.uid,request=++generation;
     const isCurrent=()=>request===generation&&auth.currentUser?.uid===userId;
     const fromCard=grid.contains(document.activeElement),pinCount=document.getElementById('discoveryWallPinCount');
-    const restoreFocus=()=>{if(fromCard&&isCurrent()&&document.body.classList.contains('authenticated')&&document.hasFocus()&&document.activeElement===document.body)refresh.focus();};
+    const restoreFocus=()=>{if(fromCard&&isCurrent()&&document.body.classList.contains('authenticated')&&document.hasFocus()&&document.activeElement===document.body)(refresh.hidden?document.getElementById('discoveryWallTitle'):refresh).focus();};
     if(pinCount)pinCount.textContent='';
-    grid.replaceChildren();refresh.disabled=true;
+    grid.replaceChildren();refresh.disabled=true;refresh.hidden=true;
+    document.getElementById('discoveryWallTitle').tabIndex=-1;
     if(!userId){status.textContent='Sign in to see your discovery wall.';return;}
     const saved=readDiscoveryPins(userId);
-    if(!saved.available){status.textContent='Your pins could not be read in this browser. Your journal and collections are still available.';refresh.disabled=false;restoreFocus();return;}
-    if(pinCount)pinCount.textContent=`${saved.pins.length} ${saved.pins.length===1?'pin':'pins'} saved on this browser.`;
+    if(!saved.available){refresh.hidden=false;status.textContent='Your pins could not be read in this browser. Your journal and collections are still available.';refresh.disabled=false;restoreFocus();return;}
+    if(pinCount)pinCount.textContent=`${saved.pins.length} / 3 pinned`;
     if(!saved.pins.length){status.textContent='Pick an artifact or saved clue, then choose Pin to My Profile.';refresh.disabled=false;restoreFocus();return;}
     status.textContent='Opening your pinned discoveries...';
     const results=await Promise.allSettled(saved.pins.map(pin=>pinnedDiscovery(userId,pin)));
     if(!isCurrent())return;
     results.forEach((result,index)=>renderWallEntry(saved.pins[index],result.status==='fulfilled'?result.value:null,userId,isCurrent));
     status.textContent=results.some(result=>result.status==='rejected'||!result.value)?'Some pinned discoveries could not be opened. Refresh to retry.':'';
-    refresh.disabled=false;
+    refresh.hidden=!status.textContent;refresh.disabled=false;
     restoreFocus();
 }
 if(grid){
     refresh.addEventListener('click',loadDiscoveryWall);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth.currentUser)loadDiscoveryWall();});
     onAuthStateChanged(auth,loadDiscoveryWall);
     window.addEventListener('pageshow',event=>{if(event.persisted)loadDiscoveryWall();});
     window.addEventListener('pagehide',()=>{generation++;grid.replaceChildren();status.textContent='';});

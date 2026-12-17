@@ -7,7 +7,7 @@ function prepareLocalBackend(){
  const parent=path.join(root,'build');fs.mkdirSync(parent,{recursive:true});
  const folder=fs.mkdtempSync(path.join(parent,'local-assessment-dev-')),functions=path.join(folder,'functions');fs.mkdirSync(functions);
  const files=[];
- for(const file of [...relativeFiles,'student-access-callable.js','student-self-recovery.js','teacher-plan-callable.js','teacher-billing-sandbox.js','teacher-xendit-test.js','approved-teacher-name.js','teacher-email-sync.js','admin-student-overview.js','maintenance.js']){
+ for(const file of [...relativeFiles,'chapter-adaptive.js','chapter-reading.js','student-access-callable.js','student-self-recovery.js','teacher-plan-callable.js','teacher-billing-sandbox.js','teacher-xendit-test.js','approved-teacher-name.js','teacher-email-sync.js','admin-student-overview.js','maintenance.js']){
   const source=path.join(file==='index.js'?path.join(base,'functions'):path.join(root,'functions'),file);
   const target=path.join(functions,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target,fs.constants.COPYFILE_EXCL);
   if(file==='index.js'){

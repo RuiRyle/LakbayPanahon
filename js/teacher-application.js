@@ -1,9 +1,9 @@
 import {appConfirm} from './app-dialog.js';
 import {auth} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
-import {loadTeacherApplication,refreshTeacherEmail,sendTeacherVerification,saveTeacherApplication,readTeacherEvidence,watchTeacherApplication} from './teacher-application-client.js?v=20261215-firebase-email';
+import {loadTeacherApplication,refreshTeacherEmail,sendTeacherVerification,saveTeacherApplication,readTeacherEvidence,watchTeacherApplication} from './teacher-application-client.js?v=20261217-proof-review';
 import {showTeacherEvidence} from './teacher-evidence-viewer.js';
-import {applicationFields,approvedTeacherName,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED,isTeacherFullName,registeredTeacherName} from './teacher-application-policy.js?v=20261214-teacher-suffix';
+import {applicationFields,approvedTeacherName,safeEvidence,teacherEvidenceExpired,hasTeacherProof,TEACHER_EVIDENCE_REQUIRED,isTeacherFullName,registeredTeacherName} from './teacher-application-policy.js?v=20261217-proof-review';
 const $=id=>document.getElementById(id),form=$('teacherApplicationForm'),accountFields=$('teacherSetupAccount');
 const submitButton=form.querySelector('button[type=submit]');
 const viewingApplicationRecord=new URLSearchParams(location.search).get('view')==='record';
@@ -241,6 +241,7 @@ async function load({keepEdits=false,result=null}={}){const generation=epoch;res
  $('applicationWorkspace').hidden=false;$('teacherEmailStatus').textContent=auth.currentUser.email+(auth.currentUser.emailVerified?' — verified':' — verification needed');
  $('teacherApplicationStatus').textContent=({submitted:'Awaiting Review',needs_changes:'Changes Requested',declined:'Declined',approved:'Approved'})[application?.status]||'Not Submitted';
  $('teacherDecisionReason').textContent=application?.decisionReason||'';
+ $('proofRevisionHelp').hidden=application?.status!=='needs_changes';
  editing=keepEdits||!application||['draft','needs_changes','declined'].includes(application.status);
  if(!keepEdits){
   form.reset();updateEvidenceSelection();if(application)for(const field of form.elements){if(!field.name)continue;if(field.name!=='applicantType'&&application[field.name]!=null)field.value=application[field.name];}
@@ -272,9 +273,13 @@ function readSubmission(){
 function validateSubmission({values,options}){
  try{
   applicationFields(values,true);
-  if(options.file)safeEvidence(options.file);
-  if(values.applicantType==='general_teacher'&&!hasTeacherProof(application,options)){
-   throw Error(TEACHER_EVIDENCE_REQUIRED);
+  if(options.file)checkSelectedProof(options.file);
+  if(!hasTeacherProof(application,options)){
+   $('applicationFileName').dataset.error='true';
+   $('applicationFileName').textContent=TEACHER_EVIDENCE_REQUIRED;
+   message(TEACHER_EVIDENCE_REQUIRED,true);
+   $('teacherEvidenceFile').focus();
+   return false;
   }
   return true;
  }catch(error){
@@ -282,15 +287,32 @@ function validateSubmission({values,options}){
   return false;
  }
 }
+function checkSelectedProof(file){
+ const extension=file.name.split('.').pop().toLowerCase();
+ const mime={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}[extension];
+ if(!file.name.includes('.')||!mime||mime!==file.type){
+  throw Error('Choose a PDF, DOCX, JPG or PNG file.');
+ }
+ if(!file.size)throw Error('This file is empty. Choose a different file.');
+ const limit=file.type.startsWith('image/')?250:500;
+ if(file.size>limit*1024)throw Error('This file is too large. Choose a file of '+limit+' KB or less.');
+ safeEvidence(file);
+}
 function updateEvidenceSelection(){
  const input=$('teacherEvidenceFile'),file=input.files[0];
  let error='';
- if(file)try{safeEvidence(file);}catch(problem){error=problem.message;}
+ if(file)try{checkSelectedProof(file);}catch(problem){error=problem.message;}
  input.setCustomValidity(error);
  if(error)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
  const status=$('applicationFileName');
  status.dataset.error=String(!!error);
- status.textContent=error||file?.name||'';
+ status.textContent=error||(file?'✓ '+file.name+' · '+Math.ceil(file.size/1024)+' KB':'');
+ const retained=hasTeacherProof(application);
+ $('teacherUploadTitle').textContent=error?'Check your file':file?'File selected':retained?'Saved document':'Attach your file';
+ $('teacherProofTip').hidden=!retained;
+ $('teacherProofTip').textContent=retained?'Your saved file will be kept unless you upload a replacement.':'';
+ $('proofPickerText').textContent=file?'Choose another file':retained?'Replace file':'Choose file';
+ $('teacherProofUpload').dataset.selection=error?'error':file?'ready':'empty';
  $('clearTeacherEvidenceFile').hidden=!file;
 }
 async function sendVerificationLink(){
@@ -363,7 +385,10 @@ $('cancelTeacherEdit').addEventListener('click',()=>task(async()=>{
  await load();
  if(generation===epoch)$('teacherSetupTitle').focus();
 },'Edits discarded. Your saved application is shown.','Loading your saved application...'));
-$('teacherEvidenceFile').addEventListener('change',updateEvidenceSelection);
+$('teacherEvidenceFile').addEventListener('change',()=>{
+ if($('applicationMessage').textContent===TEACHER_EVIDENCE_REQUIRED)message('');
+ updateEvidenceSelection();
+});
 $('clearTeacherEvidenceFile').addEventListener('click',()=>{
  const input=$('teacherEvidenceFile');
  input.value='';

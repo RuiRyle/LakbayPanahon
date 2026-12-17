@@ -64,3 +64,27 @@ test('recent evidence ignores unusable dates and reports a tie instead of choosi
     assert.equal(latest([first,tied,later]).record,later);
     assert.equal(latest([first,tied,later]).tied,false);
 });
+
+test('check-ins use recent consecutive misses and clear after passing',()=>{
+ const missions=[{id:'m',chapterId:'c',title:'Trade'}],now=20*86400000;
+ const attempt=(n,passed=false)=>({missionId:'m',chapterId:'c',completedAt:stamp(now-n),passed});
+ const signal=rows=>scope.studentCheckIn(missions,rows,[],now);
+ assert.equal(signal([]),null);
+ assert.equal(signal([attempt(15*86400000)]),null);
+ assert.equal(signal([attempt(1)]).priority,2);
+ assert.equal(signal([attempt(1),attempt(2)]).priority,1);
+ assert.equal(signal([attempt(1),attempt(2,true),attempt(3)]).priority,2);
+ assert.equal(signal([attempt(1,true),attempt(2),attempt(3)]),null);
+ assert.equal(signal([attempt(1),attempt(1,true)]),null);
+ assert.equal(signal([attempt(-1)]),null);
+ assert.equal(signal([{...attempt(1),chapterId:'old'}]),null);
+});
+test('current requests take priority and are counted once per mission',()=>{
+ const missions=[{id:'m',chapterId:'c',title:'Trade'}];
+ const request={missionId:'m',chapterId:'c',revision:2,responseRevision:2,understanding:'needs-help'};
+ const signal=row=>scope.studentCheckIn(missions,[{missionId:'m',chapterId:'c',passed:false,completedAt:stamp(10)}],[row],20);
+ assert.equal(signal(request).priority,0);
+ assert.equal(signal(request).additional,0);
+ assert.equal(signal({...request,responseRevision:1}).priority,2);
+ assert.equal(signal({...request,understanding:'understood'}).priority,2);
+});

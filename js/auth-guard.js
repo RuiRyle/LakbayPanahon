@@ -87,6 +87,33 @@ function showTeacherIdentity(application, profile, isCurrent) {
 }
 let stopMaintenance;
 let verifiedStudent = null;
+let interfaceLanguage = document.body?.matches?.('.mission-quiz-web,.challenge-web-page') ? null : 'en';
+let interfaceVersion = 0;
+
+// Load the Filipino labels only for students who choose them. A slow import
+// must never apply the previous student's preference to the next session.
+async function showStudentLanguage(code) {
+    const language = code === 'fil' ? 'fil' : 'en';
+    document.documentElement.lang = language;
+    if (language === interfaceLanguage) return;
+    interfaceLanguage = language;
+    const version = ++interfaceVersion;
+    try {
+        const {applyStudentInterface} = await import('./student-interface.js');
+        if (interfaceVersion === version) applyStudentInterface(language);
+    } catch {
+        if (interfaceVersion === version) {
+            interfaceLanguage = 'en';
+            document.documentElement.lang = 'en';
+        }
+        console.warn('Student translations unavailable. Using English.');
+    }
+}
+document.addEventListener('lakbay:language-saved', event => {
+    if (verifiedStudent && verifiedStudent.user.uid === event.detail?.uid) {
+        showStudentLanguage(event.detail.language);
+    }
+});
 const studentAccessListeners = new Set();
 
 export function onVerifiedStudentChange(listener) {
@@ -98,6 +125,7 @@ export function onVerifiedStudentChange(listener) {
 function setVerifiedStudent(value) {
     if (verifiedStudent === value) return;
     verifiedStudent = value;
+    showStudentLanguage(value?.profile.preferredLanguage);
     for (const listener of studentAccessListeners) listener(value);
 }
 
@@ -161,8 +189,8 @@ async function checkPageAccess(user) {
     syncStudentProfileOwner(user?.uid || null);
     if (guardSuspended || guardRedirecting || rejectingAccount) return;
     const generation = ++guardGeneration;
-    const isCurrent = () => !guardSuspended && !guardRedirecting &&
-        generation === guardGeneration && auth.currentUser?.uid === user?.uid;
+    const isCurrent = () => !guardSuspended && !guardRedirecting && !rejectingAccount &&
+        generation === guardGeneration && auth.currentUser === user;
     lockProtectedPage();
     hideGuardRecovery();
     if (!user) {
@@ -190,7 +218,7 @@ async function checkPageAccess(user) {
         if (requiredRole === "teacher" && snapshot.exists() && snapshot.data().role === "teacher" &&
             ["active", "pending"].includes(snapshot.data().status)) {
             const profile=snapshot.data();
-            if(profile.status!=='active'||!profile.teacherVerifiedRevision||user.emailVerified!==true){redirectPage('teacher-application.html');return;}
+            if(profile.status!=='active'||!Number.isSafeInteger(profile.teacherVerifiedRevision)||profile.teacherVerifiedRevision<1||user.emailVerified!==true){redirectPage('teacher-application.html');return;}
             const application=await getDocFromServer(doc(db,'teacherApplications',user.uid));
             if(!isCurrent())return;
             const approval=application.data();

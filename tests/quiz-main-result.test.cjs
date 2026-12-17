@@ -23,6 +23,23 @@ function fixture(){
 async function answered(f,count){let state=await f.service.start('u',{...f.identity,requestId:randomUUID()});for(let i=0;i<5;i++)state=await f.service.advance('u',{attemptId:state.attemptId,revision:state.revision,requestId:randomUUID(),action:'answer',questionId:state.questions[i].id,answer:i<count?'A':'B'});return state;}
 const input=s=>({attemptId:s.attemptId,revision:s.revision});
 
+test('only locked mission questions carry outcomes across resume', async () => {
+ const f=fixture();
+ let state=await f.service.start('u',{...f.identity,requestId:randomUUID()});
+ assert.deepEqual(state.expedition.outcomes,{});
+ const expected={};
+ for(const answer of ['B','A']){
+  const questionId=state.questions[Object.keys(expected).length].id;
+  state=await f.service.advance('u',{...input(state),requestId:randomUUID(),action:'lockAnswer',questionId,answer});
+  expected[questionId]=answer==='A';
+  assert.deepEqual(state.expedition.outcomes,expected);
+ }
+ const resumed=await f.service.resume('u',{attemptId:state.attemptId});
+ assert.deepEqual(resumed.expedition.outcomes,expected);
+ assert.equal(resumed.expedition.hearts,2);
+ assert.ok(resumed.questions.every(q=>q.correctAnswer===undefined));
+});
+
 test('expedition locks answers, offers one lifeline and ends on the third mistake', async () => {
  const f = fixture();
  let state = await f.service.start('u', {...f.identity, requestId:randomUUID()});

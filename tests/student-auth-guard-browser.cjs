@@ -6,7 +6,7 @@ const {spawnSync} = require('node:child_process');
 const root = path.join(__dirname, '..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'lakbay-guard-'));
 const source = fs.readFileSync(path.join(root, 'js/auth-guard.js'), 'utf8')
-    .replace(/import[\s\S]*?from\s+"[^"]+";/g, '')
+    .replace(/export /g,"").replace(/import[\s\S]*?from\s+"[^"]+";/g, '')
     .replace(/window\.location\.replace\(/g, 'recordRedirect(');
 const style = fs.readFileSync(path.join(root, 'css/student.css'), 'utf8');
 const script = `
@@ -14,6 +14,7 @@ const auth = {currentUser: {uid: 'student'}}, db = {};
 let listener, failure = true, profile = {role: 'student', status: 'active'}, gate = null;
 let signedOut = 0, mounted = 0, redirects = [], reads = 0;
 const recordRedirect = value => { redirects.push(value); };
+const syncStudentProfileOwner=()=>{},maintenanceActive=async()=>false,watchMaintenance=()=>()=>{},findStudentClass=async()=>({active:true,classId:"c1"});
 const mountStudentProfile = () => { mounted++; };
 const onAuthStateChanged = (_, fn) => { listener = fn; queueMicrotask(() => fn(auth.currentUser)); };
 const signOut = async () => { signedOut++; auth.currentUser = null; await listener(null); };

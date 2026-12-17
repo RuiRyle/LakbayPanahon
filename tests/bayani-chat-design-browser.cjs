@@ -27,9 +27,13 @@ async function main(){for(const width of [1440,1024,768,390,320]){
  assert(document.querySelector('.bayani-chat').getBoundingClientRect().height<=425,'Oversized conversation area');
  document.querySelector('.bayani-prompt').click();assert(input.value.trim()==='Why did early Philippine communities trade?'&&calls===0,'Starter must insert the complete question without sending it');
  form.requestSubmit();await tick();assert(calls===1&&log.querySelector('.user')&&log.querySelector('.assistant'),'Sending failed');
+ const starters=document.getElementById('bayaniStarters');
+ assert(!starters.open,'Starters should fold after sending');starters.querySelector('summary').click();
+ assert(starters.open,'Starters must reopen during a conversation');starters.querySelector('summary').click();
  assert(log.querySelector('.assistant ul')&&log.querySelector('.assistant .bayani-message-content strong'),'Formatting changed');
  assert(getComputedStyle(log.querySelector('.user')).backgroundColor!==getComputedStyle(log.querySelector('.assistant')).backgroundColor,'Messages indistinguishable');
  document.getElementById('newBayaniChat').click();await tick();assert(!log.children.length&&!input.value&&calls===1,'New Chat changed behavior');
+ assert(starters.open,'New chat restores starters');
  fail=true;input.value='Keep my draft';form.requestSubmit();await tick();assert(input.value==='Keep my draft'&&!input.disabled&&!log.children.length,'Error recovery changed');
  fail=false;form.requestSubmit();await tick();assert(calls===3,'Recovered send failed');
  const area=document.querySelector('.bayani-chat');assert(area.scrollWidth<=area.clientWidth+1,'Chat horizontal overflow');

@@ -228,6 +228,7 @@
                 <header class="bayani-heading">
                     <div class="bayani-hero-copy">
                         <h1>Ask <span>Bayani AI</span></h1>
+                        <p>Your guide to Philippine history</p>
                     </div>
                     <div class="bayani-hero-portrait" aria-hidden="true">
                         <img src="../assets/brand/bayani-explorer-still.svg" alt="" width="120" height="125">
@@ -244,7 +245,7 @@
                             </div>
                         </div>
                         <div class="bayani-chat-actions">
-                            <button id="openBayaniHistory" class="bayani-new-chat" type="button" aria-haspopup="dialog" aria-controls="bayaniRecentChats" hidden>History</button>
+                            <button id="openBayaniHistory" class="bayani-new-chat" type="button" aria-haspopup="dialog" aria-controls="bayaniRecentChats" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l4 2"/></svg>History</button>
                             <button id="newBayaniChat" class="bayani-new-chat" type="button"><span aria-hidden="true">+</span> New chat</button>
                         </div>
                         <button id="retryBayani" class="text-button" type="button" hidden>Try connecting again</button>
@@ -262,19 +263,21 @@
                         <div id="bayaniEmpty" class="bayani-empty">
                             <span class="bayani-discovery-mark" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>
                             <div>
-                                <h3>Need help with a history lesson?</h3>
-                                <p>Type a question or pick a starter to help you write one.</p>
+                                <h3>What are you curious about?</h3>
+                                <p>Type a question or pick one below to edit.</p>
                             </div>
                         </div>
                         <section id="bayaniMessages" class="bayani-messages" role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false" aria-label="Conversation with Bayani AI"></section>
                     </div>
                     <div class="bayani-writing-area">
-                        <p class="bayani-starter-label" id="bayaniStarterLabel">Question starters</p>
-                        <div class="bayani-prompt-kit" role="group" aria-labelledby="bayaniStarterLabel">
-                            <button type="button" class="bayani-prompt" disabled data-bayani-prompt="Why did early Philippine communities trade?"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Why did early Philippine communities trade?</button>
-                            <button type="button" class="bayani-prompt" disabled data-bayani-prompt="Can you give me a hint about why people built villages near rivers?"><span class="interface-icon interface-icon--lightbulb" aria-hidden="true"></span> Can you give me a hint about why people built villages near rivers?</button>
-                            <button type="button" class="bayani-prompt" disabled data-bayani-prompt="What can an old map tell us about the past?"><span class="interface-icon interface-icon--search" aria-hidden="true"></span> What can an old map tell us about the past?</button>
-                        </div>
+                        <details id="bayaniStarters" open>
+                            <summary class="bayani-starter-label" id="bayaniStarterLabel">Question starters</summary>
+                            <div class="bayani-prompt-kit" role="group" aria-labelledby="bayaniStarterLabel">
+                                <button type="button" class="bayani-prompt" disabled data-bayani-prompt="Why did early Philippine communities trade?"><span class="interface-icon interface-icon--book-open" aria-hidden="true"></span> Why did early Philippine communities trade?</button>
+                                <button type="button" class="bayani-prompt" disabled data-bayani-prompt="Why did people build villages near rivers?"><span class="interface-icon interface-icon--lightbulb" aria-hidden="true"></span> Why did people build villages near rivers?</button>
+                                <button type="button" class="bayani-prompt" disabled data-bayani-prompt="What can an old map tell us about the past?"><span class="interface-icon interface-icon--search" aria-hidden="true"></span> What can an old map tell us about the past?</button>
+                            </div>
+                        </details>
                         <form id="bayaniForm" class="bayani-composer">
                             <label for="bayaniInput">Your question</label>
                             <div class="bayani-compose-controls">

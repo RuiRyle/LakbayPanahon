@@ -23,7 +23,11 @@ function configuration(env){
 function createApp({express,config,callables={},studentAccessConfig}){
  const app=express();app.disable('x-powered-by');
  app.use((req,res,next)=>{res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});next();});
- app.get('/healthz',(_,res)=>res.json({status:'ok',assessmentEnabled:config.enabled}));
+ app.get('/healthz',(_,res)=>{
+  const revision=process.env.RENDER_GIT_COMMIT;
+  if(/^[a-f0-9]{40}$/i.test(revision||''))res.set('X-Release-Revision',revision.slice(0,12));
+  res.json({status:'ok',assessmentEnabled:config.enabled});
+ });
  app.get('/student-access-config',async(req,res)=>{
   const origin=req.headers.origin;
   if(!config.origins.includes(origin))return res.sendStatus(403);

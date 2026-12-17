@@ -1,7 +1,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const vm=require('node:vm');const fs=require('node:fs');const path=require('node:path');
 function environment(preferences={}){
     const listeners=new Map(),events=[];let now=1000;
-    const document={baseURI:'https://lesson.test/pages/story.html',hidden:false,querySelector:()=>null,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);},dispatchEvent(event){events.push(event);for(const fn of listeners.get(event.type)||[])fn(event);}};
+    const document={baseURI:'https://lesson.test/pages/story.html',hidden:false,getElementById:()=>null,querySelector:()=>null,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);},dispatchEvent(event){events.push(event);for(const fn of listeners.get(event.type)||[])fn(event);}};
     const context={document,URL,CustomEvent,Math,Number,performance:{now:()=>now},localStorage:{getItem:key=>preferences[key]??null,setItem:(key,value)=>{preferences[key]=value;}},window:{addEventListener(){}},SpeechSynthesisUtterance:class{constructor(text){this.text=text;}}};
     context.window.SpeechSynthesisUtterance=context.SpeechSynthesisUtterance;
     return {context,events,advance(){now+=200;},run(name){vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../js',name),'utf8'),context);}};

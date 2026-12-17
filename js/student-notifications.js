@@ -1,7 +1,7 @@
 import {auth,db} from './firebase-config.js';
 import {watchStudentName,watchTeacherNames,nameStatus} from './student-names.js';
 import {mountSystemAnnouncements} from './system-announcements.js';
-import {collection,doc,documentId,getDocFromServer,getDocsFromServer,limit,onSnapshot,orderBy,query,startAfter,where}
+import {collection,doc,limit,onSnapshot,query,where}
  from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
 import {classAnnouncementSeenKey,classAnnouncementVersion,publishedAnnouncements} from './class-announcements.js';
 import {notificationActivityType,classActivityNotifications,classActivityStatuses,dueSoonActivity,readClassNotificationState,saveClassNotificationState} from './class-notification-state.js';
@@ -21,44 +21,138 @@ const messagePath='M22 7l-9 6a2 2 0 0 1-2 0L2 7M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 
 const scrollPath='M15 12h-5m5-4h-5m9 9V5a2 2 0 0 0-2-2H4M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3';
 const compassPath='M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0Zm-6-4-2 6-6 2 2-6Z';
 const kindIcons={
+ recognition:'M12 16a7 7 0 1 0 0-14 7 7 0 1 0 0 14ZM7 14l-2 8 7-3 7 3-2-8',
  reply:messagePath,feedback:messagePath,announcement:scrollPath,ended:scrollPath,due:compassPath,deadline:compassPath,
  activity:'M12 5v16m8-2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-4a5 5 0 0 0-4 2 5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4a5 5 0 0 1 4 2 5 5 0 0 1 4-2Z',
  guidance:'M15 14c.3-1.4 3-3.1 3-6a6 6 0 0 0-12 0c0 2.9 2.7 4.6 3 6m0 4h6m-5 4h4'
 };
 
-async function readClassUpdatePages(collectionName,scope,current){
- const records=[];
- let cursor;
- while(current()){
-  const result=await getDocsFromServer(query(collection(db,collectionName),...scope,
-   orderBy(documentId()),...(cursor?[startAfter(cursor)]:[]),limit(100)));
-  records.push(...rows(result));
-  if(result.docs.length<100)return records;
-  cursor=result.docs.at(-1);
+// Reuse server-confirmed snapshots across bell redraws. Drop listeners as soon as
+// their classroom, membership or due-mission group leaves the current scope.
+function notificationSources(subscribe,changed){
+ const sources=new Map();
+ let active=true,used=new Set(),timer;
+ function schedule(){
+  clearTimeout(timer);
+  timer=setTimeout(()=>{if(active)changed();},100);
  }
- return [];
+ function drop(key){
+  const source=sources.get(key);
+  sources.delete(key);
+  source.cancel();
+  source.stop?.();
+ }
+ function read(parts,target){
+  if(!active)return Promise.reject(Error('Notifications closed'));
+  const key=JSON.stringify(parts);
+  used.add(key);
+  const existing=sources.get(key);
+  if(existing)return existing.ready;
+  const source={};
+  sources.set(key,source);
+  source.ready=new Promise((resolve,reject)=>{
+   let initial=true;
+   const settle=()=>{clearTimeout(timeout);initial=false;};
+   const timeout=setTimeout(()=>{source.timedOut=true;settle();reject(Error('Waiting for connection'));},12000);
+   source.cancel=()=>{settle();reject(Error('Notifications closed'));};
+   source.stop=subscribe(target,{includeMetadataChanges:true},snapshot=>{
+    if(sources.get(key)!==source)return;
+    // The acknowledgement of a local write can be a metadata-only snapshot.
+    if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites){source.confirmed=false;return;}
+    if(initial){settle();resolve(snapshot);}
+    else{
+     if(snapshot.docChanges&&!snapshot.docChanges().length&&source.confirmed)return;
+     source.ready=Promise.resolve(snapshot);
+     schedule();
+    }
+    source.timedOut=false;source.confirmed=true;
+   },error=>{
+    if(sources.get(key)!==source)return;
+    sources.delete(key);
+    if(initial){settle();reject(error);}
+    else schedule();
+   });
+  });
+  return source.ready;
+ }
+ return {read,retry(){for(const [key,source] of sources)if(source.timedOut)drop(key);},begin(){used=new Set();},end(){for(const key of sources.keys())if(!used.has(key))drop(key);},
+  dispose(){active=false;clearTimeout(timer);for(const key of sources.keys())drop(key);}};
 }
 
-async function loadUpdates(uid,current){
- const memberships=rows(await getDocsFromServer(query(collection(db,'classMembers'),where('userId','==',uid))));
+function supportAlerts(classroom,members,groups){
+ const alerts=new Map();
+ for(const [kind,records] of groups){
+  for(const row of records){
+   if(row.classId!==classroom.id||!members.has(row.userId))continue;
+   let label,time;
+   if(kind==='feedback'){
+    if(row.teacherId!==classroom.teacherId||row.understanding!=='needs-help'||!row.revision||row.responseRevision!==row.revision)continue;
+    label='Student needs help with feedback';time=row.understandingAt;
+   }else if(kind==='explanation'){
+    if(row.response)continue;
+    label='Student shared a review explanation';time=row.submittedAt;
+   }else if(row.status==='open'){
+    label='Student asked a question';time=row.updatedAt||row.createdAt;
+   }else if(row.status==='answered'&&row.understanding==='needs-help'){
+    label='Student needs another explanation';time=row.understandingAt;
+   }else continue;
+   const params=new URLSearchParams({class:classroom.id,followup:kind==='feedback'?'help':kind});
+   params.set(kind==='feedback'?'feedbackRequest':'request',row.id);
+   alerts.set(kind+':'+row.id,{label,detail:classroom.name,kind,time:time?.toMillis?.()||0,
+    href:'teacher-classroom.html?'+params});
+  }
+ }
+ return [...alerts.values()];
+}
+
+async function teacherUpdates(uid,read){
+ const classes=rows(await read(['classes'],query(collection(db,'classes'),where('teacherId','==',uid),where('status','==','active'))));
+ const settled=await Promise.allSettled(classes.map(async classroom=>{
+  const scope=where('classId','==',classroom.id);
+  const get=(name,key,...filters)=>read([classroom.id,name,key],query(collection(db,name),scope,...filters)).then(rows);
+  const members=new Set((await get('classMembers','active',where('status','==','active'))).map(row=>row.userId));
+  if(!members.size)return {entries:[],incomplete:false};
+  const sources=[
+   ['help',get('classHelpRequests','open',where('status','==','open'))],
+   ['help',get('classHelpRequests','again',where('understanding','==','needs-help'))],
+   ['explanation',get('classReviewReflections','pending',where('response','==',''))]
+  ];
+  // Keep membership checks inside Firestore's per-query rule access budget.
+  const ids=[...members].sort();
+  for(let i=0;i<ids.length;i+=5){
+   const group=ids.slice(i,i+5);
+   sources.push(['feedback',get('classFeedback',group,where('teacherId','==',uid),
+    where('userId','in',group),where('understanding','==','needs-help'))]);
+  }
+  const results=await Promise.allSettled(sources.map(([,promise])=>promise));
+  const groups=results.map((result,i)=>[sources[i][0],result.value||[]]);
+  return {entries:supportAlerts(classroom,members,groups),incomplete:results.some(result=>result.status==='rejected')};
+ }));
+ return {entries:settled.flatMap(result=>result.value?.entries||[]).sort((a,b)=>b.time-a.time),
+  incomplete:settled.some(result=>result.status==='rejected'||result.value.incomplete)};
+}
+
+async function loadUpdates(uid,current,read){
+ const memberships=rows(await read(['memberships'],query(collection(db,'classMembers'),where('userId','==',uid))));
  if(!current())return {entries:[],incomplete:false};
  const classes=new Map(memberships
   .filter(row=>row.userId===uid&&row.status==='active'&&typeof row.classId==='string'&&row.classId)
   .map(row=>[row.classId,row]));
  const settled=await Promise.allSettled([...classes].map(async ([classId,membership])=>{
   if(!current())return {entries:[],incomplete:false};
-  const classroom=await getDocFromServer(doc(db,'classes',classId));
+  const classroom=await read(['class',classId],doc(db,'classes',classId));
   if(!current())return {entries:[],incomplete:false};
   if(!classroom.exists())throw Error('Class unavailable');
   if(classroom.data().status!=='active')return {entries:[],incomplete:false};
   const scope=where('classId','==',classId),owner=where('userId','==',uid);
   const results=await Promise.allSettled([
-   getDocsFromServer(query(collection(db,'classAnnouncements'),scope,where('status','==','published'))).then(rows),
-   readClassUpdatePages('classFeedback',[scope,owner],current),
-   readClassUpdatePages('classHelpRequests',[scope,owner,where('status','==','answered')],current),
-   getDocsFromServer(query(collection(db,'classAssignments'),scope,where('status','in',classActivityStatuses))).then(rows),
-   getDocsFromServer(query(collection(db,'classReviewAssignments'),scope,owner,where('status','in',classActivityStatuses))).then(rows),
-   readClassUpdatePages('classReviewReflections',[scope,owner],current)
+   read([classId,'classAnnouncements'],query(collection(db,'classAnnouncements'),scope,where('status','==','published'))).then(rows),
+   read([classId,'classFeedback'],query(collection(db,'classFeedback'),scope,owner)).then(rows),
+   read([classId,'classHelpRequests'],query(collection(db,'classHelpRequests'),scope,owner,where('status','==','answered'))).then(rows),
+   read([classId,'classAssignments'],query(collection(db,'classAssignments'),scope,where('status','in',classActivityStatuses))).then(rows),
+   read([classId,'classReviewAssignments'],query(collection(db,'classReviewAssignments'),scope,owner,where('status','in',classActivityStatuses))).then(rows),
+   read([classId,'classReviewReflections'],query(collection(db,'classReviewReflections'),scope,owner)).then(rows),
+   read([classId,'classRecognition'],query(collection(db,'classRecognition'),scope,owner,where('seenAt','==',null))).then(rows)
   ]);
   if(!current())return {entries:[],incomplete:false};
   const loaded=index=>results[index].status==='fulfilled'?results[index].value:[];
@@ -92,6 +186,10 @@ async function loadUpdates(uid,current){
    ...loaded(4).filter(row=>row.userId===uid&&row.classId===classId&&classActivityStatuses.includes(row.status))
     .map(row=>({...row,assignmentType:'targeted-review'}))
   ];
+  for(const award of loaded(6)){
+   if(award.userId===uid&&award.classId===classId&&!award.seenAt)
+    add('recognition',award.id,'Your teacher gave you a badge!',timestamp(award.awardedAt));
+  }
   const reflections=loaded(5).filter(row=>row.userId===uid&&row.classId===classId);
   let attempts=null,attemptsUnavailable=false;
   const dueMissions=[...new Set(activities.filter(row=>dueSoonActivity(row)).map(row=>row.missionId)
@@ -100,7 +198,7 @@ async function loadUpdates(uid,current){
    try{
     const groups=[];
     for(let start=0;start<dueMissions.length;start+=10)groups.push(dueMissions.slice(start,start+10));
-    const snapshots=await Promise.all(groups.map(missions=>getDocsFromServer(query(
+    const snapshots=await Promise.all(groups.map(missions=>read([classId,'attempts',missions],query(
      collection(db,'studentQuizAttempts'),owner,where('missionId','in',missions)
     ))));
     attempts=snapshots.flatMap(rows).filter(row=>row.userId===uid);
@@ -192,8 +290,8 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
  const adminQueue=role==='admin'?element('section','notification-classroom admin-notification-queue',content):null;
  const system=element('section','system-notices',content);
  const classroom=element('section','notification-classroom',content);
- classroom.hidden=!profileButton;
- element('h3','notification-source',classroom,'My class');
+ classroom.hidden=!profileButton&&role!=='teacher';
+ element('h3','notification-source',classroom,role==='teacher'?'Student support':'My class');
  const notice=element('p','student-notification-status',classroom,'Checking for updates…');
  notice.setAttribute('role','status');
  const list=element('ul','student-notification-list',classroom);
@@ -203,12 +301,11 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
  openClass.hidden=!profileButton;
  const retry=element('button','student-notification-retry',footer,'Refresh');
  retry.type='button';
- const badgeKey='lakbay:class-notification-badge:'+uid;
  let pending=false,refreshQueued=false,lastLoaded=0,classCount=0,systemCount=0,adminCount=0,nameCount=0;
 
  function updateBadge(){
   const total=classCount+systemCount+adminCount+nameCount;
-  const label=adminCount||nameCount?total+(total===1?' update':' updates'):total+' new';
+  const label=role==='teacher'||adminCount||nameCount?total+(total===1?' update':' updates'):total+' new';
   dot.hidden=!total;
   count.hidden=!total;
   count.textContent=total?label:'';
@@ -314,7 +411,7 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
   closePanel:()=>show(false,true), openPanel:()=>show(true)
  });
  const classHint=role==='student'?document.getElementById('homeClassHint'):null;
- const defaultHint=classHint?.textContent;
+ const defaultHint=classHint ? 'View activities' : null;
  const homeTasks=role==='student'?document.getElementById('homeTasks'):null;
  function showTasks(tasks=[],incomplete=false){
   if(!homeTasks)return;
@@ -325,7 +422,12 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
    link.href='my-class.html?'+new URLSearchParams({classroom:task.classId,update:'activity',item:task.id,type:task.type});
    element('strong','',link,task.title||'Class activity');
    const date=task.due?'Due '+deadlineDate.format(task.due)+' PH time':'';
-   element('span','',link,[task.className,date].filter(Boolean).join(' · '));
+   const meta=element('span','',link);
+   if(task.className)meta.append(document.createTextNode(task.className+(date?' · ':'')));
+   if(date){
+    meta.dataset.due=String(task.due);
+    meta.append(document.createTextNode(date));
+   }
   }
   if(incomplete||!latest.length)element('p','',homeTasks,incomplete?'Some activities could not load. Check My Class.':'No activities posted yet. You can keep exploring your missions!');
  }
@@ -333,6 +435,7 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
   showTasks(tasks,incomplete);
   if(classHint){
    const next=entries.filter(item=>item.kind==='due'&&item.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
+   classHint.dataset.due=next?String(next.due):'';
    classHint.textContent=next?'Due '+deadlineDate.format(next.due)+' PH time'+(next.detail?' · '+next.detail:''):
     entries.some(item=>item.kind==='activity')?'Your teacher added a task':defaultHint;
   }
@@ -364,8 +467,8 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
    const copy=element('span','student-notification-copy',link);
    element('strong','student-notification-label',copy,label);
    if(detail)element('span','student-notification-detail',copy,detail);
-   if(due)element('span','student-notification-due',copy,'Due '+deadlineDate.format(due)+' PH time');
-   else if(time)element('span','student-notification-date',copy,noticeDate.format(time));
+   if(due)element('span','student-notification-due',copy,'Due '+deadlineDate.format(due)+' PH time').dataset.due=String(due);
+   else if(time)element('span','student-notification-date',copy,noticeDate.format(time)).dataset.time=String(time);
    element('span','student-notification-chevron',link).setAttribute('aria-hidden','true');
   }
   classCount=entries.length;
@@ -378,12 +481,32 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
    const replacement=[...list.querySelectorAll('a')].find(link=>link.getAttribute('href')===focusedHref);
    (replacement||openClass).focus({preventScroll:true});
   }
-  if(!incomplete){
-   try{sessionStorage.setItem(badgeKey,JSON.stringify({at:lastLoaded,count:entries.length}));}catch{}
+ }
+ const live=notificationSources(onSnapshot,()=>{if(current())void refresh();});
+ function drawSupport({entries,incomplete}){
+  const focused=list.contains(document.activeElement)?document.activeElement.href:null;
+  const scroll=content.scrollTop;
+  list.replaceChildren();
+  classCount=entries.length;
+  updateBadge();
+  notice.textContent=incomplete?'Some classroom updates are unavailable. Refresh to retry.':
+   !entries.length?'No student requests waiting.':entries.length>maxDisplayed?'Showing the latest 12 requests.':'';
+  for(const entry of entries.slice(0,maxDisplayed)){
+   const link=element('a','student-notification-link',element('li','student-notification-item',list));
+   link.href=entry.href;
+   element('span','student-notification-emblem',link).append(notificationIcon(entry.kind==='explanation'?scrollPath:messagePath));
+   const copy=element('span','student-notification-copy',link);
+   element('strong','student-notification-label',copy,entry.label);
+   element('span','student-notification-detail',copy,entry.detail);
+   if(entry.time)element('span','student-notification-date',copy,noticeDate.format(entry.time));
+   element('span','student-notification-chevron',link).setAttribute('aria-hidden','true');
   }
+  content.scrollTop=scroll;
+  if(focused&&!panel.hidden)([...list.querySelectorAll('a')].find(a=>a.href===focused)||close).focus({preventScroll:true});
+  panel.dataset.state=incomplete?'retry':entries.length?'ready':'empty';
  }
  async function refresh(){
-  if(!profileButton||!current())return;
+  if((!profileButton&&role!=='teacher')||!current())return;
   if(pending){refreshQueued=true;return;}
   pending=true;
   retry.disabled=true;
@@ -391,11 +514,15 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
   panel.dataset.state='loading';
   try{
    const requestCurrent=()=>current()&&!refreshQueued;
-   const result=await loadUpdates(uid,requestCurrent);
-   if(requestCurrent()){lastLoaded=Date.now();draw(result);}
+   live.begin();
+   const result=role==='teacher'?await teacherUpdates(uid,live.read):await loadUpdates(uid,requestCurrent,live.read);
+   if(requestCurrent())live.end();
+   if(requestCurrent()){lastLoaded=Date.now();if(role==='teacher')drawSupport(result);else draw(result);}
   }catch{
    if(current()){
-    showTasks([],true);
+    live.end();
+    list.replaceChildren();classCount=0;updateBadge();
+    if(profileButton)showTasks([],true);
     notice.textContent='Updates could not load. Use Refresh to try again.';
     panel.dataset.state='retry';
    }
@@ -417,7 +544,7 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
  }
  listen(toggle,'click',()=>show(panel.hidden));
  listen(close,'click',()=>show(false,true));
- listen(retry,'click',()=>{announcements.refresh();void refresh();});
+ listen(retry,'click',()=>{announcements.refresh();live.retry();void refresh();});
  listen(document,'click',event=>{
   if(!panel.hidden&&!host.contains(event.target)&&!event.target.closest('.lakbay-dialog'))show(false);
  });
@@ -425,30 +552,25 @@ export function mountWorkspaceNotifications(container,isCurrent,role,profileButt
   if(event.key==='Escape'&&!panel.hidden){event.preventDefault();show(false,true);}
  });
  listen(window,updateEvent,()=>{
-  try{sessionStorage.removeItem(badgeKey);}catch{}
   void refresh();
+ });
+ listen(window,'storage',event=>{
+  if(profileButton&&(event.key?.startsWith('lakbay:class-updates:'+uid+':')||event.key?.startsWith('lakbay:class-notification-state:'+uid+':'))&&event.oldValue!==event.newValue)void refresh();
  });
  listen(window,'pageshow',event=>{if(event.persisted)void refresh();});
  listen(document,'visibilitychange',()=>{
   if(!document.hidden&&Date.now()-lastLoaded>badgeLifetime)void refresh();
  });
- let cached=null;
- try{cached=JSON.parse(sessionStorage.getItem(badgeKey));}catch{}
- if(profileButton&&Number.isInteger(cached?.count)&&!homeTasks&&Date.now()-cached.at>=0&&Date.now()-cached.at<badgeLifetime){
-  classCount=cached.count;
-  updateBadge();
- }
- else void refresh();
+ void refresh();
 
  return()=>{
   homeTasks?.replaceChildren();
   if(classHint)classHint.textContent=defaultHint;
+  live.dispose();
   stopAdminQueue.forEach(stop=>stop());
   events.abort();
   announcements.dispose();
   host.remove();
-  if(!isCurrent()&&auth.currentUser?.uid!==uid){
-   try{sessionStorage.removeItem(badgeKey);}catch{}
-  }
+
  };
 }

@@ -6,7 +6,11 @@ let html = fs.readFileSync(path.join(root, 'pages/mission.html'), 'utf8')
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<link\b[^>]*>/gi, '');
 const source = fs.readFileSync(path.join(root, 'js/mission.js'), 'utf8').replace(/import[\s\S]*?from\s+"[^"]+";/g, '').replace(/window\.location\.href\s*=/g,'fixtureNavigation =');
 const styles = ['student.css', 'mission.css','navy-gold-theme.css','student-layout.css','era-mission-simple.css'].map(name => fs.readFileSync(path.join(root, 'css', name), 'utf8')).join('\n');
+const localization=require('./student-interface-source.cjs');
 const script = `
+const setLanguage=(()=>{
+${localization}
+return applyStudentInterface;})();
 const navigatePage=url=>{fixtureNavigation=url};
 let receivedMissionGuide;document.addEventListener('lakbay:mission-guide',event=>receivedMissionGuide=event.detail);
 const instructionalSnapshot=(_,load)=>load();
@@ -47,7 +51,11 @@ const check=(ok,message)=>{if(!ok)throw Error(message);};
  check(missionPath.querySelector('.chapter-challenge').classList.contains('locked'),'Challenge appears unlocked');
  check(!missionPath.children[1].hasAttribute('tabindex'),'Locked mission selectable');
  globalThis.__lakbayExplorationPreview=true;await loadMissionPage();check(loadedMissionStates.every(m=>m.isUnlocked)&&missionPath.querySelector('.chapter-challenge.unlocked'),'Preview did not open all missions and challenge');globalThis.__lakbayExplorationPreview=false;await loadMissionPage();
+ setLanguage('fil');await tick();
+ check(beginMissionButton.textContent==='Simulan ang kuwento'&&missionPath.children[1].textContent.includes('Tapusin muna'),'Filipino mission trail');
  completed.add('m1');window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));await tick();
+ check(beginMissionButton.textContent==='Simulan ang kuwento','Translation after progress update');
+ setLanguage('en');
  check(selectedMissionId==='m2','Returning from quiz did not unlock next mission');check(receivedMissionGuide?.mission.id==='m2','Companion retained old mission');
  check(missionLearningObjective.textContent==='Legacy objective','Legacy objective fallback missing');
  missionPath.children[0].dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));

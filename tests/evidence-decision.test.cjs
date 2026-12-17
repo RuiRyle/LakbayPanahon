@@ -1,3 +1,4 @@
+const {mark}=require('../functions/student-assessment.js');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=file=>fs.readFileSync('js/'+file,'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];?/g,'').replace(/export /g,'');
 const ctx=vm.createContext({});vm.runInContext(source('evidence-decision.js')+source('student-rewards-client.js'),ctx);
@@ -9,10 +10,10 @@ test('an evidence decision requires both a correct clue and a correct conclusion
  assert.equal(ctx.evidenceDecisionCorrect(q,{...answer,conclusion:'B'}),false);
  assert.equal(ctx.evidenceDecisionCorrect(q,'A'),false);
 });
-test('shared reward grading counts an evidence decision as one point and rejects conclusion-only credit',()=>{
- assert.equal(ctx.grade([q],{q:{gameType:'evidenceDecision',evidenceId:'direction-dots',conclusion:'A'}}).score,100);
- assert.equal(ctx.grade([q],{q:{gameType:'evidenceDecision',evidenceId:'resource-skills',conclusion:'A'}}).score,0);
- assert.equal(ctx.grade([q],{q:'A'}).score,0);
+test('trusted grading accepts a complete evidence decision and rejects conclusion-only credit',()=>{
+ assert.equal(mark(q,{gameType:'evidenceDecision',evidenceId:'direction-dots',conclusion:'A'}),true);
+ assert.equal(mark(q,{gameType:'evidenceDecision',evidenceId:'resource-skills',conclusion:'A'}),false);
+ assert.equal(mark(q,'A'),false);
 });
 test('evidence references must be unique and include a valid correct clue',()=>{
  assert.ok(ctx.validateEvidenceTask(q));

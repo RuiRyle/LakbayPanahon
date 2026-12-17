@@ -42,7 +42,8 @@ export function renderLearningCommunity(host, state, journey, nextAction) {
         action.href = canContinue ? nextAction.getAttribute('href') : '#nextStepTitle';
         highlight.append(label,
             node('h3', next.title),
-            node('p', `Finish ${remaining} more ${remaining === 1 ? 'mission' : 'missions'} to reach ${next.required} total and unlock it.`));
+            node('p', state.count===0 ? 'Finish your first mission to unlock this place.' :
+                `Finish ${remaining} more ${remaining === 1 ? 'mission' : 'missions'} to unlock this place.`));
         if (journey?.mission?.title) {
             const mission = node('p', '', 'history-village-next-mission');
             mission.append(node('strong', 'Next mission: '), journey.mission.title);
@@ -82,7 +83,9 @@ export function renderLearningCommunity(host, state, journey, nextAction) {
     for (const station of state.stations) {
         const item = node('li');
         item.dataset.state = station.unlocked ? 'unlocked' : station === next ? 'next' : 'locked';
-        const status = station.unlocked ? 'Unlocked' : station === next ? 'Next unlock' : 'Locked';
+        const latest = station.unlocked && station.required === unlocked[unlocked.length - 1].required;
+        if (latest) item.dataset.latest = 'true';
+        const status = latest ? 'Latest unlock' : station.unlocked ? 'Unlocked' : station === next ? 'Next unlock' : 'Locked';
         const target = station.required === 1 ? '1 finished mission' : `${station.required} finished missions`;
         item.append(node('strong', station.title), node('p', `${status} · ${target}`, 'history-village-milestone-status'));
         if (station.unlocked) {

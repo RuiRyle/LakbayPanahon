@@ -5,9 +5,12 @@ html=html.replace('<head>','<head><base href="'+pathToFileURL(path.join(root,'pa
 const source=['lesson-narration-text.js','bayani-voice-clips.js','bayani-generated-clips.js','lesson-game-audio.js','bayani-narration-button.js','adventure-voice.js','lesson-image-viewer.js','story-playground-content.js','story-playground.js'].map(name=>fs.readFileSync(path.join(root,'js',name),'utf8')).join('\n');
 const reading=fs.readFileSync(path.join(root,'js/story-reading-steps.js'),'utf8');
 const check=`
+${require('./fixtures/learning-header.cjs')}
+
 const check=(value,message)=>{if(!value)throw Error(message);};
 const click=id=>document.getElementById(id).click();
 (async()=>{
+await checkLearningHeader(check);
 check(document.getElementById('labSceneTitle').textContent.includes('photo'),'opening lesson missing');
 check(document.querySelector('.lesson-goal').textContent.includes('Explain why'),'learning goal missing');
 check(document.querySelector('.lesson-example').textContent.includes('field note'),'worked example missing');
@@ -52,7 +55,7 @@ check(document.documentElement.scrollWidth<=innerWidth+1,'mobile overflow');
 // Exercise the production reading-step enhancer, including scene replacement.
 const readingHost=document.createElement('div');readingHost.id='storyText';readingHost.hidden=true;readingHost.innerHTML='<p>First authored paragraph.</p><p>Second authored paragraph.</p>';document.body.append(readingHost);
 const script=document.createElement('script');script.textContent=${JSON.stringify(reading)};document.body.append(script);
-await new Promise(resolve=>setTimeout(resolve,20));const controls=document.querySelector('.story-beat-toolbar');check(!readingHost.children[0].hidden&&readingHost.children[1].hidden,'short reading mode missing');controls.querySelectorAll('button')[1].click();check(readingHost.children[0].hidden&&!readingHost.children[1].hidden,'next reading part failed');controls.querySelectorAll('button')[2].click();check([...readingHost.children].every(p=>!p.hidden),'full explanation unavailable');readingHost.replaceChildren(Object.assign(document.createElement('p'),{textContent:'New scene paragraph.'}));await new Promise(resolve=>setTimeout(resolve,20));check(controls.textContent.includes('Part 1 of 1'),'scene reading state did not reset');controls.remove();readingHost.remove();
+await new Promise(resolve=>setTimeout(resolve,20));const controls=document.querySelector('.story-beat-toolbar');check(!readingHost.children[0].hidden&&readingHost.children[1].hidden,'short reading mode missing');controls.querySelectorAll('button')[1].click();check(readingHost.children[0].hidden&&!readingHost.children[1].hidden,'next reading part failed');controls.querySelector('.story-full-text-toggle').click();check([...readingHost.children].every(p=>!p.hidden),'full explanation unavailable');readingHost.replaceChildren(Object.assign(document.createElement('p'),{textContent:'New scene paragraph.'}));await new Promise(resolve=>setTimeout(resolve,20));check(!readingHost.firstChild.hidden&&controls.querySelector('.story-full-text-toggle').hidden,'scene reading state did not reset');controls.remove();readingHost.remove();
 document.getElementById('result').textContent='PASS: clue gates, journal, order challenge, retry hints, explanation, reveal, restart, reading steps and scene reset';
 })().catch(error=>{document.getElementById('result').textContent='FAIL: '+error.message;});`;
 html=html.replace('</body>','<output id="result" style="position:fixed;bottom:0;right:0;background:#10263e;color:#fff;font:10px monospace;z-index:100">RUNNING</output><script>'+source+'</script><script>'+check+'</script></body>');

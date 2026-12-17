@@ -106,6 +106,7 @@ function enterGuestMission(event) {
 byId('guestStart').addEventListener('click', enterGuestMission);
 byId('guestMapMission').addEventListener('click', enterGuestMission);
 byId('guestMapButton').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     document.dispatchEvent(new Event('mission-reading-stop'));
     byId('guestLesson').hidden = true;
     byId('guestMap').hidden = false;
@@ -172,7 +173,6 @@ async function loadQuizLayout() {
     byId('quizDescription').textContent = 'Guest preview. Your score stays in this visit.';
     byId('quizPassingRequirement').textContent = 'Answer 3 of 5 correctly and keep at least one heart.';
     byId('quizFocusExit').href = '#guestMap';
-    byId('quizFocusExit').textContent = 'Chapter Map';
     byId('quizExpedition').hidden = false;
     byId('questionCard').hidden = true;
     byId('questionText').tabIndex = -1;
@@ -194,15 +194,21 @@ async function loadQuizLayout() {
                 else await byId('student-main').requestFullscreen();
             } catch { byId('quizFullscreenStatus').textContent = 'Full screen is unavailable.'; }
         };
-        document.addEventListener('fullscreenchange', () => {
-            byId('quizFullscreen').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
-        });
+        const syncGuestFullscreen = () => {
+            const button = byId('quizFullscreen');
+            byId('quizFullscreenStatus').textContent = '';
+            button.toggleAttribute('data-expanded', Boolean(document.fullscreenElement));
+            button.title = document.fullscreenElement ? 'Exit full screen' : 'Enter full screen';
+            button.setAttribute('aria-label', button.title);
+        };
+        document.addEventListener('fullscreenchange', syncGuestFullscreen);
+        syncGuestFullscreen();
     }
     bindQuiz();
 }
 
 function closeQuiz() {
-    if (document.fullscreenElement === byId('student-main')) document.exitFullscreen().catch(() => {});
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     document.body.classList.remove('mission-quiz-web');
     document.body.classList.add('story-web-page','simple-lesson','paper-reading');
     for (const link of lessonSheets) link.disabled = false;

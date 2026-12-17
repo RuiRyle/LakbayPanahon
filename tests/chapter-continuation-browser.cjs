@@ -56,6 +56,7 @@ ${source('explorer-art.js')}
 ${source('chapter-keepsake.js')}
 ${source('chapter-artwork.js')}
 ${source('assessment-motion.js')}
+${source('challenge-reading.js')}
 ${source('chapter-challenge.js').replace(/window\.location\.href\s*=/g, 'fixtureNavigation =')}
 const tick=()=>new Promise(resolve=>setTimeout(resolve,40)),check=(value,message)=>{if(!value)throw Error(message);};
 async function answerAll(correct){

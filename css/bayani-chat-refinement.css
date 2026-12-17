@@ -427,3 +427,111 @@ body.bayani-chat-page.lakbay-theme[data-role="student"] .bayani-chat:focus-visib
     body.bayani-chat-page.lakbay-theme[data-role="student"] #sendBayani { padding-inline: 10px; }
 }
 body.bayani-chat-page.lakbay-reduce-motion :is(.bayani-message,.bayani-status-dot) { animation: none; }
+
+/* Bayani's welcome and question desk */
+body.bayani-chat-page.lakbay-theme[data-role="student"] #student-main .bayani-heading {
+    position:relative;
+    overflow:hidden;
+    padding:12px clamp(18px,3vw,34px);
+    background:linear-gradient(95deg,#103543 5%,#0f3044e6 37%,#0b233544 78%,#0b23357a),
+        url("../assets/landing/hero-coastal-dawn.webp") center 46% / cover #163647;
+    border-color:#888564;
+    border-radius:22px;
+}
+body.bayani-chat-page.lakbay-theme[data-role="student"] #student-main .bayani-heading p {
+    color:#d3e9e9;margin-top:5px;font-size:clamp(.82rem,1.35vw,1rem);line-height:1.35;
+}
+.bayani-chat-page .bayani-hero-portrait {
+    inline-size:clamp(62px,9vw,96px);
+    background:radial-gradient(ellipse,#236368,#133449);
+    border:2px solid #fed994;
+    box-shadow:0 0 0 5px #10303abf,0 0 0 6px #ffe3a07a,0 6px 16px #071b28a1;
+}
+.bayani-chat-page .bayani-hero-portrait img {inline-size:97%;filter:drop-shadow(0 4px 4px #04192370)}
+body.bayani-chat-page.lakbay-theme[data-role="student"] #student-main .bayani-workspace {
+    border-radius:22px;background:#10293b;border-color:#416774;
+}
+.bayani-chat-page #student-main .bayani-chat-heading {background:linear-gradient(110deg,#1b414a,#142f44);padding-block:14px}
+.bayani-chat-page #student-main .bayani-chat-identity {display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.bayani-chat-page #student-main .bayani-chat-heading h2 {font-size:1.2rem}
+.bayani-chat-page #student-main .bayani-connection {margin:0;min-width:0}
+.bayani-chat-page #student-main .bayani-connection[data-state=ready] {
+    padding:5px 10px;background:#103732;border:1px solid #47776d;border-radius:18px;
+}
+.bayani-chat-page #student-main .bayani-connection[data-state=ready] p {color:#c4efd7}
+.bayani-chat-page #student-main .bayani-chat-actions button:not([hidden]) {
+    display:inline-flex;gap:6px;justify-content:center;align-items:center;min-height:44px;
+    border-radius:12px;font-size:.89rem;padding:8px 14px;
+}
+#openBayaniHistory svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bayani-chat-page #student-main #newBayaniChat {background:#294c55;color:#ffe6ad;border-color:#8d8b6b}
+.bayani-chat-page #student-main #newBayaniChat span {font-size:1.3em}
+.bayani-chat-page #student-main .bayani-chat:has(#bayaniEmpty:not([hidden])) {
+    background:radial-gradient(ellipse at 0 0,#1b4148,transparent 80%),#10293b;
+}
+.bayani-chat-page #student-main .bayani-empty:not([hidden]) {padding:20px var(--chat-edge) 8px;gap:15px}
+.bayani-chat-page #student-main .bayani-empty h3 {font-size:clamp(1.24rem,2.25vw,1.65rem);margin-bottom:5px;color:#fff1cf}
+.bayani-chat-page #student-main .bayani-empty p {color:#c9dce5;line-height:1.45}
+.bayani-chat-page #student-main .bayani-discovery-mark {border-radius:50%;background:#25454b;border-color:#917f59}
+.bayani-chat-page #student-main .bayani-writing-area {background:#10293b;padding-block:8px 17px}
+.bayani-workspace:has(#bayaniEmpty:not([hidden])) .bayani-writing-area {border-top:0!important}
+#bayaniStarters {padding:0;margin:0 0 10px;background:none;border:0}
+#bayaniStarters summary {
+    display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px;list-style:none;
+    margin:0;color:#ffe1a2;font-size:.95rem;font-weight:750;
+}
+#bayaniStarters summary::-webkit-details-marker {display:none}
+#bayaniStarters summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px)}
+#bayaniStarters[open] summary::after {transform:rotate(225deg) translate(-2px,-2px)}
+#bayaniStarters summary:focus-visible {outline:2px solid #ffda86;border-radius:8px}
+.bayani-chat-page #student-main #bayaniStarters .bayani-prompt-kit {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0 0 16px;
+}
+.bayani-chat-page #student-main #bayaniStarters .bayani-prompt {
+    --tint:#ffda90;display:flex;flex-direction:column;align-items:start;gap:10px;
+    min-width:0;overflow-wrap:anywhere;padding:14px 16px;border-radius:15px;border-color:#516c75;
+    background:linear-gradient(125deg,#203f50,#152f42);color:#f2f6f8;line-height:1.45;
+    font-size:.96rem;font-weight:600;box-shadow:0 3px 6px #061b2629;
+}
+#bayaniStarters .bayani-prompt .interface-icon {
+    display:grid;place-items:center;flex:none;width:26px;height:26px;color:var(--tint);
+    background-color:currentColor;border-radius:0;font-size:1.12rem;
+}
+.bayani-chat-page #student-main #bayaniStarters .bayani-prompt:nth-child(2) {--tint:#a5e5d0;background:linear-gradient(125deg,#1a464a,#163748)}
+.bayani-chat-page #student-main #bayaniStarters .bayani-prompt:nth-child(3) {--tint:#b7dafe;background:linear-gradient(125deg,#213f5a,#19344e)}
+.bayani-chat-page #student-main #bayaniStarters .bayani-prompt:is(:hover,:focus-visible):enabled {border-color:var(--tint);box-shadow:inset 0 0 0 1px var(--tint)}
+.bayani-chat-page #student-main .bayani-composer {padding:15px 18px;border-radius:17px;background:#0b2132;border-color:#52727e}
+.bayani-chat-page #student-main .bayani-composer:focus-within {border-color:#ebc575;box-shadow:0 0 0 3px #ecc17119}
+.bayani-chat-page #student-main .bayani-composer .bayani-compose-controls {align-items:center;gap:12px}
+.bayani-chat-page #student-main .bayani-composer textarea {border:0;padding:8px 0;background:transparent;min-height:65px}
+.bayani-chat-page #student-main #sendBayani {border-radius:14px;padding:12px 21px;font-size:1rem}
+.bayani-chat-page #student-main #bayaniPrivacyNote {font-size:.83rem;display:flex;gap:6px;align-items:center}
+.bayani-chat-page #student-main .bayani-note {font-size:.82rem;line-height:1.5;text-align:center}
+.bayani-chat-page #student-main .bayani-guide-links {justify-content:center;gap:10px 22px}
+.bayani-chat-page #student-main .bayani-guide-links a {min-height:40px;align-items:center}
+@media(max-width:850px){
+    .bayani-chat-page #student-main #bayaniStarters .bayani-prompt-kit {grid-template-columns:1fr;gap:7px}
+    .bayani-chat-page #student-main #bayaniStarters .bayani-prompt {flex-direction:row;align-items:center;padding:7px 10px;gap:10px;font-size:.91rem}
+}
+@media(max-width:600px){
+    #bayaniStarters .bayani-prompt .interface-icon {width:22px;height:22px}
+    .bayani-chat-page #student-main .bayani-writing-area {padding-top:0}
+    .bayani-chat-page #student-main .bayani-chat-heading {gap:9px;padding-block:10px}
+    .bayani-chat-page #student-main .bayani-chat-identity {gap:4px;display:grid}
+    .bayani-chat-page #student-main .bayani-chat-heading h2 {font-size:1rem}
+    .bayani-chat-page #student-main .bayani-connection[data-state=ready] {background:none;border:0;padding:0}
+    .bayani-chat-page #student-main .bayani-chat-actions button:not([hidden]) {padding:7px 9px;font-size:.83rem}
+    #openBayaniHistory svg {display:none}
+    .bayani-chat-page #student-main .bayani-empty:not([hidden]) {padding-top:13px}
+    .bayani-chat-page #student-main .bayani-discovery-mark {display:none}
+    .bayani-chat-page #student-main .bayani-empty p {font-size:.87rem}
+    .bayani-chat-page #student-main .bayani-composer {padding:12px}
+    .bayani-chat-page #student-main #sendBayani {padding:10px 12px;font-size:.92rem}
+    .bayani-chat-page #student-main .bayani-guide-links {gap:4px 14px}
+}
+@media(prefers-reduced-motion:no-preference){
+    body.bayani-chat-page:not(.lakbay-reduce-motion) #bayaniStarters .bayani-prompt {transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+    body.bayani-chat-page:not(.lakbay-reduce-motion) #bayaniStarters .bayani-prompt:enabled:hover {transform:translateY(-2px)}
+    body.bayani-chat-page:not(.lakbay-reduce-motion) .bayani-hero-portrait img {animation:bayani-welcome 1s ease-out both}
+}
+@keyframes bayani-welcome {from{transform:translateY(5px) rotate(-6deg)}to{transform:none}}

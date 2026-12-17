@@ -2,36 +2,39 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spa
 const root=path.join(__dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'lakbay-register-'));
 let html=fs.readFileSync(path.join(root,'pages/register.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
 const style=fs.readFileSync(path.join(root,'css/auth.css'),'utf8');
-const source=fs.readFileSync(path.join(root,'js/auth-ui.js'),'utf8').replace(/import[\s\S]*?from\s+"[^"]+";/g,'');
+const source=fs.readFileSync(path.join(root,'js/student-username-signup.js'),'utf8')
+ .replace(/^import .*$/gm,'').replace("import('./student-access-client.js')","Promise.resolve({studentAccessRequest:register})")
+ .replace("window.location.replace(", "redirect(");
 const script=`
-const auth={currentUser:null},db={},profiles=new Map();let createCalls=0,saveCalls=0;
-const browserSessionPersistence={},browserLocalPersistence={},setPersistence=async()=>{};
-const doc=(_,name,id)=>name+'/'+id,serverTimestamp=()=> 'server-time';
-const createUserWithEmailAndPassword=async(_,email,password)=>{createCalls++;await new Promise(resolve=>setTimeout(resolve,40));auth.currentUser={uid:'new-student',email};return{user:auth.currentUser};};
-const getDocFromServer=async key=>({exists:()=>profiles.has(key),data:()=>profiles.get(key)});
-const setDoc=async(key,data)=>{saveCalls++;if(saveCalls===1)throw Object.assign(Error('Offline'),{code:'unavailable'});profiles.set(key,data);throw Object.assign(Error('Lost acknowledgement'),{code:'unavailable'});};
+const studentAccessConfiguration=async()=>({selfSignup:true,guardianMail:true}),studentTabStorage=sessionStorage;
+const calls=[];let destination,release;
+const redirect=url=>destination=url;
+async function register(body){calls.push(body);if(calls.length===1){await new Promise(resolve=>release=resolve);throw Error('offline');}}
 ${source}
-const tick=()=>new Promise(resolve=>setTimeout(resolve,90)),check=(value,message)=>{if(!value)throw Error(message);};
+const check=(ok,msg)=>{if(!ok)throw Error(msg)},tick=()=>new Promise(r=>setTimeout(r,50));
 (async()=>{
- await tick();const form=document.getElementById('studentRegisterForm'),message=document.getElementById('studentRegisterMessage');
- check(document.getElementById('studentAccountNoticeTitle').textContent.includes('Before you create'),'Test-version account notice missing');
- check(!document.querySelector('.terms').textContent.includes('I agree to the Terms'),'Unpublished policy presented as an agreement');
- const input=(id,value)=>{document.getElementById(id).value=value;};
- check(getComputedStyle(document.getElementById('studentRegistrationContinue')).display==='none','Continue link visible before registration');
- input('firstName','  Ana  ');input('lastName',' Cruz ');input('studentEmail','student@example.com');input('studentPassword','secret123');input('studentConfirmPassword','different');document.getElementById('studentTerms').checked=true;
- form.requestSubmit();await tick();check(createCalls===0&&message.textContent.includes('do not match'),'Password mismatch created an account');
- input('studentConfirmPassword','secret123');
- form.dispatchEvent(new Event('submit',{cancelable:true}));form.dispatchEvent(new Event('submit',{cancelable:true}));await tick();
- check(createCalls===1&&saveCalls===1&&!profiles.size,'Duplicate submit or failure recovery incorrect');
- check(message.textContent.includes('Retry Create Student Account'),'Profile recovery guidance missing');
- form.requestSubmit();await tick();
- check(createCalls===1&&saveCalls===2,'Retry created another authentication account');
- const saved=profiles.get('users/new-student');check(saved.firstName==='Ana'&&saved.role==='student'&&saved.status==='active'&&!('xp'in saved),'Profile data invalid');
- check(!document.getElementById('studentRegistrationContinue').hidden,'Success lacks dashboard link');
- check(form.querySelector('[type=submit]').disabled,'Completed registration can submit again');
- check(document.documentElement.scrollWidth<=window.innerWidth+1,'Registration overflows narrow viewport');
- document.getElementById('result').textContent='PASS: password validation, duplicate prevention, profile retry, lost acknowledgement, dashboard link and narrow layout';
-})().catch(error=>{document.getElementById('result').textContent='FAIL: '+error.message;});
+ await tick();
+ const byId=id=>document.getElementById(id),form=byId('studentRegisterForm');
+ const input=(id,v)=>{const el=byId(id);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};
+ form.closest('[hidden]')?.removeAttribute('hidden');
+ for(const [id,value] of Object.entries({firstName:'Ana',lastName:'Cruz',studentSignupUsername:'anaExplorer',studentPassword:'Password123!',studentConfirmPassword:'wrongPassword'}))input(id,value);
+ byId('studentTerms').checked=true;
+ const question=byId('studentRecoveryQuestion');question.selectedIndex=1;question.dispatchEvent(new Event('change'));
+ input('studentRecoveryAnswer','Blue moon');input('studentConfirmRecoveryAnswer','Different');
+ check(!form.checkValidity(),'Mismatched answers allowed');
+ input('studentConfirmRecoveryAnswer','Blue moon');
+ check(form.checkValidity(),'Invalid fields: '+[...form.querySelectorAll(':invalid')].map(n=>n.id));
+ form.requestSubmit();await tick();check(!calls.length,'Mismatched passwords sent');
+ input('studentConfirmPassword','Password123!');
+ form.requestSubmit();form.requestSubmit();await tick();
+ check(calls.length===1,'Duplicate signup or no submission');
+ check(calls[0].answer==='Blue moon'&&!calls[0].guardianEmail,'Wrong recovery method');
+ release();await tick();form.requestSubmit();await tick();
+ check(calls.length===2&&calls[0].registrationKey===calls[1].registrationKey,'Retry identity changed');
+ check(destination==='login.html?reason=student-account-created','Missing login redirect');
+ check(!byId('studentRecoveryAnswer').value&&!byId('studentPassword').value,'Private fields retained');
+ byId('result').textContent='PASS: username signup, password and recovery checks, duplicate prevention, retry, cleanup and login redirect';
+})().catch(error=>document.getElementById('result').textContent='FAIL: '+error.message);
 `;
 html=html.replace('</head>','<style>'+style+'</style></head>').replace('</body>','<output id="result">RUNNING</output><script type="module">'+script+'</script></body>');
 const file=path.join(temp,'register.html');fs.writeFileSync(file,html);

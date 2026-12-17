@@ -580,10 +580,11 @@ function applyPageAudioFocus(){
         backgroundMusicGain.gain.setTargetAtTime(getBackgroundMusicGainLevel(),now,mode==='normal'?1:.38);
     }
     const status=document.querySelector('[data-music-status]');
+    if(status && ['focus','narration','reading'].includes(mode)) status.dataset.focusMessage='true';
     if(status&&mode==='focus')status.textContent='Music is paused while you focus. It will return when you leave this activity.';
     else if(status&&mode==='narration')status.textContent='Music is softer while Bayani reads.';
     else if(status&&mode==='reading')status.textContent='Music is softer while you read. It will return to normal afterward.';
-    else if(status&&/while (you (focus|read)|Bayani reads)/.test(status.textContent)){
+    else if(status?.dataset.focusMessage==='true'){
         const playing=backgroundMusicEnabled&&Boolean(sharedHost?.isPlaying?.()||backgroundMusicStarted);
         updateMusicStatus(!backgroundMusicEnabled?'Background music is turned off.':playing?'The adventure theme is playing.':'Press Start music to begin playback.',playing);
     }
@@ -726,7 +727,7 @@ function updatePreferenceSwitch(button,enabled){
     if(state)state.textContent=enabled?'On':'Off';
 }
 function updateMusicStatus(message,playing=false){
-    document.querySelectorAll('[data-music-status]').forEach(status=>{status.textContent=message;});
+    document.querySelectorAll('[data-music-status]').forEach(status=>{delete status.dataset.focusMessage;status.textContent=message;});
     document.querySelectorAll('[data-music-start]').forEach(button=>{
         button.disabled=playing;
         button.textContent=playing?'Music is playing':'Start music';

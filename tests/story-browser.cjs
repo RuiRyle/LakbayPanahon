@@ -8,6 +8,10 @@ const tradeSource=fs.readFileSync(path.join(root,'js/story-trade.js'),'utf8').re
 const journalSource=fs.readFileSync(path.join(root,'js/evidence-journal.js'),'utf8').replace(/import[\s\S]*?from\s+["'][^"']+["'];/g,'').replace(/export /g,'');
 const routeSource=fs.readFileSync(path.join(root,'js/story-route.js'),'utf8').replace(/export /g,'');
 const script=`
+const setLanguage=(()=>{
+${require('./student-interface-source.cjs')}
+return applyStudentInterface;})();
+${require("./fixtures/learning-header.cjs")}
 let loadFailure;console.error=(...args)=>{loadFailure=args.join(" ")};
 ${fs.readFileSync(path.join(root,'js/lesson-narration-text.js'),'utf8')}
 ${journalSource}
@@ -47,18 +51,27 @@ ${source}
 (()=>{${fs.readFileSync(path.join(root,'js/page-transition.js'),'utf8')};initializeStudentMenu();})();
 const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message)=>{if(!value)throw Error(message);};
 (async()=>{
- document.body.classList.add('authenticated');await tick();check(!storyContent.hidden,'Story did not load: '+(loadFailure||storyError.textContent));
+ document.body.classList.add('authenticated');await tick();await checkLearningHeader(check);
+ check(!storyContent.hidden,'Story did not load: '+(loadFailure||storyError.textContent));
  check(continueStoryButton.disabled&&previousStoryButton.disabled,'Scene requirements bypassed');
  check(document.querySelector('.lesson-goal').textContent.includes('Explain community cooperation'),'Authored mission goal missing before reading');
  check(document.getElementById('missionQuestSteps').hidden,'Competing activity navigation visible');
  check(!storyText.classList.contains('lesson-shelved')&&storyExplore.classList.contains('lesson-shelved'),'Lesson does not start with only the reading activity');
  const flowNext=document.querySelector('.lesson-flow .begin-mission-button'),flowBack=document.querySelector('.lesson-flow .text-button');
+ const originalPassage=storyText.querySelector('p').textContent;
+ setLanguage('fil');await tick();
+ check(flowNext.textContent==='Susunod na pahina'&&sceneProgressText.textContent==='Tagpo 1 sa 2','Filipino reading controls: '+flowNext.textContent+' '+sceneProgressText.textContent);
+ check(document.documentElement.lang==='fil'&&storyText.lang==='en','Story and controls need separate language hints');
+ check(document.documentElement.scrollWidth<=innerWidth+1,'Filipino story controls overflow');
+ check(storyText.querySelector('p').textContent===originalPassage,'Narrated passage changed');
  for(let i=0;i<10&&storyExplore.classList.contains('lesson-shelved');i++){flowNext.click();await tick();}
  check(!storyExplore.classList.contains('lesson-shelved')&&storyText.classList.contains('lesson-shelved'),'Continue did not reveal only the clue activity');
  check(flowNext.disabled,'Clue activity can be skipped before exploration');
- check(document.getElementById('missionBayaniTip').textContent.includes('Open each clue'),'Bayani did not use real mission requirements');
+ check(document.getElementById('missionBayaniTip').textContent.includes('Buksan ang bawat pahiwatig'),'Bayani did not use real mission requirements');
  check(!document.getElementById('missionMotionToggle')&&document.querySelector('.mission-bayani img')?.src.includes('bayani-explorer-still.svg'),'Bayani remains visible without a pause option');
  const clues=[...storyExploreChoices.querySelectorAll('button')];
+ setLanguage('en');
+ check(document.getElementById('missionBayaniTip').textContent.includes('Open each clue'),'English tip restore');
  clues[0].click();const countAfterFirst=document.getElementById('storyClueProgress').textContent;
  clues[0].click();check(clues[0].getAttribute('aria-expanded')==='false','Clue did not fold');
  clues[0].click();check(document.getElementById('storyClueProgress').textContent===countAfterFirst,'Reopening changed progress');
@@ -68,6 +81,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
  flowBack.click();await tick();check(!storyText.classList.contains('lesson-shelved'),'Back did not restore reading');
  for(let i=0;i<12&&storyDecision.classList.contains('lesson-shelved');i++){flowNext.click();await tick();}
  check(!storyDecision.classList.contains('lesson-shelved')&&flowNext.disabled,'Decision activity missing or not gated');
+ setLanguage('fil');await tick();
  const decision=[...storyDecisionChoices.querySelectorAll('button')];decision.find(b=>b.textContent.trim()==='Ignore').click();check(continueStoryButton.disabled,'Wrong decision unlocked scene');decision.find(b=>b.textContent.trim()==='Help').click();
  const checks=[...quickCheckChoices.querySelectorAll('button')];checks.find(b=>b.dataset.answer==='Other').click();check(continueStoryButton.disabled,'Wrong quick check unlocked scene');checks.find(b=>b.dataset.answer==='Correct').click();
  check(!continueStoryButton.disabled,'Completed activities did not unlock scene');continueStoryButton.click();check(currentSceneIndex===1&&!previousStoryButton.disabled,'Next scene failed');check(document.activeElement===sceneTitle,'New scene did not receive focus');
@@ -77,6 +91,10 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
  await loadStory();check(currentSceneIndex===1,'Firestore field order reset the saved lesson scene');
  previousStoryButton.click();check(currentSceneIndex===0&&!continueStoryButton.disabled,'Previous scene lost completed activities');
  continueStoryButton.click();check(document.getElementById('sceneCelebration').hidden,'Replayed a completed scene celebration');continueStoryButton.click();check(!storyCompleteSection.hidden&&storyReadingCard.hidden,'Story did not finish');
+ await tick();
+ check(document.documentElement.scrollWidth<=innerWidth+1,'Filipino recap overflows');
+ check(quizButton.textContent==='Pumunta sa pagsusulit'&&document.getElementById('lessonQuizBriefing').textContent.includes('3 sa 5 ang tama'),'Filipino completion and passing goal');
+ setLanguage('en');
  await tick();check(quizButton.textContent==='Continue to Quiz'&&document.getElementById('lessonQuizBriefing').textContent.includes('3 of 5 correct')&&!quizButton.disabled,'Configured quiz requirements missing');check(!document.getElementById('lessonQuizBriefing').hidden&&document.getElementById('lessonQuizBriefing').textContent.includes('35 XP')&&document.getElementById('lessonQuizBriefing').textContent.includes('3 of 5'),'Briefing lost configured reward or pass target');
  check(document.getElementById('lessonRecap').textContent.includes('Explain community cooperation'),'Firestore objective missing');
  fixtureFailure=true;await loadLessonQuizInfo();check(quizButton.disabled&&!document.getElementById('retryLessonQuizInfo').hidden,'Unavailable quiz not gated');
@@ -122,7 +140,9 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,50)),check=(value,message
  reviewTopic='not-configured';await loadStory();check(!topicReviewMapped&&scenes.length===fixtureScenes.length&&document.getElementById('topicReviewNotice').textContent.includes('Review the full lesson'),'Unmapped topic pretended to have a scene');
  getCurrentScene().learningHelp={explanation:'Simple explanation <img src=x>',vocabulary:[{term:'Evidence',definition:'Information supporting an idea.'}],example:'A helpful example.',guidingQuestion:'What do the clues show?'};
  resetStoryAiExplanation();check(!storyAiExplainButton.hidden&&!storyAiExplainButton.disabled,'Authored help not available');storyAiExplainButton.click();check(!storyAiExplainResponse.hidden&&storyAiExplainResponse.textContent.includes('What do the clues show?')&&!storyAiExplainResponse.querySelector('img'),'Help unsafe or incomplete');storyAiExplainButton.click();check(storyAiExplainResponse.hidden,'Help does not toggle');delete getCurrentScene().learningHelp;resetStoryAiExplanation();check(storyAiExplainButton.hidden,'Missing help leaves broken button');
- reviewTopic='';scenes=${JSON.stringify(require('../data/archaeology-pilot-migration.json').writes.filter(w=>w.path.startsWith('storyScenes/')&&w.fields.missionId).map(w=>({id:w.path.split('/')[1],...w.fields})))};
+ reviewTopic='';
+ ${require('./prologue-story-browser.cjs')}
+ scenes=${JSON.stringify(require('../data/archaeology-pilot-migration.json').writes.filter(w=>w.path.startsWith('storyScenes/')&&w.fields.missionId).map(w=>({id:w.path.split('/')[1],...w.fields})))};
  for(let i=0;i<scenes.length;i++){
   currentSceneIndex=i;displayScene();await tick();
   check(sceneTitle.textContent===scenes[i].title,'Archaeology scene title missing');

@@ -3,7 +3,12 @@ export const dashboardBayaniPrompts = Object.freeze({
     communities:'How did early Filipino communities work together?',
     trade:'How did seafaring connect early Philippine communities?'
 });
-export function dashboardBayaniPrompt(search) {
+const filipinoBayaniPrompts = Object.freeze({
+    communities:'Paano nagtulungan ang mga unang pamayanan sa Pilipinas?',
+    trade:'Paano napag-ugnay ng paglalayag ang mga unang pamayanan sa Pilipinas?'
+});
+export function dashboardBayaniPrompt(search, language='en') {
     const key=new URLSearchParams(search).get('prompt');
-    return Object.hasOwn(dashboardBayaniPrompts,key) ? dashboardBayaniPrompts[key] : '';
+    const prompts=language==='fil'?filipinoBayaniPrompts:dashboardBayaniPrompts;
+    return Object.hasOwn(prompts,key) ? prompts[key] : '';
 }

@@ -1,5 +1,5 @@
 import {appConfirm} from './app-dialog.js';
-import {reviewLearningStages} from './teacher-class-policy.js';
+import {recognitionBadges,recognitionIcon,reviewLearningStages} from './teacher-class-policy.js';
 import {auth,db} from './firebase-config.js';
 import {loadAvatarCatalog,renderAvatarPortrait} from './student-profile.js';
 import {leaderboardWeek,syncLeaderboardEntry,weeklyRankingStride} from './classmate-appearance.js';
@@ -10,6 +10,74 @@ function feedbackElement(tag,value,parent,className) {
     if(value!=null)element.textContent=value;
     if(className)element.className=className;
     parent?.append(element);return element;
+}
+export function renderRecognitionAwards(parent,classroom,isCurrent){
+    const user=auth.currentUser;
+    const host=feedbackElement('section',null,parent,'recognition-awards');
+    host.hidden=true;
+    const current=()=>isCurrent()&&auth.currentUser===user&&host.isConnected;
+    const load=async()=>{
+        host.dataset.state='loading';
+        try{
+            const snapshot=await getDocsFromServer(query(collection(db,'classRecognition'),
+                where('classId','==',classroom.id),where('userId','==',user.uid)));
+            if(!current())return;
+            const awards=snapshot.docs.map(d=>({...d.data(),id:d.id})).filter(row=>
+                row.classId===classroom.id&&row.userId===user.uid&&recognitionBadges.some(b=>b.id===row.badge))
+                .sort((a,b)=>(b.awardedAt?.toMillis?.()||0)-(a.awardedAt?.toMillis?.()||0));
+            host.replaceChildren();host.hidden=!awards.length&&parent.id!=='profileAwardList';
+            if(!awards.length&&!host.hidden){
+                feedbackElement('strong','Your badges will appear here',host);
+                feedbackElement('p','Your teacher can give you badges for effort, improvement, curiosity and explaining ideas.',host);
+            }
+            if(awards.length){
+                if(parent.id!=='profileAwardList')feedbackElement('h3','Badges from your teacher',host);
+                if(classroom.teacherName){
+                    const teacher=feedbackElement('p',null,host,'recognition-teacher');
+                    if(parent.id==='profileAwardList')feedbackElement('span','Awarded by',teacher);
+                    feedbackElement('span',classroom.teacherName,teacher).translate=false;
+                }
+            }
+            for(const row of awards){
+                const badge=recognitionBadges.find(b=>b.id===row.badge);
+                const card=feedbackElement('article',null,host,'recognition-award');
+                card.dataset.awardId=row.id;
+                recognitionIcon(card,badge);
+                const copy=feedbackElement('div',null,card);
+                feedbackElement('h4',badge.title,copy);
+                feedbackElement('p',badge.reason,copy);
+                if(row.note)feedbackElement('blockquote',row.note,copy,'class-feedback-body').translate=false;
+                if(row.awardedAt?.toDate)feedbackElement('time',row.awardedAt.toDate().toLocaleDateString('en-PH',{dateStyle:'medium',timeZone:'Asia/Manila'}),copy);
+                if(!row.seenAt){
+                    const mark=feedbackElement('button','Mark as seen',card,'text-button');
+                    mark.type='button';
+                    const status=feedbackElement('span',null,copy);status.setAttribute('role','status');
+                    mark.onclick=async()=>{
+                        if(!current()||mark.disabled)return;
+                        mark.disabled=true;
+                        try{
+                            await runTransaction(db,async tx=>{
+                                const ref=doc(db,'classRecognition',row.id),snap=await tx.get(ref);
+                                if(!current()||!snap.exists())throw Error('Unavailable');
+                                if(!snap.data().seenAt)tx.update(ref,{seenAt:serverTimestamp()});
+                            });
+                            if(!current())return;
+                            mark.remove();status.textContent='Seen';
+                            window.dispatchEvent(new Event('lakbay:class-updates-changed'));
+                        }catch{mark.disabled=false;status.textContent='Could not save. Check your connection and try again.';}
+                    };
+                }
+            }
+            host.dataset.state='ready';
+        }catch{
+            if(!current())return;
+            host.replaceChildren();host.hidden=false;host.dataset.state='retry';
+            const retry=feedbackElement('button','Try loading badges again',host,'text-button');
+            retry.type='button';retry.onclick=()=>{retry.disabled=true;void load();};
+        }
+        host.dispatchEvent(new Event('awards-loaded'));
+    };
+    void load();
 }
 export async function renderStudentFeedback(parent,classroom,path,isCurrent,targetId=null) {
     const user=auth.currentUser;if(!user)return;
@@ -57,28 +125,86 @@ export async function renderStudentFeedback(parent,classroom,path,isCurrent,targ
                 const actions=feedbackElement('div',null,article,'class-feedback-actions');
                 const canOpen=classroom.status==='active'&&mission?.accessible;
                 const journey=feedbackElement('a',canOpen?'Revisit this lesson':'Find this mission in My Journey',actions,'text-button');journey.href=canOpen?'story.html?'+new URLSearchParams({chapter:message.chapterId,mission:message.missionId}):'my-journey.html';
-                if(!message.readAt){
-                    const button=feedbackElement('button','Mark as Read',actions,'text-button');button.type='button';
-                    button.addEventListener('click',async()=>{
-                        if(!current())return;button.disabled=true;state.textContent='Saving...';
-                        try {
-                            await runTransaction(db,async tx=>{
-                                const reference=doc(db,'classFeedback',message.id),fresh=await tx.get(reference);
-                                if(!current())throw Error('Your session changed.');
-                                if(!fresh.exists()||fresh.data().userId!==user.uid||fresh.data().classId!==classroom.id)throw Error('Feedback unavailable.');
-                                if(fresh.data().revision!==message.revision)throw Error('Your teacher updated this feedback. Refresh Classes to read the new message.');
-                                if(!fresh.data().readAt)tx.update(reference,{readAt:serverTimestamp()});
-                            });
-                            if(current()){
-                                state.textContent='Marked as read';
-                                section.dataset.unread=String(Math.max(0,Number(section.dataset.unread||0)-1));
-                                section.closest('.student-class-card')?.dispatchEvent(new CustomEvent('class-feedback-loaded'));
-                                window.dispatchEvent(new Event('lakbay:class-updates-changed'));
-                                button.remove();
-                            }
-                        }catch(error){if(current()){state.textContent=error.message?.includes('updated this feedback')?error.message:'Could not mark this feedback as read. Refresh Classes and try again.';button.disabled=false;}}
-                    });
+                const mark=message.readAt?null:feedbackElement('button','Mark as Read',actions,'text-button');
+                const response=feedbackElement('div',null,article,'feedback-response');
+                response.hidden=classroom.status!=='active';
+                response.setAttribute('role','group');
+                const prompt=feedbackElement('strong','Did this help you?',response);
+                prompt.id='response-'+encodeURIComponent(message.id);
+                response.setAttribute('aria-labelledby',prompt.id);
+                const choices=feedbackElement('div',null,response,'feedback-response-options');
+                const reply=feedbackElement('p',null,response,'feedback-response-note');
+                reply.setAttribute('role','status');
+                const buttons=new Map();
+                let selected=message.responseRevision===message.revision?message.understanding:null;
+                let saving=false, stale=false, read=!!message.readAt;
+                const paint=()=>{
+                    for(const [value,control] of buttons)control.setAttribute('aria-pressed',String(selected===value));
+                    reply.textContent=selected==='understood'?'Your teacher knows you understand.'
+                        :selected==='needs-help'?'Your teacher will see that you need help.'
+                        :'Choose an answer to tell your teacher. You can change it later.';
+                };
+                async function save(value){
+                    if(!current()||!article.isConnected||saving||stale||(value&&value===selected))return;
+                    saving=true;
+                    const notice=value?reply:state;
+                    const controls=[...buttons.values(),...(mark?[mark]:[])];
+                    controls.forEach(control=>control.disabled=true);
+                    notice.textContent='Saving…';
+                    try{
+                        const answer=await runTransaction(db,async tx=>{
+                            const reference=doc(db,'classFeedback',message.id),snapshot=await tx.get(reference);
+                            if(!current())throw Error('Session changed');
+                            const fresh=snapshot.exists()?snapshot.data():null;
+                            if(!fresh||fresh.userId!==user.uid||fresh.classId!==classroom.id||fresh.teacherId!==message.teacherId||
+                                fresh.revision!==message.revision||fresh.missionId!==message.missionId)throw Error('stale');
+                            const previous=fresh.responseRevision===fresh.revision?fresh.understanding:null;
+                            if(value&&previous!==selected&&previous!==value)throw Error('stale');
+                            const update={};
+                            if(!fresh.readAt)update.readAt=serverTimestamp();
+                            if(value&&previous!==value)Object.assign(update,{understanding:value,understandingAt:serverTimestamp(),responseRevision:message.revision});
+                            if(Object.keys(update).length)tx.update(reference,update);
+                            return value||previous;
+                        });
+                        if(!current()||!article.isConnected)return;
+                        selected=answer;
+                        state.textContent='Marked as read';
+                        if(!read){
+                            read=true;
+                            article.dataset.read='true';
+                            mark?.remove();
+                            section.dataset.unread=String(Math.max(0,Number(section.dataset.unread||0)-1));
+                            section.closest('.student-class-card')?.dispatchEvent(new CustomEvent('class-feedback-loaded'));
+                            window.dispatchEvent(new Event('lakbay:class-updates-changed'));
+                        }
+                        paint();
+                    }catch(error){
+                        if(!current())return;
+                        stale=error.message==='stale';
+                        notice.textContent=stale?'This feedback changed. Read the latest message before you answer.':'Could not save. Check your connection and try again.';
+                        if(stale){
+                            const reload=feedbackElement('button','Reload feedback',article,'text-button');
+                            reload.type='button';
+                            reload.addEventListener('click',async()=>{await load();if(current())section.querySelector('button,a')?.focus();});
+                            reload.focus();
+                        }
+                    }finally{
+                        saving=false;
+                        if(current()&&!stale){
+                            controls.forEach(control=>control.disabled=false);
+                            if(document.activeElement===document.body)(buttons.get(value)||buttons.values().next().value)?.focus({preventScroll:true});
+                        }
+                    }
                 }
+                if(mark){mark.type='button';mark.addEventListener('click',()=>save(null));}
+                for(const [value,label] of [['understood','I understand'],['needs-help','I still need help']]){
+                    const control=feedbackElement('button',label,choices,'text-button');
+                    control.type='button';
+                    control.dataset.response=value;
+                    buttons.set(value,control);
+                    control.addEventListener('click',()=>save(value));
+                }
+                paint();
             }
             section.dataset.loadState='ready';
             section.closest('.student-class-card')?.dispatchEvent(new CustomEvent('class-feedback-loaded'));
@@ -106,7 +232,7 @@ export function renderStudentReviewStages(parent,classroom,assignment,evidence,i
 export function renderReviewReflection(parent,classroom,assignment,evidence,isCurrent){
  const ended=['closed','withdrawn'].includes(assignment.status);if(!assignment.reflectionQuestion||(!ended&&(!evidence?.completed||!evidence.passingAttemptId)))return;
  const user=auth.currentUser,host=node('details','',parent,'mission-help review-reflection');node('summary',ended?'Read your explanation and guidance':'Explain what you learned',host);node('p','A short explanation helps your teacher understand your thinking. This is separate from your quiz result and earns no extra XP.',host);
- node('strong',assignment.reflectionQuestion,host);
+ node('strong',assignment.reflectionQuestion,host).translate=false;
  const state=node('p','',host,'class-feedback-status');state.setAttribute('role','status');const previous=node('div','',host);
  const form=node('form','',host,'mission-help-form'),label=node('label','Your explanation (up to 600 characters)',form),body=node('textarea','',label);body.required=true;body.maxLength=600;body.rows=3;form.hidden=ended;
  const save=node('button','Share my explanation',form,'text-button');save.type='submit';const retry=node('button','Refresh explanation',host,'text-button');retry.type='button';
@@ -581,7 +707,9 @@ export function renderClassmates(parent, classroom, isCurrent) {
     const section = node('section', '', parent, 'classmates-panel class-leaderboard');
     const header = node('header', '', section, 'classmates-intro');
     const heading = node('div', '', header, 'leaderboard-heading');
-    const trophy = node('span', '', heading, 'interface-icon interface-icon--trophy leaderboard-trophy');
+    const trophy = node('span', '', heading, 'leaderboard-trophy');
+    // Decorative badge, independent of the student's rank.
+    trophy.innerHTML = '<svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M15 14H6c0 12 5 19 16 20m27-20h9c0 12-5 19-16 20" stroke="#efb451" stroke-width="4"/><path d="M29 35h6v12l9 4v4H20v-4l9-4z" fill="#efb451"/><path d="M15 10h34c0 21-7 30-17 30S15 31 15 10" fill="#ffda78"/><path d="M32 10h17c0 21-7 30-17 30z" fill="#f1b94d"/><path d="M14 10h36M19 55h26" stroke="#ffedaf" stroke-width="4"/><path d="m32 15 3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" fill="#885326"/></svg>';
     trophy.setAttribute('aria-hidden', 'true');
     const intro = node('div', '', heading);
     const title = node('h3', 'Class leaderboard', intro);
@@ -593,7 +721,7 @@ export function renderClassmates(parent, classroom, isCurrent) {
         period.textContent = 'This week: ' + dateFormat.formatRange(week.start, week.end - 1);
     }
     showWeek(leaderboardWeek());
-    node('p', 'The most new missions finished this week earns first place.', intro, 'leaderboard-description');
+    node('p', 'Each new mission you finish counts once. Equal scores share a rank.', intro, 'leaderboard-description');
     const layout = node('div', '', section, 'classmates-layout leaderboard-layout');
     const directory = node('div', '', layout, 'classmates-directory');
     const status = node('p', '', directory, 'classmates-status');
@@ -625,6 +753,7 @@ export function renderClassmates(parent, classroom, isCurrent) {
     layout.prepend(sidebar);
     node('h4', 'Your progress this week', sidebar);
     const metrics = node('div', '', sidebar, 'leaderboard-metrics');
+    sidebar.hidden = true;
     const rankMetric = node('div', '', metrics, 'leaderboard-metric');
     rankMetric.hidden = true;
     const sharingState = node('strong', '', rankMetric);
@@ -640,7 +769,7 @@ export function renderClassmates(parent, classroom, isCurrent) {
     const findMe = node('button', 'Find my row', sidebar, 'text-button');
     findMe.type = 'button';
     findMe.hidden = true;
-    node('p', 'The count starts over Monday at midnight, Philippine time. Finish the same number of missions? You share a rank.', directory, 'leaderboard-rules');
+    node('p', 'A new week starts every Monday at midnight, Philippine time.', directory, 'leaderboard-rules');
     const pageSize = 12, readLimit = 100;
     const names = new Intl.Collator('en-PH', { sensitivity: 'base' });
     let entries = [], avatars = new Map(), page = 0, loadedWeek = null, busy = false;
@@ -660,7 +789,10 @@ export function renderClassmates(parent, classroom, isCurrent) {
             node('strong', '#' + row.rank, rankCell, 'classmate-rank');
             if (row.tied) node('small', 'Tied', rankCell, 'leaderboard-tie');
             const own = row.id === user.uid;
-            if (own) item.classList.add('is-current-student');
+            if (own) {
+                item.classList.add('is-current-student');
+                item.setAttribute('aria-current', 'true');
+            }
             const learner = node('div', '', item, 'leaderboard-learner');
             const avatar = node('span', '', learner, 'classmate-avatar');
             avatar.setAttribute('aria-hidden', 'true');
@@ -670,7 +802,7 @@ export function renderClassmates(parent, classroom, isCurrent) {
             }
             const identity = node('div', '', learner, 'leaderboard-identity');
             const name = node('div', '', identity, 'leaderboard-name');
-            node('strong', row.displayName, name);
+            node('strong', row.displayName, name).translate = false;
             if (own) node('span', 'You', name, 'classmate-membership');
             if (Number.isSafeInteger(row.level) && row.level > 0) node('span', 'Level ' + row.level, identity, 'leaderboard-level');
             const score = node('span', String(row.finishedMissions), item, 'classmate-mission-total');
@@ -692,6 +824,8 @@ export function renderClassmates(parent, classroom, isCurrent) {
             const week = leaderboardWeek();
             showWeek(week);
             if (loadedWeek !== week.key) {
+                sidebar.hidden = true;
+                cap.textContent = '';
                 entries = [];
                 page = 0;
                 empty.hidden = true;
@@ -735,6 +869,7 @@ export function renderClassmates(parent, classroom, isCurrent) {
             });
             const ranked = entries.find(row => row.id === user.uid);
             const hasPublicRank = Boolean(ranked);
+            sidebar.hidden = false;
             rankMetric.hidden = !hasPublicRank;
             sharingState.textContent = hasPublicRank ? '#' + ranked.rank + (ranked.tied ? ' (tied)' : '') : '';
             nextStep.hidden = hasPublicRank;
@@ -766,11 +901,21 @@ export function renderClassmates(parent, classroom, isCurrent) {
         const ownRow = list.querySelector('.is-current-student');
         if (ownRow) {
             ownRow.tabIndex = -1;
-            ownRow.focus();
+            ownRow.focus({preventScroll:true});
+            ownRow.scrollIntoView({block:'center'});
         }
     });
-    previous.addEventListener('click', () => { page--; render(); if (previous.disabled) next.focus(); });
-    next.addEventListener('click', () => { page++; render(); if (next.disabled) previous.focus(); });
+    function changePage(delta) {
+        page += delta;
+        render();
+        const first = list.firstElementChild;
+        if (!first) return;
+        first.tabIndex = -1;
+        first.focus({preventScroll:true});
+        standingsLabels.scrollIntoView({block:'start'});
+    }
+    previous.addEventListener('click', () => changePage(-1));
+    next.addEventListener('click', () => changePage(1));
     refresh.addEventListener('click', () => load({refreshCatalog: true}));
     section.addEventListener('classmates:open', () => { void load(); });
 }

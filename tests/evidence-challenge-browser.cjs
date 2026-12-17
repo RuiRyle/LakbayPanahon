@@ -1,8 +1,13 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawnSync}=require('node:child_process');
 const root=path.join(__dirname,'..'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'lakbay-chapter-'));
-const source=name=>fs.readFileSync(path.join(root,'js',name),'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];/g,'').replace(/export /g,'');
+const {fixtureSource}=require('./fixtures/assessment-api-browser.cjs');
+const source=name=>fixtureSource(name,rawSource(name),'records');
+const rawSource=name=>fs.readFileSync(path.join(root,'js',name),'utf8').replace(/import[\s\S]*?from\s+['"][^'"]+['"];/g,'').replace(/export /g,'');
 let html=fs.readFileSync(path.join(root,'pages/chapter-challenge.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
 const script=`
+const setLanguage=(()=>{
+${require('./student-interface-source.cjs')}
+return applyStudentInterface;})();
 const auth={currentUser:{uid:'test'}},db={},records=new Map();
 records.set('users/test',{role:'student',status:'active',xp:50,level:1});records.set('learningSettings/progression',{xpPerLevel:100,version:1});
 records.set('chapters/c1',{id:'c1',status:'active',title:'Test Chapter'});records.set('missions/m1',{id:'m1',chapterId:'c1',status:'active'});records.set('studentProgress/test_m1',{userId:'test',missionId:'m1',chapterId:'c1',completed:true});
@@ -32,15 +37,20 @@ ${source('activity-policy.js')}
 ${source('evidence-decision.js')}
 ${source('student-rewards-client.js')}
 let fixtureNavigation='';
+const navigatePage=destination=>{fixtureNavigation=destination;};
+const reloadPage=()=>{fixtureNavigation='reload';};
 
 const restartControl=(()=>{${source('learning-draft.js')};return restartControl;})();
-window.confirm=()=>true;
+const appConfirm=async message=>window.confirm(message),appAlert=async message=>window.alert(message);window.confirm=()=>true;
 const fixtureDrafts=new Map(),fixtureDraftWrites=[];
 const draftStatus=container=>{const p=document.createElement('p');container.prepend(p);return p;};
 const learningDraft=(kind,chapter,mission)=>{const key=kind+chapter;let closed=false;return{read:async()=>fixtureDrafts.get(key)||null,save:state=>{if(!closed){fixtureDraftWrites.push(JSON.parse(JSON.stringify(state)));fixtureDrafts.set(key,JSON.parse(JSON.stringify(state)));}},clear:async()=>{closed=true;fixtureDrafts.delete(key);},close:()=>{closed=true;}};};
 ${source('chapter-continuation.js')}
 ${source('explorer-art.js')}
 ${source('chapter-keepsake.js')}
+${source('chapter-artwork.js')}
+${source('assessment-motion.js')}
+${source('challenge-reading.js')}
 ${source('chapter-challenge.js').replace(/window\.location\.href\s*=/g, 'fixtureNavigation =')}
 const tick=()=>new Promise(resolve=>setTimeout(resolve,40)),check=(value,message)=>{if(!value)throw Error(message);};
 async function answerAll(correct){
@@ -48,6 +58,11 @@ async function answerAll(correct){
    check(challengeQuestions[currentQuestionIndex].id===q.id,'Question order mismatch');
    let submit=document.getElementById('submitChallengeAnswer');check(submit.disabled,'Unanswered question can be submitted');
    if(q.evidenceTask){await tick();const clue=document.querySelector('.evidence-clue-select'),conclusion=document.querySelector('.evidence-conclusion-select');check(clue&&conclusion,'Evidence controls missing');check(document.querySelector('.challenge-evidence-card strong')?.textContent==='Saved in your journal','Saved evidence not marked');clue.value=correct?q.evidenceTask.correctEvidenceId:q.evidenceTask.cards.find(c=>c.id!==q.evidenceTask.correctEvidenceId).id;clue.dispatchEvent(new Event('change'));check(submit.disabled,'Clue alone accepted');conclusion.value=q.correctAnswer;conclusion.dispatchEvent(new Event('change'));check(!submit.disabled,'Complete evidence pair rejected');
+      setLanguage('fil');await tick();
+      check(clue.options[0].textContent==='Pumili ng pahiwatig'&&conclusion.options[0].textContent==='Pumili ng sagot','Filipino evidence prompts');
+      check(document.querySelector('.challenge-evidence-card strong')?.textContent==='Nasa talaan mo','Filipino journal marker');
+      check(conclusion.value===q.correctAnswer&&clue.value===selectedAnswer.evidenceId&&!submit.disabled,'Language change altered evidence');
+      setLanguage('en');
    }else if(q.gameType==='matching'){
       const selects=[...document.querySelectorAll('.matching-select')];
       selects[0].value='One';selects[0].dispatchEvent(new Event('change'));selects[1].value='One';selects[1].dispatchEvent(new Event('change'));
@@ -76,14 +91,14 @@ async function answerAll(correct){
 (async()=>{
  await tick();check(!beginChallengeButton.disabled,'Challenge did not unlock');
  const evidenceHost=document.createElement('section'),evidenceSubmit=document.createElement('button');document.body.append(evidenceHost,evidenceSubmit);failJournalEvidence=true;await renderEvidenceDecision({question:fixtureQuestions[1],host:evidenceHost,submitButton:evidenceSubmit,onChange:()=>{}});check(evidenceHost.querySelector('.evidence-clue-select')&&evidenceHost.textContent.includes('markers could not load'),'Optional journal failure blocks evidence');failJournalEvidence=false;
- const missingKey='storyScenes/prologue-mission1-scene2',originalSource=records.get(missingKey);records.delete(missingKey);await renderEvidenceDecision({question:fixtureQuestions[1],host:evidenceHost,submitButton:evidenceSubmit,initialAnswer:{gameType:'evidenceDecision',evidenceId:'direction-dots',conclusion:'A'},onChange:()=>{}});check(evidenceSubmit.disabled&&evidenceHost.textContent.includes('could not load'),'Missing evidence accepted');records.set(missingKey,originalSource);evidenceHost.querySelector('button').click();await tick();check(!evidenceSubmit.disabled&&evidenceHost.querySelector('.evidence-clue-select').value==='direction-dots','Evidence retry lost restored choice');evidenceHost.remove();evidenceSubmit.remove();
+ const missingKey='storyScenes/prologue-mission1-scene2',originalSource=records.get(missingKey);records.delete(missingKey);await renderEvidenceDecision({question:fixtureQuestions[1],host:evidenceHost,submitButton:evidenceSubmit,initialAnswer:{gameType:'evidenceDecision',evidenceId:'direction-dots',conclusion:'A'},onChange:()=>{}});check(evidenceSubmit.disabled&&evidenceHost.textContent.includes('could not load'),'Missing evidence accepted');records.set(missingKey,originalSource);evidenceHost.querySelector('button').click();await tick();check(!evidenceSubmit.disabled&&evidenceHost.querySelector('.evidence-clue-select').value==='direction-dots','Evidence retry lost restored choice');check(evidenceHost.querySelectorAll('.is-picked').length===1,'Restored clue was not highlighted');evidenceHost.remove();evidenceSubmit.remove();
 
  fixtureLoadFailure=true;await loadChapterChallenge();
  check(beginChallengeButton.disabled&&!retryChapterLoadButton.hidden&&!chapterLoadPending,'Load failure lacks recovery');
  fixtureLoadFailure=false;retryChapterLoadButton.click();await tick();
  check(!beginChallengeButton.disabled&&retryChapterLoadButton.hidden,'Chapter load retry failed');
  check(!/[\u00f0]\u0178/.test(challengeStatus.textContent),'Challenge icon is corrupted');
- beginChallengeButton.click();
+ document.body.classList.add('lakbay-reduce-motion'); beginChallengeButton.click();
  const activeBefore=activeChallenge;fixtureAuthListener(auth.currentUser);await tick();
  check(challengeStarted&&activeChallenge===activeBefore,'Auth refresh restarted challenge');
  fixtureDrafts.set('chapterc1',{...fixtureDrafts.get('chapterc1'),partialQuestionId:'old-question',choice:'A',matches:{First:'One'},quantity:3});
@@ -109,13 +124,13 @@ async function answerAll(correct){
  check(document.getElementById('chapterChallengeResult').textContent.includes('Chapter Complete'),'Success result missing');
  check(!document.getElementById('chapterChallengeResult').textContent.includes('Next Chapter Unlocked'),'Result promises unavailable content');
  document.getElementById('challengeResultPrimaryButton').click();check(fixtureNavigation==='chapters.html','Continue did not open chapter map');
- document.getElementById('challengeResultBackButton').click();check(fixtureNavigation==='mission.html?chapter=c1','Back did not preserve chapter');
+ document.getElementById('challengeResultBackButton').click();check(fixtureNavigation==='mission.html?chapter=c1&finaleCleared=1','Back did not preserve chapter');
  records.set('chapters/c2',{id:'c2',status:'active',title:'Next chapter <img src=x>',order:2});
  records.set('missions/m2',{id:'m2',chapterId:'c2',status:'active'});
  await showChallengeResult();
  check(document.getElementById('challengeResultPrimaryButton').textContent==='Continue to Next Chapter','Eligible next chapter missing');
  document.getElementById('challengeResultPrimaryButton').click();check(fixtureNavigation==='mission.html?chapter=c2','Wrong next chapter route');
- check(!document.querySelector('#chapterChallengeResult img'),'Chapter title rendered as HTML');
+ check(!document.querySelector('#chapterChallengeResult img[src=x]'),'Chapter title rendered as HTML');
  const savedRenderer=renderChapterKeepsake;renderChapterKeepsake=()=>{throw Error('Optional decoration failed');};const beforeDecorationFailure=JSON.stringify({xp:records.get('users/test').xp,badge:records.get('studentBadges/test_b1')});await showChallengeResult();check(!document.getElementById('challengeResultPrimaryButton').disabled,'Optional keepsake failure blocked Continue');document.getElementById('challengeResultPrimaryButton').click();check(fixtureNavigation==='mission.html?chapter=c2','Optional keepsake failure lost the next chapter route');check(JSON.stringify({xp:records.get('users/test').xp,badge:records.get('studentBadges/test_b1')})===beforeDecorationFailure,'Optional keepsake retry changed saved rewards');renderChapterKeepsake=savedRenderer;
  const replay=await completeChapter();check(!replay.firstCompletion&&!validatedChapterReward.newlyEarned,'Replay duplicated badge');
  let releaseSave;fixtureSaveGate=new Promise(resolve=>{releaseSave=resolve;});
@@ -127,7 +142,7 @@ async function answerAll(correct){
  auth.currentUser=null;fixtureAuthListener(null);releaseLoad();await tick();fixtureLoadGate=null;
  check(beginChallengeButton.disabled&&activeChallenge===null,'Late load unlocked signed-out challenge');
  auth.currentUser={uid:'test'};fixtureAuthListener(auth.currentUser);await tick();
- check(!beginChallengeButton.disabled,'Fresh sign-in did not recover');
+ check(confirmedChapterReceipt ? document.getElementById('chapterChallengeResult') && beginChallengeButton.disabled : !beginChallengeButton.disabled,'Fresh sign-in did not restore the saved result or unlock a new attempt');
  document.getElementById('result').textContent='PASS: evidence plus conclusion grading, saved-journal markers, chapter scoring/replay and recovery';
 })().catch(error=>{document.getElementById('result').textContent='FAIL: '+error.message;});
 `;

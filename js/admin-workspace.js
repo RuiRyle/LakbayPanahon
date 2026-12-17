@@ -7,7 +7,7 @@ import {appConfirm} from './app-dialog.js';
 import {auth} from './firebase-config.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {loadAdminAccounts,loadAdminAccount,loadAdminHistory,moderateAccount,moderationDetails,loadAdminDecisionDetails,loadDecisionArchive,watchDecisionArchive,resolveArchiveDetails,loadSubmittedTeacherApplications,loadAdminOverview,watchAdminAccountHistory,watchAdminRecentDecisions,watchAdminApplicationQueue} from './admin-accounts.js?v=archive1';
-import {loadTeacherReviewSnapshot,mountTeacherReview} from './teacher-review-panel.js?v=review-10';
+import {loadTeacherReviewSnapshot,mountTeacherReview} from './teacher-review-panel.js?v=20261217-proof-review';
 import {approvedTeacherName,registeredTeacherName} from './teacher-application-policy.js?v=20261214-teacher-suffix';
 const $=id=>document.getElementById(id);
 const adminRoutes={overview:'admin-dashboard.html',applications:'admin-applications.html',accounts:'admin-accounts.html',subscriptions:'admin-subscriptions.html',records:'admin-decisions.html',environment:'admin-administration.html'};

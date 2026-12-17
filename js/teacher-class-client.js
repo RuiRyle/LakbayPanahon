@@ -1,6 +1,6 @@
 import {auth, db} from './firebase-config.js';
 import {doc, collection, query, where, orderBy, documentId, startAfter, limit, getDocsFromServer, getDocFromServer, onSnapshot, runTransaction, serverTimestamp, Timestamp, setDoc, updateDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
-import {classDetails, gradeFiveClassName, gradeFiveSectionFromName, invitationCode, publishedDetails, assignmentDueMillis,reviewEvidence,publicationVersion,assignmentProgressState,reviewLearningStages,activeReviewDuplicates,reviewInterventionSummary} from './teacher-class-policy.js';
+import {recognitionBadges,classDetails, gradeFiveClassName, gradeFiveSectionFromName, invitationCode, publishedDetails, assignmentDueMillis,reviewEvidence,publicationVersion,assignmentProgressState,reviewLearningStages,activeReviewDuplicates,reviewInterventionSummary} from './teacher-class-policy.js';
 import {classroomAssignmentEvidence,summarizeClassActivities,membershipStamp} from './classroom-submission-policy.js?v=20261214-class-report-activities';
 import {buildJourneyPath,assignmentReadiness} from './journey-path.js';
 import {approvedTeacherName,teacherNameCorrectionDetails} from './teacher-application-policy.js?v=20261214-teacher-suffix';
@@ -233,6 +233,22 @@ async function prepareTeacherStudentRead(s,classId,userId){
     await setDoc(doc(db, 'teacherStudentLinks', s.user.uid + '_' + userId), {teacherId: s.user.uid, userId, classId}); s.check();
     return member.data();
 }
+export async function loadStudentCheckIns(classId,userIds){
+    if(!Array.isArray(userIds)||userIds.length>4)throw Error('Check up to four students at a time.');
+    const s=session();
+    await owned(s,classId);
+    const results=await Promise.allSettled(userIds.map(async userId=>{
+        await prepareTeacherStudentRead(s,classId,userId);
+        const [attempts,feedback]=await Promise.allSettled([
+            list(s,'studentQuizAttempts',[where('userId','==',userId)]),
+            list(s,'classFeedback',[where('classId','==',classId),where('teacherId','==',s.user.uid),
+                where('userId','==',userId),where('understanding','==','needs-help')])
+        ]);
+        return {attempts:attempts.value,feedback:feedback.value};
+    }));
+    s.check();
+    return results;
+}
 export async function loadTeacherMissionProgressBatch(classId,userIds){
     if(!Array.isArray(userIds)||userIds.length>20||new Set(userIds).size!==userIds.length)throw Error('Load up to 20 distinct students at a time.');
     const s=session();
@@ -323,6 +339,23 @@ export async function loadTeacherAssignmentProgress(classId, missionId, userIds)
     if (!Array.isArray(userIds) || userIds.length > 20 || new Set(userIds).size !== userIds.length) throw Error('Load up to 20 students at a time.');
     const s = session(); await owned(s, classId);
     const results = [];
+    // Share a single curriculum lookup across this report page. Readiness is
+    // supplemental: a failed lookup must never discard a verified result.
+    let catalog;
+    async function readinessFor(userId, evidence, progress) {
+        if (assignment.status !== 'published' || evidence.unavailable || evidence.completed || evidence.attempted) return;
+        try {
+            catalog ??= Promise.all(['eras','chapters','missions'].map(name=>list(s,name,[where('status','==','active')])));
+            const [[eras,chapters,missions],missionProgress,chapterProgress] = await Promise.all([
+                catalog, progress ?? list(s,'studentProgress',[where('userId','==',userId)]),
+                list(s,'studentChapterProgress',[where('userId','==',userId)])
+            ]);
+            s.check();
+            const path=buildJourneyPath({userId,eras,chapters,missions,challenges:[],missionProgress,chapterProgress})
+                .flatMap(era=>era.chapters.flatMap(chapter=>chapter.missions));
+            return assignmentReadiness(path,assignment).state;
+        } catch { s.check(); return 'unknown'; }
+    }
     for (let offset = 0; offset < userIds.length; offset += 5) {
         const ids = userIds.slice(offset, offset + 5);
         const batch = await Promise.allSettled(ids.map(async userId => {
@@ -338,7 +371,8 @@ export async function loadTeacherAssignmentProgress(classId, missionId, userIds)
                 const responseTime=reflection.row?.respondedAt?.toMillis?.(),assignedTime=assignment.assignedAt?.toMillis?.();
                 const followup=stages.guidance==='sent'&&Number.isFinite(responseTime)&&responseTime>=assignedTime&&responseTime<=Date.now()?reviewEvidence({...assignment,assignedAt:reflection.row.respondedAt},attempts,userId):null;
                 const intervention=reviewInterventionSummary(evidence,stages,followup);
-                return {userId,progress:{...evidence,chapterId:assignment.chapterId,missionId,reviewEvidence:evidence,reviewStages:stages,reviewIntervention:intervention},unavailable:evidence.unavailable};
+                const readiness=await readinessFor(userId,evidence);
+                return {userId,progress:{...evidence,readiness,chapterId:assignment.chapterId,missionId,reviewEvidence:evidence,reviewStages:stages,reviewIntervention:intervention},unavailable:evidence.unavailable};
             }
             // An empty owner-filtered query is authorized; getting a missing
             // completion cannot establish resource.data.userId in teacher rules.
@@ -348,7 +382,8 @@ export async function loadTeacherAssignmentProgress(classId, missionId, userIds)
             if(assignment){
                 const attempts=await list(s,'studentQuizAttempts',[where('userId','==',userId)]);s.check();
                 const evidence=classroomAssignmentEvidence(assignment,attempts,member.data(),userId);
-                return {userId,progress:{...evidence,chapterId:assignment.chapterId,missionId,priorSoloCompleted:!!data?.completed},unavailable:evidence.unavailable};
+                const readiness=await readinessFor(userId,evidence,progress);
+                return {userId,progress:{...evidence,readiness,chapterId:assignment.chapterId,missionId,priorSoloCompleted:!!data?.completed&&(!data.chapterId||data.chapterId===assignment.chapterId)},unavailable:evidence.unavailable};
             }
             return {userId, progress:data};
         }));
@@ -467,6 +502,24 @@ export async function loadTeacherReadiness(classId,missionId,userIds){
     for(let offset=0;offset<userIds.length;offset+=5){const group=await Promise.allSettled(userIds.slice(offset,offset+5).map(async userId=>{const member=await getDocFromServer(refFor('classMembers',userId+'_'+classId));s.check();if(!member.exists()||member.data().userId!==userId||member.data().status!=='active')throw Error('Membership changed.');await setDoc(refFor('teacherStudentLinks',s.user.uid+'_'+userId),{teacherId:s.user.uid,userId,classId});s.check();const [profile,progress,chapterProgress,attempts]=await Promise.all([getDocFromServer(refFor('users',userId)),list(s,'studentProgress',[where('userId','==',userId)]),list(s,'studentChapterProgress',[where('userId','==',userId)]),list(s,'studentQuizAttempts',[where('userId','==',userId)])]);s.check();const report={profile:profile.exists()?profile.data():null,progress,attempts};const path=buildJourneyPath({userId,eras,chapters,missions,challenges:[],chapterProgress,missionProgress:report.progress}).flatMap(e=>e.chapters.flatMap(c=>c.missions));return {userId,name:[report.profile?.firstName,report.profile?.middleName,report.profile?.lastName,report.profile?.nameSuffix].filter(Boolean).join(' ')||'Student',...assignmentReadiness(path,{missionId,chapterId:mission.chapterId}),latestScore:[...report.attempts].filter(a=>a.missionId===missionId&&a.chapterId===mission.chapterId).sort((a,b)=>(b.completedAt?.toMillis?.()||0)-(a.completedAt?.toMillis?.()||0))[0]?.score};}));group.forEach((r,i)=>results.push(r.status==='fulfilled'?r.value:{userId:userIds[offset+i],state:'unknown'}));s.check();}
     return results;
 }
+export async function teacherRecognition(classId,userId,award=null){
+    const s=session();
+    await owned(s,classId);
+    refFor('users',userId);
+    const member=await getDocFromServer(refFor('classMembers',userId+'_'+classId));
+    s.check();
+    if(!member.exists()||member.data().status!=='active'||member.data().classId!==classId||member.data().userId!==userId)
+        throw Error('This student is no longer in the class.');
+    const teacherId=s.user.uid;
+    if(!award)return list(s,'classRecognition',[where('classId','==',classId),where('userId','==',userId),where('teacherId','==',teacherId)]);
+    const {badge,note}=award;
+    if(!recognitionBadges.some(item=>item.id===badge)||typeof note!=='string'||note.length>180)throw Error('Check your badge and note.');
+    // The create-only rule and stable ID prevent concurrent awards or retries from replacing a badge.
+    await setDoc(refFor('classRecognition',classId+'_'+userId+'_'+badge),{
+        teacherId,classId,userId,badge,note:note.trim(),awardedAt:serverTimestamp(),seenAt:null
+    });
+    s.check();
+}
 export async function loadTeacherFeedback(classId, userId, missionId = null) {
     const s = session(); await owned(s, classId);
     const membership = await getDocFromServer(refFor('classMembers', userId + '_' + classId)); s.check();
@@ -475,7 +528,26 @@ export async function loadTeacherFeedback(classId, userId, missionId = null) {
     if(missionId)filters.push(where('missionId','==',missionId));
     return list(s,'classFeedback',filters);
 }
-export async function sendTeacherFeedback(classId, userId, missionId, body, expectedRevision = null) {
+export async function loadFeedbackRequests(classId) {
+    const {members}=await loadTeacherClassRoster(classId);
+    const s=session(), rows=[];
+    await owned(s,classId);
+    let incomplete=false;
+    // Each query is scoped to a member so Firestore can verify active membership.
+    for(let i=0;i<members.length;i+=5){
+        const batch=await Promise.allSettled(members.slice(i,i+5).map(({userId})=>list(s,'classFeedback',[
+            where('classId','==',classId),where('teacherId','==',s.user.uid),
+            where('userId','==',userId),where('understanding','==','needs-help')
+        ])));
+        s.check();
+        for(const result of batch){
+            if(result.status==='rejected')incomplete=true;
+            else rows.push(...result.value.filter(row=>row.responseRevision===row.revision));
+        }
+    }
+    return {rows,incomplete};
+}
+export async function sendTeacherFeedback(classId, userId, missionId, body, expectedRevision = null, expectedResponse) {
     const message = String(body ?? '').trim();
     if (!message || message.length > 1500) throw Error('Write feedback using 1 to 1500 characters.');
     const s = session(); await owned(s, classId);
@@ -491,6 +563,9 @@ export async function sendTeacherFeedback(classId, userId, missionId, body, expe
             if(old?.body===message)return;
             throw Error('Feedback changed since you opened it. Copy your draft, then reopen this feedback to review the latest message.');
         }
+        if(expectedResponse!==undefined&&(old?.understanding??null)!==expectedResponse)
+            throw Error('The student changed their answer. Check the latest response before sending your draft.');
+        if(old?.body===message)throw Error('Change your guidance before sending a new message.');
         tx.set(target,{classId,userId,teacherId:s.user.uid,missionId,chapterId:mission.data().chapterId,body:message,revision:(old?.revision || 0)+1,createdAt:old?.createdAt || serverTimestamp(),updatedAt:serverTimestamp(),readAt:null});
     }); s.check();
 }

@@ -851,6 +851,9 @@ service cloud.firestore {
       allow write: if false;
     }
     match /users/{userId} {
+      allow update: if activeStudent() && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['preferredLanguage'])
+        && request.resource.data.preferredLanguage in ['en', 'fil'];
       allow update: if validTeacherDecision(userId,request.resource.data.teacherVerificationReviewId)
         && resource.data.role == 'teacher'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','teacherVerifiedRevision','teacherAccessType','teacherVerificationReviewId','moderationEventId','moderatedAt','moderatedBy','updatedAt'])

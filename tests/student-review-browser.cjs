@@ -7,11 +7,16 @@ const root = path.join(__dirname, '..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'lakbay-review-'));
 const source = name => fs.readFileSync(path.join(root, 'js', name), 'utf8')
     .replace(/import[\s\S]*?from\s+"[^"]+";/g, '').replace(/export /g, '');
-const styles = ['student.css', 'practice.css'].map(name => fs.readFileSync(path.join(root, 'css', name), 'utf8')).join('\n');
+const styles = ['student.css', 'practice.css', 'learning-view.css'].map(name => fs.readFileSync(path.join(root, 'css', name), 'utf8')).join('\n');
 const page = fs.readFileSync(path.join(root, 'pages/practice.html'), 'utf8')
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<link\b[^>]*>/gi, '')
     .replace('</head>', `<style>${styles}</style></head>`);
 const script = `
+const setLanguage=(()=>{
+${require('./student-interface-source.cjs')}
+return applyStudentInterface;})();
+${require('./fixtures/learning-header.cjs')}
+
 const appConfirm=async message=>window.confirm(message),appAlert=async message=>window.alert(message);
 
 function mountLearningNavigation(container, activity, search = window.location.search) {
@@ -93,6 +98,7 @@ const fixtureCheck = (condition, message) => { if (!condition) throw new Error(m
 const fixtureTick = () => new Promise(resolve => setTimeout(resolve, 40));
 (async () => {
     document.body.classList.add("authenticated");
+    await checkLearningHeader(fixtureCheck);
     await fixtureTick();
     document.querySelector('.practice-option[data-option="B"]').click();checkAnswerButton.click();
     const oldSession=practiceSessionReference.id;
@@ -123,6 +129,8 @@ const fixtureTick = () => new Promise(resolve => setTimeout(resolve, 40));
     fixtureCheck(diagnosisCard.querySelector('a').textContent==='Start Targeted Practice'&&new URL(diagnosisCard.querySelector('a').href).searchParams.get('review')==='1','Revisited lesson did not promote practice as next action');
     fixtureCheck([...diagnosisCard.querySelectorAll('a')].some(a=>a.textContent==='Revisit Lesson'&&new URL(a.href).searchParams.get('reviewTopic')==='trade'),'Revisited lesson route disappeared');
     renderReviewTopics(diagnosisCard,[{missionId:'m1',topic:'trade',label:'Trading communities',source:'quiz',attempted:0,correct:0,missed:1}],new Map([['m1','c1']]),'');
+    setLanguage('fil');await fixtureTick();
+    fixtureCheck(document.querySelector('#guidedPracticeIntro button').textContent==='Simulan ang pagsasanay','Filipino practice start');
     document.querySelector('#guidedPracticeIntro button').click();
     fixtureCheck(!practiceQuestionCard.hidden&&!document.getElementById('guidedPracticeIntro'),'Start targeted practice failed');
     renderGuidedPracticeIntro({},true);
@@ -130,6 +138,8 @@ const fixtureTick = () => new Promise(resolve => setTimeout(resolve, 40));
     params.delete('review');
 
     fixtureCheck(document.getElementById('practiceReviewMode').textContent.includes('Trading communities'), 'Database topic label missing');
+    await fixtureTick();
+    fixtureCheck(document.getElementById('practiceProgress').textContent==='Tanong 1 sa 2','Practice question progress');
     for (let count = 0; count < 2; count++) {
         document.querySelector('.practice-option[data-option="A"]').click();
         document.getElementById('checkAnswerButton').click();
@@ -139,6 +149,8 @@ const fixtureTick = () => new Promise(resolve => setTimeout(resolve, 40));
     fixtureCheck(!document.getElementById('practiceComplete').hidden, 'Practice did not finish');
     fixtureCheck(document.activeElement===document.getElementById('practiceCompleteTitle'), 'Completion heading did not receive focus');
     fixtureCheck(fixtureSaved?.totalQuestions === 2, 'Filtered session did not save');
+    fixtureCheck(document.getElementById('practiceFinishScore').textContent.includes('2 sa 2'),'Filipino practice score');
+    setLanguage('en');
     fixtureCheck(document.getElementById('practiceFinishScore').textContent.includes('2 of 2') && document.getElementById('practiceSessionSummary').textContent.includes('does not complete the mission'), 'Practice summary missing or claims completion');
     fixtureCheck(fixtureSaved.firstTryCorrectCount === 2, 'First-try accuracy incorrect');
     fixtureCheck(!fixtureDrafts.has('practicem1'),'Completed practice draft not cleared');
@@ -227,7 +239,7 @@ const html = page.replace('</body>', `<output id="result">RUNNING</output><scrip
 const file = path.join(temp, 'practice.html');
 fs.writeFileSync(file, html);
 const result = spawnSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', [
-    '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--headless', process.argv.includes('--mobile')?'--window-size=390,844':'--window-size=1366,900', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--user-data-dir=' + path.join(temp, 'browser'), '--dump-dom', '--virtual-time-budget=5000',
     'file:///' + file.replaceAll('\\', '/') + '?chapter=c1&mission=m1&topic=trade'
 ], { encoding: 'utf8', timeout: 30000, maxBuffer: 4 * 1024 * 1024, windowsHide: true });

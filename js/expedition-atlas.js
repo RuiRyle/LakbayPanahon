@@ -25,7 +25,7 @@ function preview(era,chapters,trigger){
  const header=node('div','','unlock-banner');
  const art=trigger.querySelector('.atlas-island-art').cloneNode();
  art.className='unlock-art';
- const stage=trigger.querySelector('.atlas-island-stage').textContent;
+ const stage='Era '+trigger.dataset.eraNumber;
  const title=node('h2',era.title||'Historical destination');
  title.id='atlasPreviewTitle';
  header.append(art,node('span',stage+' · Locked','unlock-label'),title);
@@ -80,7 +80,7 @@ function preview(era,chapters,trigger){
  actions.append(back);
  const current=atlas.querySelector('a[aria-current="step"]');
  if(current){
-  const go=node('a','Go to '+current.querySelector('.atlas-era-number').textContent+' →');
+  const go=node('a','Go to Era '+current.dataset.eraNumber+' →');
   go.href=current.href;
   actions.append(go);
  }
@@ -313,6 +313,7 @@ function enhance() {
    island.addEventListener('click', () => preview(era, chapters, island));
   } else island.href = action.href;
   if (current) island.setAttribute('aria-current', 'step');
+  island.dataset.eraNumber = String(index + 1);
   island.dataset.state = locked ? 'locked' : complete ? 'complete' : 'open';
 
   const image = node('img', '', 'atlas-island-art');

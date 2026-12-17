@@ -1,3 +1,4 @@
+import { challengePrompt } from "./challenge-reading.js";
 import {chapterArtworkFor,createChapterBadgeArtwork} from './chapter-artwork.js';
 import { navigatePage, reloadPage } from "./route-navigation.js";
 import { animateAssessmentArrival } from './assessment-motion.js';
@@ -54,15 +55,19 @@ const chapterGuardians = new Map([
     ['chapter-15', ['Guardian of the Crossroads', 'Follow the paths that carried new ideas between people and places.', 'M12 2V22M4 5H18L22 8 18 11H4ZM20 14H6L2 17 6 20H20Z']]
 ]);
 
+// Keep encounter copy independent of the translated text in the banner.
+let guardianName = '', guardianStage = '';
 function showGuardian(id, chapter, challenge) {
     const guardian = chapterGuardians.get(id);
     const banner = document.querySelector('.chapter-finale-heading');
     const chapterLabel = id === 'era1-prologue' ? 'Prologue' : 'Chapter ' + id.slice(8);
     const number = Number(id.slice(8)) || 0;
     banner.dataset.realm = number < 5 ? 'sea' : number < 11 ? 'amber' : 'ember';
-    document.getElementById('guardianChapter').textContent = guardian
+    guardianStage = guardian
         ? chapterLabel + ' · Final challenge' : 'Chapter Challenge';
-    challengeChapterTitle.textContent = guardian?.[0] || challenge.title || chapter.title || 'Chapter Challenge';
+    guardianName = guardian?.[0] || challenge.title || chapter.title || 'Chapter Challenge';
+    document.getElementById('guardianChapter').textContent = guardianStage;
+    challengeChapterTitle.textContent = guardianName;
     document.getElementById('guardianPrompt').textContent = guardian?.[1] || 'Use the clues from your lessons to complete this challenge.';
     document.getElementById('guardianMark').setAttribute('d', (guardian || chapterGuardians.get('era1-prologue'))[2]);
     const rules = challengeDescription.closest('details');
@@ -607,7 +612,7 @@ async function loadChapterChallenge() {
                 displayCurrentQuestion();
                 if(partialMatchesQuestion && ["A","B","C","D"].includes(savedDraft.choice)) document.querySelector('.challenge-option[data-answer="'+savedDraft.choice+'"]')?.click();
                 for(const select of document.querySelectorAll('.matching-select')) {
-                    const label=select.closest('.matching-row')?.querySelector('.matching-label')?.textContent.trim();
+                    const label=select.dataset.matchKey;
                     if(partialMatchesQuestion && label && savedDraft.matches?.[label]) {select.value=savedDraft.matches[label];select.dispatchEvent(new Event('change'));}
                 }
                 const max=Number(challengeQuestions[currentQuestionIndex].startingQuantity)||0;
@@ -723,8 +728,8 @@ function beginChapterCountdown() {
     const generation = chapterSessionGeneration;
     const uid = auth.currentUser.uid;
     applyGuardianTheme(dialog);
-    document.getElementById('encounterName').textContent = challengeChapterTitle.textContent;
-    document.getElementById('encounterChapter').textContent = document.getElementById('guardianChapter').textContent;
+    document.getElementById('encounterName').textContent = guardianName;
+    document.getElementById('encounterChapter').textContent = guardianStage;
     const number = dialog.querySelector('.encounter-clock strong');
     const events = new AbortController();
     const options = {signal: events.signal};
@@ -807,10 +812,6 @@ studentAnswers =
 
 beginChallengeButton.hidden =
     true;
-
-
-    backToMissionsButton.hidden =
-        true;
 
 
     challengeStatus.textContent =
@@ -902,7 +903,7 @@ function createQuestionInterface() {
         <div class="challenge-question-card">
 
             <p id="challengeActivityLabel" class="challenge-activity-label"></p>
-            <h2 id="challengeQuestionText" tabindex="-1" aria-describedby="challengeQuestionProgress">
+            <h2 id="challengeQuestionText" lang="en" tabindex="-1" aria-describedby="challengeQuestionProgress">
                 Question
             </h2>
 
@@ -936,8 +937,8 @@ function createQuestionInterface() {
     );
     const arena = quizContainer.querySelector('.guardian-arena');
     applyGuardianTheme(arena);
-    arena.querySelector('.arena-name').textContent = challengeChapterTitle.textContent;
-    arena.querySelector('.arena-chapter').textContent = document.getElementById('guardianChapter').textContent;
+    arena.querySelector('.arena-name').textContent = guardianName;
+    arena.querySelector('.arena-chapter').textContent = guardianStage;
     arena.style.setProperty('--question-count', challengeQuestions.length);
     if (chapterHearts) {
         const goal = challengeGoal(challengeQuestions.length, requirePassingScore(activeChallenge), true);
@@ -986,11 +987,14 @@ function challengeChoice(select) {
     label.className = 'challenge-choice-text';
     label.setAttribute('aria-hidden', 'true');
     const sync = () => {
-        label.textContent = select.selectedOptions[0]?.textContent || '';
+        const option = select.selectedOptions[0];
+        label.textContent = option?.dataset.placeholder || option?.textContent || '';
         field.classList.toggle('has-choice', Boolean(select.value));
     };
     select.addEventListener('input', sync);
     select.addEventListener('change', sync);
+    const placeholder = select.querySelector('option[value=""]');
+    if (placeholder) placeholder.dataset.placeholder = placeholder.textContent;
     field.append(select, label);
     sync();
     return field;
@@ -1013,7 +1017,7 @@ function renderMatchingGame(question, optionsContainer, submitButton) {
     instructions.className = "matching-instructions";
     instructions.id = "challengeMatchingInstructions";
     instructions.textContent =
-        "Match each item with a different description.";
+        "Start with the pair you know best. Use each answer once.";
 
     optionsContainer.appendChild(instructions);
 
@@ -1034,10 +1038,12 @@ function renderMatchingGame(question, optionsContainer, submitButton) {
 
         const label = document.createElement("label");
         label.className = "matching-label";
+        label.lang = 'en';
         label.textContent = pair.left;
 
         const select = document.createElement("select");
         select.className = "matching-select";
+        select.dataset.matchKey = pair.left;
         select.setAttribute('aria-describedby','challengeMatchingInstructions');
         select.id = `challenge-match-${currentQuestionIndex}-${pairIndex}`;
         label.htmlFor = select.id;
@@ -1080,18 +1086,12 @@ function renderMatchingGame(question, optionsContainer, submitButton) {
             otherSelect.value = "";
             otherSelect.dispatchEvent(new Event('input'));
 
-            const otherRow =
-                otherSelect.closest(".matching-row");
-
-            const otherLabel =
-                otherRow?.querySelector(".matching-label");
+            const otherLabel = otherSelect.dataset.matchKey;
 
             if (otherLabel) {
                 clearedMessage =
-                    `${otherLabel.textContent} was cleared because each description can be used once. Choose another match.`;
-                delete selectedMatches[
-                    otherLabel.textContent
-                ];
+                    `${otherLabel} was cleared because each description can be used once. Choose another match.`;
+                delete selectedMatches[otherLabel];
             }
 
         }
@@ -1412,9 +1412,7 @@ document.getElementById('challengeActivityLabel').textContent = question.evidenc
     : gameType === 'tradeSimulation' ? 'Plan an exchange'
     : gameType === 'historicalDecision' ? 'Choose the best response for that time' : 'Choose one answer';
 
-questionText.textContent =
-    question.question ||
-    "Question";
+questionText.textContent = challengePrompt(question);
 document.getElementById('challengeInteractionStatus').textContent='';
 questionText.focus({preventScroll:true});
 if (arena.getBoundingClientRect().top < 0 || questionText.getBoundingClientRect().bottom > window.innerHeight) {
@@ -1557,7 +1555,7 @@ if (gameType === "tradeSimulation") {
                     ${option.letter}
                 </span>
 
-                <span class="challenge-option-text"></span>
+                <span class="challenge-option-text" lang="en"></span>
 
             `;
 
@@ -1673,11 +1671,19 @@ async function submitCurrentAnswer() {
             const choices = document.getElementById("challengeOptions");
             choices.inert = true;
             chapterAnswerPending = true;
+            backToMissionsButton.disabled = true;
             submit.disabled = true;
             try {
                 const state = await assessmentAction({kind:'chapter',chapterId,challengeId:activeChallenge.id},
                     {action:'chapterLock',questionId:question.id,answer});
                 if (generation !== chapterSessionGeneration || !choices.isConnected) return;
+                // A locked answer can change the next question. Keep the draft
+                // and the visible challenge on the same server-issued version.
+                if (state.questions?.length === challengeQuestions.length) {
+                    challengeQuestions = state.questions;
+                    chapterDraftVersion = stableDraftVersion({id:activeChallenge.id,
+                        passingScore:activeChallenge.passingScore,questions:challengeQuestions});
+                }
                 studentAnswers = {...state.answers};
                 chapterHearts = state.chapterHearts;
                 restartChapterButton.hidden = true;
@@ -1737,6 +1743,7 @@ async function submitCurrentAnswer() {
             } finally {
                 if (generation === chapterSessionGeneration) {
                     chapterAnswerPending = false;
+                    backToMissionsButton.disabled = chapterResultPending;
                     if (!document.getElementById('reopenChapterAttempt')) choices.inert = false;
                 }
             }
@@ -2191,9 +2198,7 @@ if(question.evidenceTask){const answer=reviewAnswers[question.id];isCorrect=evid
                 );
 
 
-            questionText.textContent =
-                question.question ||
-                `Question ${index + 1}`;
+            questionText.textContent = challengePrompt(question);
 
 
             /* ==================================
@@ -2516,6 +2521,7 @@ async function showChallengeResult({checkOnly = false} = {}) {
     if (!auth.currentUser || chapterResultPending) return;
     const generation = chapterSessionGeneration;
     chapterResultPending = true;
+    backToMissionsButton.disabled = true;
     restartChapterButton.hidden = true;
     challengeStatus.textContent=checkOnly?'Checking your saved result…':'Confirming your Chapter Challenge result…';
     document.getElementById('chapterChallengeQuiz')?.setAttribute('aria-busy','true');
@@ -2549,6 +2555,7 @@ async function showChallengeResult({checkOnly = false} = {}) {
     } finally {
         if (generation === chapterSessionGeneration) {
             chapterResultPending = false;
+            backToMissionsButton.disabled = chapterAnswerPending;
             document.getElementById('chapterChallengeQuiz')?.removeAttribute('aria-busy');
             if (retryButton?.isConnected) retryButton.disabled = false;
             if (checkButton?.isConnected) {
@@ -2952,7 +2959,7 @@ async function renderChallengeResult(recoveredSave = false) {
     const victory = resultContainer.querySelector('.victory-scene');
     applyGuardianTheme(victory);
     victory.querySelector('.victory-label').textContent = !firstCompletion ? 'Chapter replay'
-        : chapterGuardians.has(chapterId) ? challengeChapterTitle.textContent + ' defeated'
+        : chapterGuardians.has(chapterId) ? guardianName + ' defeated'
         : 'Final challenge cleared';
     if (celebrate) resultContainer.dataset.victory = 'earned';
     focusChallengeResult(resultContainer);
@@ -3390,7 +3397,7 @@ insertChallengeLearningReview(
     );
     const stand = resultContainer.querySelector('.guardian-stand');
     applyGuardianTheme(stand);
-    stand.querySelector('.stand-guardian').textContent = challengeChapterTitle.textContent;
+    stand.querySelector('.stand-guardian').textContent = guardianName;
     const meter = resultContainer.querySelector('.retry-meter');
     for (let i = 0; i < needed; i++) {
         const segment = document.createElement('span');
@@ -3725,7 +3732,11 @@ function goBackToMissions(completedFinale = false) {
 
 backToMissionsButton.addEventListener(
     "click",
-    goBackToMissions
+    () => {
+        if (chapterAnswerPending || chapterResultPending) return;
+        if (challengeStarted) saveChapterDraft();
+        goBackToMissions();
+    }
 );
 
 
@@ -3763,6 +3774,7 @@ onAuthStateChanged(
             cancelChapterIntro?.();
             chapterAnswerPending = false;
             chapterResultPending = false;
+            backToMissionsButton.disabled = false;
             chapterLoadPending = false;
             loadChapterChallenge();
             return;

@@ -5,6 +5,10 @@ const source=fs.readFileSync(path.join(root,'js/bayani-ai.js'),'utf8').replace(/
 const requestSource=fs.readFileSync(path.join(root,'js/bayani-request.js'),'utf8').replace(/export /g,'').replace('function withBayaniDeadline(','function actualBayaniDeadline(');
 const css=['student.css','bayani-ai.css','navy-gold-theme.css'].map(name=>fs.readFileSync(path.join(root,'css',name),'utf8').replace(/^\uFEFF/,'')).join('\n');
 const script=`
+const setLanguage=(()=>{
+${require("./student-interface-source.cjs")}
+return applyStudentInterface;})();
+
 const appConfirm=async message=>window.confirm(message),appAlert=async message=>window.alert(message);
 
 ${requestSource}
@@ -58,6 +62,11 @@ const expireDeadline=milliseconds=>{
  check(input.value==='Keep this question'&&!input.disabled&&!log.textContent.includes('Keep this question'),'Failure lost draft or duplicated user message');
  check(status.textContent.includes('internet connection'),'Offline failure lacks connection guidance');
  replyError=Object.assign(Error('Sensitive provider detail'),{code:'resource-exhausted'});submit('Keep quota question');await tick();
+ setLanguage('fil');await tick();
+ check(input.value==='Keep quota question'&&status.textContent.includes('limitasyon')&&status.textContent.includes('Ipadala')&&!status.textContent.includes('Sensitive'),'Filipino retry guidance');
+ check(input.placeholder.startsWith('Halimbawa')&&document.querySelector('[data-bayani-prompt]').dataset.bayaniPrompt.startsWith('Bakit'),'Filipino question starter and placeholder');
+ check(log.textContent.includes('Welcome from Firestore'),'Chat content changed');
+ setLanguage('en');
  check(input.value==='Keep quota question'&&status.textContent.includes('usage limit')&&!status.textContent.includes('Sensitive'),'Quota failure lost draft or exposed provider detail');
  for(const code of ['ai/response-blocked','ai/response-error','ai/invalid-content']){
   replyError=Object.assign(Error('Sensitive provider detail'),{code});submit('Rephrase this question');await tick();

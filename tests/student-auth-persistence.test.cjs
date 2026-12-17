@@ -32,7 +32,7 @@ function fixture({register=false,remember=false}={}) {
     const calls=[],profiles=new Map(),auth={currentUser:null},local={kind:'LOCAL'},session={kind:'SESSION'};
     const state={gate:null,persistenceFails:false,loginProfile:{role:'student',status:'active'},profileError:null,profileGate:null};
     const window={location:{href:''}};window.self=window;window.top=window;
-    const context=vm.createContext({auth,db:{},window,console:{log(){},error(){}},
+    const context=vm.createContext({URLSearchParams,watchMaintenance(){},showMaintenanceLogin(){},maintenanceActive:async()=>false,auth,db:{},window,console:{log(){},error(){}},
         document:{getElementById:id=>elements.get(id)||null,querySelectorAll:()=>[],addEventListener(type,callback){if(type==='DOMContentLoaded')callback();}},
         browserLocalPersistence:local,browserSessionPersistence:session,
         setPersistence:async(instance,persistence)=>{
@@ -47,7 +47,7 @@ function fixture({register=false,remember=false}={}) {
         getDoc:async()=>{throw Error('Cache-capable account access read used.');},
         getDocFromServer:async ref=>{
             if(register)return{exists:()=>profiles.has(ref),data:()=>profiles.get(ref)};
-            calls.push(['profile',ref]);if(ref.startsWith('teacherApplications/'))return{exists:()=>state.applicationProfile!==null,data:()=>state.applicationProfile===undefined?{status:'approved',revision:1}:state.applicationProfile};if(state.profileGate)await state.profileGate;if(state.profileError)throw state.profileError;
+            calls.push(['profile',ref]);if(ref.startsWith('teacherApplications/'))return{exists:()=>state.applicationProfile!==null,data:()=>state.applicationProfile===undefined?{status:'approved',revision:1,emailVerified:true,email:auth.currentUser.email}:state.applicationProfile};if(state.profileGate)await state.profileGate;if(state.profileError)throw state.profileError;
             return{exists:()=>state.loginProfile!==null,data:()=>state.loginProfile};
         },
         setDoc:async(ref,data)=>{calls.push(['save',ref]);profiles.set(ref,data);},
@@ -93,32 +93,39 @@ test('failed login persistence authenticates nobody, hides storage details and p
     assert.equal(f.window.location.href,'student-shell.html');
 });
 
-test('student registration waits for SESSION persistence before creating an account',async()=>{
-    const f=fixture({register:true});let release;f.state.gate=new Promise(resolve=>release=resolve);
-    const pending=f.submit();await tick();
-    assert.deepEqual(f.calls,[['persistence','SESSION']]);
-    assert.equal(f.auth.currentUser,null);
-    await f.submit();assert.equal(f.calls.length,1);
-    release();await pending;
-    assert.deepEqual(f.calls.map(call=>call[0]),['persistence','create','save']);
-    assert.equal(f.profiles.get('users/student').role,'student');
-    assert.equal(f.elements.get('studentRegistrationContinue').hidden,false);
-    assert.equal(f.button.disabled,true);
+// Username signup reserves a retry key before sending the server request.
+function signupFixture(){
+ const src=fs.readFileSync(path.join(__dirname,'../js/student-username-signup.js'),'utf8');
+ const fields={value:'sample'},calls=[];
+ const ctx=vm.createContext({calls,submit:{},validateAnswers(){},password:fields,confirmation:fields,username:fields,email:fields,question:fields,answer:fields,byId:()=>fields,
+  form:{reportValidity:()=>true,addEventListener(_,fn){this.send=()=>fn({preventDefault(){}});},reset(){calls.push('reset');}},
+  storageKey:'register',registrationKey:null,crypto:{randomUUID:()=>'unique-key'},
+  studentTabStorage:{getItem(){},setItem(_,key){calls.push(key);},removeItem(){calls.push('clear');}},
+  message(text){calls.push(text);},window:{location:{replace:url=>calls.push(url)}},
+  client:{studentAccessRequest:async data=>calls.push('register '+data.registrationKey)}});
+ vm.runInContext(src.slice(src.indexOf("form.addEventListener('submit'"),src.indexOf("window.addEventListener('pagehide'")).replace("await import('./student-access-client.js')","client"),ctx);
+ return ctx;
+}
+test('signup reserves the retry key before registration and prevents duplicate submissions',async()=>{
+ const ctx=signupFixture();let release;
+ ctx.client.studentAccessRequest=data=>new Promise(resolve=>{ctx.calls.push('register '+data.registrationKey);release=resolve;});
+ const pending=ctx.form.send();await ctx.form.send();await tick();
+ assert.deepEqual(ctx.calls.slice(1),['unique-key','register unique-key']);
+ release();await pending;
+ assert.deepEqual(ctx.calls.slice(-3),['clear','reset','login.html?reason=student-account-created']);
+});
+test('failed signup key persistence sends no request and permits retry without exposing details',async()=>{
+ const ctx=signupFixture(),save=ctx.studentTabStorage.setItem;
+ ctx.studentTabStorage.setItem=()=>{throw Error('Private storage detail');};
+ await ctx.form.send();assert.equal(ctx.submit.disabled,false);
+ assert.doesNotMatch(ctx.calls.join(' '),/Private|register unique-key|reset/);
+ ctx.studentTabStorage.setItem=save;await ctx.form.send();
+ assert.equal(ctx.calls.filter(value=>value==='register unique-key').length,1);
 });
 
-test('failed registration persistence creates no account or profile and permits retry',async()=>{
-    const f=fixture({register:true});f.state.persistenceFails=true;await f.submit();
-    assert.deepEqual(f.calls,[['persistence','SESSION']]);
-    assert.equal(f.auth.currentUser,null);assert.equal(f.profiles.size,0);
-    assert.equal(f.form.resetCount,undefined);assert.equal(f.button.disabled,false);
-    assert.match(f.message(),/could not set up a sign-in session/);
-    assert.doesNotMatch(f.message(),/Private|web-storage/);
-    f.state.persistenceFails=false;await f.submit();
-    assert.equal(f.calls.filter(call=>call[0]==='create').length,1);
-    assert.equal(f.profiles.size,1);assert.equal(f.form.resetCount,1);
-});
+
 for(const role of ['student','teacher','admin'])test('fresh login routes active '+role+' correctly',async()=>{
- const f=fixture();f.state.loginProfile={role,status:'active',teacherVerifiedRevision:1};await f.submit();assert.equal(f.window.location.href,role==='student'?'student-shell.html':role+'-dashboard.html');
+ const f=fixture();f.state.loginProfile={role,status:'active',teacherVerifiedRevision:1,email:'student@example.com'};await f.submit();assert.equal(f.window.location.href,role==='student'?'student-shell.html':role+'-dashboard.html');
 });
 for(const profile of [{role:'teacher',status:'inactive'},{role:'student',status:'inactive'},null])test('fresh login refuses '+JSON.stringify(profile),async()=>{
  const f=fixture();f.state.loginProfile=profile;await f.submit();assert.equal(f.window.location.href,'');assert.equal(f.auth.currentUser,null);assert.equal(f.calls.at(-1)[0],'signOut');
@@ -126,7 +133,7 @@ for(const profile of [{role:'teacher',status:'inactive'},{role:'student',status:
 test('pending teachers sign in to their application portal',async()=>{const f=fixture();f.state.loginProfile={role:'teacher',status:'pending'};await f.submit();assert.equal(f.window.location.href,'teacher-application.html');assert.notEqual(f.auth.currentUser,null);});
 test('unavailable server access check does not authorize from a cached profile and permits retry',async()=>{
  const f=fixture();f.state.profileError=Object.assign(Error('Offline'),{code:'unavailable'});await f.submit();assert.equal(f.window.location.href,'');assert.match(f.message(),/current account access/);assert.equal(f.button.disabled,false);
- f.state.profileError=null;await f.submit();assert.equal(f.window.location.href,'student-shell.html');
+ f.state.profileError=null;f.elements.get('loginPassword').value='secret123';await f.submit();assert.equal(f.window.location.href,'student-shell.html');
 });
 test('late login profile response cannot redirect a changed session',async()=>{
  const f=fixture();let release;f.state.profileGate=new Promise(r=>release=r);const pending=f.submit();await tick();f.auth.currentUser={uid:'other'};release();await pending;assert.equal(f.window.location.href,'');assert.equal(f.auth.currentUser.uid,'other');assert.match(f.message(),/session changed/);
@@ -134,4 +141,17 @@ test('late login profile response cannot redirect a changed session',async()=>{
 
 for(const application of [null,{status:'submitted',revision:1},{status:'needs_changes',revision:1},{status:'approved',revision:2}])test('active teacher returns to setup when approval is missing, pending or stale: '+JSON.stringify(application),async()=>{
  const f=fixture();f.state.loginProfile={role:'teacher',status:'active',teacherVerifiedRevision:1};f.state.applicationProfile=application;await f.submit();assert.equal(f.window.location.href,'teacher-application.html');assert.equal(f.auth.currentUser.uid,'student');
+});
+test('login cannot replace an account restored during persistence setup',async()=>{
+ const f=fixture();let release;f.state.gate=new Promise(resolve=>release=resolve);
+ const pending=f.submit();await tick();const restored={uid:'other'};f.auth.currentUser=restored;
+ release();await pending;
+ assert.equal(f.auth.currentUser,restored);assert.deepEqual(f.calls,[['persistence','SESSION']]);
+ assert.match(f.message(),/session changed/);assert.equal(f.button.disabled,false);
+});
+for(const revision of [-1,'1',1.5])test('invalid teacher approval revision stays in setup '+JSON.stringify(revision),async()=>{
+ const f=fixture();f.state.loginProfile={role:'teacher',status:'active',teacherVerifiedRevision:revision,email:'teacher@example.com'};
+ f.state.applicationProfile={status:'approved',revision,emailVerified:true,email:'teacher@example.com'};
+ await f.submit();assert.equal(f.window.location.href,'teacher-application.html');
+ assert.equal(f.calls.some(call=>call[1]==='teacherApplications/student'),false);
 });

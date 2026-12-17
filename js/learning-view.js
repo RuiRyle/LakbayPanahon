@@ -1,27 +1,47 @@
-const navigation = document.querySelector('[data-learning-navigation]');
-if (navigation) {
-    document.body.classList.add('story-focus-view');
-    navigation.addEventListener('click', () => {
-        const focused = document.body.classList.toggle('story-focus-view');
-        navigation.setAttribute('aria-expanded', String(!focused));
-        navigation.textContent = focused ? 'Show navigation' : 'Hide navigation';
-    });
+﻿const fullscreen = document.querySelector('[data-learning-fullscreen]');
+function fullscreenHost() {
+    // Keep the student shell visible when the quiz runs inside its same-origin frame.
+    try {
+        if (fullscreen?.id === 'quizFullscreen' && parent.location.origin === location.origin) return parent.document;
+    } catch { /* Cross-origin embeds can only use their own document. */ }
+    return document;
 }
-
-const fullscreen = document.querySelector('[data-learning-fullscreen]');
-if (fullscreen && document.fullscreenEnabled && document.documentElement.requestFullscreen) {
-    fullscreen.hidden = false;
+const host = fullscreenHost();
+if (fullscreen && host.fullscreenEnabled && host.documentElement.requestFullscreen) {
     const status = document.querySelector('[data-learning-fullscreen-status]');
-    document.addEventListener('fullscreenchange', () => {
-        fullscreen.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
-    });
-    fullscreen.addEventListener('click', async () => {
+    let ownsShellFullscreen = false;
+    const sync = () => {
+        const expanded = Boolean(host.fullscreenElement);
+        if (!expanded) ownsShellFullscreen = false;
+        const label = expanded ? 'Exit full screen' : 'Enter full screen';
+        fullscreen.toggleAttribute('data-expanded', expanded);
+        fullscreen.title = label;
+        fullscreen.setAttribute('aria-label', label);
         status.textContent = '';
+    };
+    const connect = () => {
+        host.addEventListener('fullscreenchange', sync);
+        sync();
+    };
+    fullscreen.hidden = false;
+    connect();
+    window.addEventListener('pagehide', () => {
+        host.removeEventListener('fullscreenchange', sync);
+        if (ownsShellFullscreen && host.fullscreenElement === host.documentElement) {
+            host.exitFullscreen().catch(() => {});
+        }
+        ownsShellFullscreen = false;
+    });
+    window.addEventListener('pageshow', connect);
+    fullscreen.addEventListener('click', async () => {
         try {
-            if (document.fullscreenElement) await document.exitFullscreen();
-            else await document.documentElement.requestFullscreen();
+            if (host.fullscreenElement) await host.exitFullscreen();
+            else {
+                await host.documentElement.requestFullscreen();
+                ownsShellFullscreen = host !== document && host.fullscreenElement === host.documentElement;
+            }
         } catch {
-            status.textContent = 'Full screen could not open. You can keep learning here.';
+            status.textContent = 'Full screen is unavailable. You can keep learning here.';
         }
     });
 }

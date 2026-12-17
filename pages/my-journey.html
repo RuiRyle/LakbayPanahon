@@ -234,12 +234,17 @@
                     <div class="journal-hero-copy">
                         <span class="journal-hero-kicker"><span class="interface-icon interface-icon--compass" aria-hidden="true"></span> YOUR LEARNING PATH</span>
                         <h1>My Journey</h1>
-                        <p>See your progress across chapters and find your next lesson.</p>
+                        <p id="journeyWelcome">See what you’ve finished and what to do next.</p>
                         <nav class="student-section-shortcuts journey-page-shortcuts" aria-label="Journey shortcuts">
-                            <a class="student-quick-link" href="#journeyOverallTitle">My progress</a>
-                            <a class="student-quick-link" href="#nextStepTitle">Next step</a>
-                            <a class="student-quick-link" href="#evidenceJournal">Evidence Journal</a>
-                            <a class="student-quick-link" href="#learningPathTitle">All my chapters</a>
+                            <a id="journeyStart" class="student-quick-link" href="#nextStepTitle" hidden>Next step</a>
+                            <button type="button" id="journeyExplore" class="student-quick-link" aria-expanded="false" aria-controls="journeyLinks" popovertarget="journeyLinks">Explore</button>
+                            <div id="journeyLinks" popover="auto">
+                                <a href="#nextStepTitle"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" /> </svg>My next step</a>
+                                <a href="#learningPathTitle"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z" /> </svg>My chapters</a>
+                                <a href="#journeyReviewTitle"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" /> </svg>Let’s practice</a>
+                                <a href="#journeyCollections"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" /> <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" /> <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" /> <path d="M4 22h16" /> <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" /> <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" /> </svg>My collections</a>
+                                <a href="#evidenceJournal"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /> </svg>Saved clues</a>
+                            </div>
                         </nav>
                     </div>
                     <figure id="journeyCover" class="journal-hero-art">
@@ -249,10 +254,11 @@
                 </header>
                 <p id="journeyPageStatus" role="status" aria-live="polite" aria-atomic="true"></p>
                 <section id="journeyStats" class="journey-overall" hidden aria-labelledby="journeyOverallTitle">
-                    <h2 id="journeyOverallTitle">
-                        <span class="journey-overall-emblem" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>
-                        Your progress
-                    </h2>
+                    <div class="journey-stats-heading">
+                        <h2 id="journeyOverallTitle"><span class="journey-overall-emblem" aria-hidden="true"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" /> </svg></span>My progress</h2>
+                        <span id="journeyRewards" hidden></span>
+                    </div>
+                    <a id="journeyMilestone" href="#journeyCollections" hidden></a>
                     <div class="journey-progress-sheet">
                         <div class="journey-progress-dashboard">
                             <div class="journey-overall-score">
@@ -260,29 +266,28 @@
                                     <strong id="journeyOverallPercent"></strong>
                                 </div>
                                 <div class="journey-score-caption">
-                                    <strong>Overall progress</strong>
-                                    <small>Based on missions finished</small>
+                                    <strong id="journeyMissionCount"></strong>
+                                    <small id="journeyUnlockGoal"></small>
                                 </div>
                             </div>
-                            <dl class="journey-progress-details journey-progress-totals">
-                            <div class="journey-progress-detail">
-                                <dt>Missions finished</dt>
-                                <dd><strong id="journeyMissionCount"></strong><span id="journeyMissionPercent" class="journey-detail-percent"></span><progress id="journeyOverallMeter" max="1" value="0" aria-hidden="true" hidden></progress></dd>
+                            <div class="journey-chapter-score">
+                                <div class="journey-chapter-caption">
+                                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z" /> </svg>
+                                    <strong id="journeyChapterCount"></strong>
+                                    <span id="journeyChapterPercent"></span>
+                                </div>
+                                <progress id="journeyChapterTotalMeter" max="1" value="0" aria-hidden="true" hidden></progress>
+                                <small id="journeyChapterGoal"></small>
                             </div>
-                            <div class="journey-progress-detail">
-                                <dt>Chapters finished</dt>
-                                <dd><strong id="journeyChapterCount"></strong><span id="journeyChapterPercent" class="journey-detail-percent"></span><progress id="journeyChapterTotalMeter" max="1" value="0" aria-hidden="true" hidden></progress></dd>
-                            </div>
-                            </dl>
                         </div>
-                        <section id="journeyProgressDetailSection" class="journey-current-progress" aria-labelledby="journeyCurrentProgressTitle" hidden>
-                            <h3 id="journeyCurrentProgressTitle">Your era, chapter, and mission</h3>
+                        <details id="journeyProgressDetailSection" class="journey-current-progress" aria-labelledby="journeyCurrentProgressTitle" hidden>
+                            <summary id="journeyCurrentProgressTitle">Where am I now?</summary>
                             <dl id="journeyProgressDetails" class="journey-progress-details"></dl>
-                        </section>
+                        </details>
                     </div>
                 </section>
                 <section class="journey-next journey-panel" aria-labelledby="nextStepTitle">
-                    <h2 id="nextStepTitle"><span class="journey-heading-compass" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>Where you are</h2>
+                    <h2 id="nextStepTitle"><span class="journey-heading-compass" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>My next step</h2>
                     <div id="journeyNextAction" aria-live="polite" aria-atomic="false"><p>Finding your next step...</p></div>
                 </section>
                 <div id="journeyPageContent" hidden>
@@ -290,23 +295,24 @@
                         <section class="journey-panel journal-learning-path" aria-labelledby="learningPathTitle">
                             <div class="journey-section-heading">
                                 <span class="journal-notebook-emblem" aria-hidden="true"><span class="interface-icon interface-icon--compass"></span></span>
-                                <div><h2 id="learningPathTitle">All my chapters</h2><p>Open a chapter to see its missions and what to finish next.</p></div>
+                                <div><h2 id="learningPathTitle">My chapters</h2><p>Open a chapter to see its missions and what to finish next.</p></div>
                             </div>
                             <div id="journeyPath"></div>
                         </section>
                         <section class="journey-panel journey-review" aria-labelledby="journeyReviewTitle">
                             <div class="journey-section-heading journal-review-heading">
                                 <span class="journal-notebook-emblem" aria-hidden="true"><span class="interface-icon interface-icon--search"></span></span>
-                                <div><h2 id="journeyReviewTitle">Topics to review</h2><p>Pick a topic to practice or read again.</p></div>
+                                <div><h2 id="journeyReviewTitle">Let’s practice</h2></div>
                             </div>
                             <div id="journeyReviewTopics" class="journey-topic-list"></div>
                         </section>
                     </div>
+                    <h2 id="journeyCollections">My collections</h2>
                     <section class="lakbay-passport" aria-labelledby="passportTitle">
                         <div class="passport-heading">
                             <div>
-                                <h2 id="passportTitle">Your Lakbay Passport</h2>
-                                <p>Each stamp marks a chapter you finished. Use <strong>Review chapter</strong> to go back to it anytime.</p>
+                                <h2 id="passportTitle">Lakbay Passport</h2>
+                                <p>Each stamp tells the story of a chapter you finished.</p>
                             </div>
                             <img class="passport-seal" src="../assets/brand/lakbay-sun.svg" alt="" width="56" height="56">
                         </div>
@@ -316,7 +322,7 @@
                     <section class="discovery-panel history-village" id="learningCommunityPanel" aria-labelledby="historyVillageTitle">
                         <header class="history-village-heading">
                             <span class="history-village-emblem" aria-hidden="true"><span class="interface-icon interface-icon--house"></span></span>
-                            <div><h2 id="historyVillageTitle">Your History Village</h2><p>Places unlock automatically as you finish missions. Each place has its own mission goal.</p></div>
+                            <div><h2 id="historyVillageTitle">History Village</h2><p>Finish missions to grow your village.</p></div>
                         </header>
                         <div id="learningCommunity"></div>
                     </section>
@@ -339,7 +345,7 @@
                 <section id="evidenceJournal" tabindex="-1" class="journey-panel evidence-journal" aria-labelledby="evidenceJournalTitle">
                     <div id="journalCover" class="evidence-journal-heading">
                         <span class="journal-stat-emblem journal-notebook-emblem" aria-hidden="true"><span class="interface-icon interface-icon--book-open"></span></span>
-                        <div><h2 id="evidenceJournalTitle">Evidence Journal</h2><p>Save clues from your lessons so you can review them later.</p></div>
+                        <div><h2 id="evidenceJournalTitle">Evidence Journal</h2><p>Find clues you saved during your lessons.</p></div>
                         <div class="journal-utilities">
                             <button type="button" class="text-button" id="refreshEvidenceJournal">Refresh journal</button>
                             <a class="journal-cover-link" href="my-profile.html#reward-level-2">Journal covers</a>
@@ -352,12 +358,14 @@
                     <div id="journalBrowseTools" hidden>
                         <div class="evidence-journal-controls">
                             <label for="journalSearch"><span class="journal-search-label"><span class="interface-icon interface-icon--search" aria-hidden="true"></span> Find a saved clue</span><input id="journalSearch" type="search" placeholder="Search by topic or lesson"></label>
+                            <details id="journalFilters"><summary>Filter clues</summary><div class="journey-filter-fields">
                             <label for="journalChapterFilter">Chapter<select id="journalChapterFilter"><option value="">All chapters</option></select></label>
                             <label for="evidenceJournalFilter">Mission<select id="evidenceJournalFilter"><option value="">All missions</option></select></label>
+                            </div></details>
                         </div>
                         <div class="journal-results-bar">
                             <div class="journal-result-count"><p id="journalFilterStatus" role="status" aria-atomic="true"></p><button type="button" id="clearJournalFilters" hidden>Clear filters</button></div>
-                            <div class="journal-view-switch" role="group" aria-label="Journal view"><button type="button" data-journal-view="cards" aria-pressed="true">Cards</button><button type="button" data-journal-view="notebook" aria-pressed="false">Notebook</button><button type="button" data-journal-view="timeline" aria-pressed="false">Timeline</button></div>
+                            <details class="journey-views"><summary>Change view</summary><div class="journal-view-switch" role="group" aria-label="Journal view"><button type="button" data-journal-view="cards" aria-pressed="true">Cards</button><button type="button" data-journal-view="notebook" aria-pressed="false">Notebook</button><button type="button" data-journal-view="timeline" aria-pressed="false">Timeline</button></div></details>
                         </div>
                     </div>
                     <p id="evidenceJournalStatus" class="lp-status-panel" data-state="loading" role="status" aria-live="polite" aria-atomic="true">Loading your saved clues...</p>

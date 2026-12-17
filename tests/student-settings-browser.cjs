@@ -13,9 +13,17 @@ for(const [scenario,page,width] of cases){
  ${scenario==='blocked'?"Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Storage disabled','SecurityError');}});":scenario==='restored'?"localStorage.setItem('lakbay-ui-sounds','off');localStorage.setItem('lakbay-background-music','off');localStorage.setItem('lakbay-ui-sound-volume','20');localStorage.setItem('lakbay-background-music-volume','35');localStorage.setItem('lakbay-reading-size','larger');localStorage.setItem('lakbay-high-contrast','on');localStorage.setItem('lakbay-reduce-motion','on');":"localStorage.clear();localStorage.setItem('lakbay-background-music','off');"}
  ${scenario==='write-blocked'?"const storedPreferences=window.localStorage;Object.defineProperty(window,'localStorage',{value:{getItem:storedPreferences.getItem.bind(storedPreferences),setItem(){throw new DOMException('Storage full','QuotaExceededError');}}});":""}`;
  const script=`
+const setLanguage=(()=>{
+${require("./student-interface-source.cjs")}
+return applyStudentInterface;})();
+
  (async()=>{
   if(document.readyState==='loading')await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
   const check=(value,message)=>{if(!value)throw Error(message);},q=selector=>document.querySelector(selector),sw=name=>q('[data-preference-switch="'+name+'"]');
+  setLanguage('fil');
+  check(q('#downloadLearningData').textContent.trim()==='I-download ang datos ko','Filipino download button');
+  check(q('[data-music-start]').textContent==='Patugtugin','Filipino music button');
+  setLanguage('en');
   check(q('.settings-nav-link').getAttribute('aria-current')==='page'||${JSON.stringify(page)}!=='settings.html','Settings navigation is not current');
   if(${JSON.stringify(scenario)}==='restored'){
    check(sw('sounds').getAttribute('aria-checked')==='false'&&q('#gameSoundVolume').value==='20'&&q('#backgroundMusicVolume').value==='35','Saved audio choices were not restored');

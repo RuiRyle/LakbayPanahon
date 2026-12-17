@@ -144,6 +144,14 @@ function applyStudentIdentity(profile) {
         ? createdAt.toLocaleDateString("en-PH", {month:"long", year:"numeric"}) : "Not available";
     const pageFields={profilePageName:[profile.firstName||profile.name,profile.middleName,profile.lastName,profile.nameSuffix].filter(Boolean).join(' ')||'Student',profilePageFirstName:profile.firstName||'Not provided',profilePageMiddleName:profile.middleName||'Not provided',profilePageLastName:profile.lastName||'Not provided',profilePageEmail:profile.email||'Not available',profilePageMemberSince:memberSince};
     for(const [id,value] of Object.entries(pageFields)){const element=document.getElementById(id);if(element)element.textContent=value||'Not provided';}
+    const username=document.getElementById('profilePageUsername');
+    if(username){
+        username.textContent=profile.username||'';
+        username.parentElement.hidden=!profile.username;
+        const email=document.getElementById('profilePageEmail');
+        email.parentElement.hidden=!profile.email;
+        email.closest('section').querySelector('.profile-account-note').hidden=!profile.email;
+    }
     const suffix = document.getElementById('profilePageSuffix');
     if (suffix) {
         suffix.textContent = profile.nameSuffix || '';
@@ -484,7 +492,7 @@ export function syncStudentProfileOwner(uid) {
     latestIdentity = null;
     profileXpPerLevel = null;
     renderHeaderXpProgress({});
-    for (const id of ['profilePageName','profilePageFirstName','profilePageMiddleName','profilePageLastName','profilePageEmail','profilePageMemberSince','profilePageXp','profilePageLevel','profilePageStreak','profilePageMissions','profileLevelProgressLabel','profileStatsStatus','topStudentName','studentFirstName','topXp','topStudentLevel']) {
+    for (const id of ['profilePageName','profilePageUsername','profilePageFirstName','profilePageMiddleName','profilePageLastName','profilePageEmail','profilePageMemberSince','profilePageXp','profilePageLevel','profilePageStreak','profilePageMissions','profileLevelProgressLabel','profileStatsStatus','topStudentName','studentFirstName','topXp','topStudentLevel']) {
         const element = document.getElementById(id);
         if (element) element.textContent = '';
     }
@@ -564,6 +572,45 @@ export function mountStudentProfile(initialProfile, classroom) {
     document.body.append(savedDialog);
     const savedDone = savedDialog.querySelector("button");
     const form = dialog.querySelector("form");
+    const account=document.getElementById('profileAccount');
+    if(account){
+        dialog.querySelector('.student-profile-fields').hidden=true;
+        dialog.querySelector('[data-fix-name]').remove();
+        const openDetails=()=>{
+            if(location.hash==='#profileNameDetailsTitle'||location.hash==='#profileAccount'){
+                account.open=true;
+                account.scrollIntoView({block:'start'});
+            }
+        };
+        listen(window,'hashchange',openDetails);openDetails();
+        const awards=document.getElementById('profileAwardList');
+        const showAwards=async()=>{
+            if(!classroom?.classId){
+                const title=document.createElement('strong');
+                title.textContent='Your badges will appear here';
+                const hint=document.createElement('p');
+                hint.textContent='Join a class to receive badges from your teacher.';
+                awards.replaceChildren(title,hint);
+                return;
+            }
+            awards.textContent='Loading badges…';
+            try{
+                const [{renderRecognitionAwards},{loadStudentClassroomTeacherName}]=await Promise.all([
+                    import('./student-feedback.js'),import('./student-class-client.js?v=20261214-approved-name')
+                ]);
+                if(!isCurrent())return;
+                const teacherName=await loadStudentClassroomTeacherName({classId:classroom.classId});
+                if(!isCurrent())return;
+                awards.replaceChildren();
+                renderRecognitionAwards(awards,{id:classroom.classId,teacherName},isCurrent);
+            }catch{
+                if(!isCurrent())return;
+                const retry=document.createElement('button');retry.type='button';retry.textContent='Try loading badges again';
+                retry.onclick=showAwards;awards.replaceChildren(retry);
+            }
+        };
+        void showAwards();
+    }
     const fixButtons = [dialog.querySelector('[data-fix-name]'), document.getElementById('profileFixName')].filter(Boolean);
     let nameDialog;
     function showNameStatus(text, pending) {
@@ -783,6 +830,7 @@ export function mountStudentProfile(initialProfile, classroom) {
         stop();
         stopName();
         nameDialog?.close();
+        if(account){account.open=false;document.getElementById('profileAwardList').replaceChildren();}
         disposeNotifications();
         for (const modal of [dialog, savedDialog]) {
             if (modal.open) modal.close();
