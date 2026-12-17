@@ -2,7 +2,7 @@ const {teacherBillingSandbox,sandboxAccessUntil,sandboxAmount}=require('./teache
 const {teacherXenditTest}=require('./teacher-xendit-test');
 const {approvedTeacherName}=require('./approved-teacher-name');
 
-function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, hostedTestEnabled=false, xenditTestKey}) {
+function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, hostedTestEnabled=false, simulatedCheckout=false, xenditTestKey}) {
     const reject = (message, code = 'failed-precondition', details) => { throw new HttpsError(code, message, details); };
     const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
     const validStamp = stamp => Number.isSafeInteger(stamp?.seconds) && Number.isInteger(stamp?.nanoseconds) && stamp.nanoseconds >= 0 && stamp.nanoseconds < 1000000000;
@@ -15,7 +15,9 @@ function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, ho
             application.revision === profile.teacherVerifiedRevision;
     }
     const sandbox = sandboxEnabled ? teacherBillingSandbox({db,HttpsError,isApprovedTeacher}) : null;
-    const xendit = sandboxEnabled || hostedTestEnabled
+    const simulation = hostedTestEnabled && simulatedCheckout
+        ? teacherBillingSandbox({db,HttpsError,isApprovedTeacher,simulationOnly:true}) : null;
+    const xendit = !simulation && (sandboxEnabled || hostedTestEnabled)
         ? teacherXenditTest({db,HttpsError,isApprovedTeacher,key:xenditTestKey,
             checkoutOrigin:sandboxEnabled?'http://127.0.0.1:4173':'https://lakbaypanahon.web.app'}) : null;
     const testerRef = uid => db.doc(`teacherCheckoutTesters/${uid}`);
@@ -26,7 +28,7 @@ function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, ho
         }
         const actor = (await db.doc(`users/${actorId}`).get()).data();
         if (actor?.role !== 'admin' || actor.status !== 'active') reject('An active administrator account is required.', 'permission-denied');
-        if (!sandbox && !xendit) return {rows:[], nextCursor:null, available:false};
+        if (!sandbox && !xendit && !simulation) return {rows:[], nextCursor:null, available:false};
 
         const pageSize = 15;
         const records = db.collection('teacherSandboxSubscriptions').orderBy('__name__');
@@ -72,7 +74,10 @@ function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, ho
                     const local = sandboxEnabled && data.provider == null && entry.source == null &&
                         entry.cycleKey == null && entry.amount === sandboxAmount && Number.isSafeInteger(entry.at) &&
                         entry.at > 0 && ['initial','renewal'].includes(entry.kind);
-                    const cycle = local ? `sandbox:${entry.kind}:${entry.at}` :
+                    const simulated = entry.source === 'simulation' && entry.status === 'paid' &&
+                        entry.amount === sandboxAmount && Number.isSafeInteger(entry.at) && entry.at > 0 &&
+                        /^simulation:[1-9]\d*$/.test(entry.key);
+                    const cycle = simulated ? entry.key : local ? `sandbox:${entry.kind}:${entry.at}` :
                         entry.source === 'xendit' && entry.cycleKey && entry.amount >= 0 ? `xendit:${entry.cycleKey}` : null;
                     if (cycle) {
                         if(report===true && (entry.status==='failed'||!paidCycles.has(cycle))){
@@ -91,7 +96,7 @@ function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, ho
                 })
                 .map(({status, kind, amount, at, scheduled}) => ({status,kind:kind === 'renewal' ? 'renewal' : 'initial',amount,at,scheduled:scheduled === true}));
             return {...account, totals, state:data.state ?? null, periodEnd:data.periodEnd ?? null,
-                provider:data.provider === 'xendit' ? 'Xendit Test' : data.provider === 'demo' ? 'Demo' : 'Billing sandbox', history};
+                provider:history.length && data.history.some(entry=>entry?.source==='simulation') ? 'LakbayPanahon' : data.provider === 'xendit' ? 'Xendit Test' : data.provider === 'demo' ? 'Demo' : 'Billing sandbox', history};
         });
         return {rows, nextCursor:snapshot.size > pageSize ? page.at(-1).id : null, available:true};
     }
@@ -101,7 +106,13 @@ function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, ho
         const {action, classId, studentId, requestedAt, section, description, status} = request.data ?? {};
         if (!uid) reject('Sign in to manage your classes.', 'unauthenticated');
         if (action === 'activateDemoPlus') reject('Refresh My Plan to use the updated checkout.');
+        if (action === 'simulatePayment') {
+            if (!simulation) reject('Checkout is unavailable.', 'unavailable');
+            if (Object.keys(request.data).some(key=>!['action','expectedRevision'].includes(key))) reject('Invalid checkout request.', 'invalid-argument');
+            return simulation(uid,request.auth.token,{operation:'pay',expectedRevision:request.data.expectedRevision});
+        }
         if (action === 'xenditTestBilling') {
+            if (simulation) reject('Refresh My Plan to use the updated checkout.');
             if (!sandboxEnabled) {
                 if (!hostedTestEnabled) reject('Test checkout is temporarily unavailable.', 'unavailable');
                 const [config,tester]=await Promise.all([settings.get(),testerRef(uid).get()]);
@@ -178,7 +189,7 @@ function teacherPlanHandler({db, HttpsError, timestamp, sandboxEnabled=false, ho
                     (await tx.get(testerRef(uid))).data()?.enabled === true
                 );
                 const demoSubscription = sandbox || eligibleForDemo ? (await tx.get(db.doc(`teacherSandboxSubscriptions/${uid}`))).data() : null;
-                const testAccess = (sandbox || (xendit && demoSubscription?.provider === 'xendit') || (demoSubscription?.provider === 'demo' && configuration.data().publicTestCheckout === true)) && sandboxAccessUntil(demoSubscription);
+                const testAccess = (sandbox || ((xendit || simulation) && demoSubscription?.provider === 'xendit') || (demoSubscription?.provider === 'demo' && configuration.data().publicTestCheckout === true)) && sandboxAccessUntil(demoSubscription);
                 const limit = pilot?.expiresAt?.toMillis() > Date.now() || testAccess ? 5 : 1;
                 const classes = await tx.get(db.collection('classes').where('teacherId', '==', uid).where('status', '==', 'active').limit(limit));
                 if (classes.size >= limit) reject(`Your plan allows ${limit} active ${limit === 1 ? 'class' : 'classes'}. Archive a class to make room.`, 'resource-exhausted', {reason:'active-class-limit'});

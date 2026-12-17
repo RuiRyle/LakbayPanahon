@@ -6,6 +6,7 @@ import {verifyAppCheck} from './app-verification.js';
 import {studentAccessEndpoint as serviceURL} from './student-access-configuration.js';
 const sandboxAvailable = firebaseEnvironment?.mode === 'emulator' && firebaseEnvironment.studentAccess === true;
 export const xenditTestAvailable = sandboxAvailable && firebaseEnvironment.xenditTest === true;
+export let simulatedCheckout = false;
 export let embeddedTestCheckout = xenditTestAvailable;
 
 async function hostedTestAvailable(uid, publicTestEnabled, timeout) {
@@ -17,6 +18,7 @@ async function hostedTestAvailable(uid, publicTestEnabled, timeout) {
     const config=await response.json();
     if(typeof config?.testCheckoutEnabled!=='boolean')throw Error('Invalid checkout settings.');
     if(!config.testCheckoutEnabled)return false;
+    simulatedCheckout=publicTestEnabled && config.publicTestCheckoutSupported===true && config.simulatedCheckout===true;
     embeddedTestCheckout=config.embeddedTestCheckout===true;
     if(publicTestEnabled && config.publicTestCheckoutSupported===true)return 'public';
     return designated?'designated':false;

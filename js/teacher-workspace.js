@@ -1452,13 +1452,14 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
     const classAction=node('a','Manage Classes',capacityActions,'teacher-plan-class-link');
     classAction.href=teacherRoutes.classes;
     const billingClient=billing&&await import('./teacher-plan-client.js');
-    const xendit=billingClient?.xenditTestAvailable||teacherPlan.hostedTest;
+    const simulated=teacherPlan.hostedTest==='public' && billingClient?.simulatedCheckout;
+    const xendit=!simulated && (billingClient?.xenditTestAvailable||teacherPlan.hostedTest);
     const billingView=await import('./teacher-plan-sandbox-view.js?v=20261213-card-marks');
     const sandbox=billing&&!xendit?billingView:null;
     if(generation!==epoch||!summary.isConnected)return;
     const billingState=sandbox?.sandboxBillingState(billing);
-    const canPay=['free','expired','checkout','initial_failed'].includes(billingState);
-    const showBilling=sandbox&&!canPay;
+    const canPay=(simulated && ['pending','past_due'].includes(billingState)) || ['free','expired','checkout','initial_failed'].includes(billingState);
+    const showBilling=sandbox&&!simulated&&!canPay;
     async function updateBilling(operation,expectedRevision,{deferRender=false}={}){
         if(planRequestInProgress||generation!==epoch)return;
         planRequestInProgress=true;
@@ -1472,12 +1473,12 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
                         teacherPlan=current; schedulePlanNotice();
                         return current;
                     }
-                    if(['free','expired'].includes(sandbox.sandboxBillingState(current.sandbox))){
+                    if(!simulated&&['free','expired'].includes(sandbox.sandboxBillingState(current.sandbox))){
                         const checkout=await client.teacherPlanRequest({action:'sandboxBilling',operation:'start',expectedRevision});
                         expectedRevision=checkout.revision;
                     }
                 }
-                await client.teacherPlanRequest({action:'sandboxBilling',operation,expectedRevision});
+                await client.teacherPlanRequest(simulated?{action:'simulatePayment',expectedRevision}:{action:'sandboxBilling',operation,expectedRevision});
             }
             catch(error){if(error.code!=='functions/aborted')throw error;}
             const latest=await client.loadTeacherPlan();
@@ -1489,7 +1490,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
             return latest;
         } finally {if(generation===epoch)planRequestInProgress=false;}
     }
-    if(showBilling||billingState==='initial_failed'){
+    if(showBilling||(!simulated&&billingState==='initial_failed')){
         const sandboxHost=node('div',null,planDetails);
         const heading=sandbox.renderSandboxBilling(sandboxHost,billing,updateBilling);
         if(focusTarget==='sandbox')heading.focus();
@@ -1627,7 +1628,7 @@ async function renderMyPlan(generation = epoch, focusTarget = null) {
     }else if(canPay&&!premium){
         const label='Subscribe to Plus';
         const upgrade=cardCheckout(premiumActions,label,
-            ()=>updateBilling('pay',billing.revision,{deferRender:true}),sandbox.renderSandboxPaymentDetails,()=>{
+            ()=>updateBilling('pay',billing.revision,{deferRender:true}),simulated?sandbox.renderSimulatedPaymentDetails:sandbox.renderSandboxPaymentDetails,()=>{
                 if(generation!==epoch)return;
                 void renderMyPlan(generation,'sandbox');
                 schedulePlanNotice();

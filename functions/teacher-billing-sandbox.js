@@ -37,7 +37,7 @@ function applySandboxAction(record, action, now) {
     return null;
 }
 
-function teacherBillingSandbox({db,HttpsError,isApprovedTeacher,now=Date.now}) {
+function teacherBillingSandbox({db,HttpsError,isApprovedTeacher,now=Date.now,simulationOnly=false}) {
     return async (uid, identity, {operation, expectedRevision}) => {
         if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) throw new HttpsError('invalid-argument','Reload the test subscription before continuing.');
         const subscription = db.doc(`teacherSandboxSubscriptions/${uid}`);
@@ -52,6 +52,22 @@ function teacherBillingSandbox({db,HttpsError,isApprovedTeacher,now=Date.now}) {
                 throw new HttpsError('permission-denied','An approved teacher account is required.');
             }
             const previous = snapshot.data() ?? {state:'free', revision:0};
+            if (simulationOnly) {
+                if (settings.data().publicTestCheckout !== true || operation !== 'pay') throw new HttpsError('permission-denied','Checkout is unavailable.');
+                const pilot = (await tx.get(db.doc(`teacherPlans/${uid}`))).data();
+                const start = now();
+                if ((previous.revision ?? 0) !== expectedRevision) throw new HttpsError('aborted','Your plan changed. Refresh My Plan.');
+                if (pilot?.expiresAt?.toMillis() > start || sandboxAccessUntil(previous,start) ||
+                    !['free','checkout','initial_failed','pending','expired','past_due','active','ending'].includes(previous.state)) {
+                    throw new HttpsError('failed-precondition','Check your current plan before subscribing.');
+                }
+                const revision = expectedRevision + 1;
+                const period = applySandboxAction({state:'checkout'},'pay',start);
+                const entry = {...period.history[0],source:'simulation',key:'simulation:'+revision};
+                const history = [entry,...(previous.history ?? [])].slice(0,50);
+                tx.set(subscription,{...period,provider:'demo',revision,history});
+                return {revision,state:period.state,periodEnd:period.periodEnd};
+            }
             if (previous.provider === 'xendit') throw new HttpsError('failed-precondition','This subscription is managed through Xendit.');
             if (previous.revision !== expectedRevision) throw new HttpsError('aborted','The test subscription changed. Its latest status will be shown.');
             const changes = applySandboxAction(previous, operation, now());

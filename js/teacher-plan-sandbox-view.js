@@ -45,7 +45,11 @@ export function renderDemoPaymentDetails(parent,subscribe) {
     return renderSandboxPaymentDetails(parent,subscribe,true);
 }
 
-export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
+export function renderSimulatedPaymentDetails(parent,subscribe) {
+    return renderSandboxPaymentDetails(parent,subscribe,false,true);
+}
+
+export function renderSandboxPaymentDetails(parent,subscribe,demo=false,simulated=false) {
     const form=add(parent,'form',null,'teacher-payment-preview-form');
     form.autocomplete='off';
     const samples=[
@@ -60,6 +64,7 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
         samples[1].example='MM/YY';
         samples[3].example='Full name';
     }
+    if(simulated)add(form,'p','Simulated checkout · Use the sample details shown below. No money will be charged.','teacher-payment-hint');
     const fields=add(form,'div',null,'teacher-payment-fields');
     const inputs=samples.map(({name,example,pattern,hint,requiredHint,wide,format},index)=>{
         const field=add(fields,'div',null,wide?'teacher-payment-field teacher-payment-field-wide':'teacher-payment-field');
@@ -114,7 +119,7 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
         message.setAttribute('aria-live','polite');
         input.setAttribute('aria-describedby',message.id);
         let touched=false;
-        if(demo)form.addEventListener('reset',()=>{
+        if(demo||simulated)form.addEventListener('reset',()=>{
             touched=false;
             tooLong=false;
             input.setCustomValidity('');
@@ -159,9 +164,9 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
     feedback.hidden=true;
     const actions=add(form,'div',null,'teacher-payment-confirm');
     const amount=add(actions,'dl',null,'teacher-payment-confirm-amount');
-    add(amount,'dt','Total due today');
+    add(amount,'dt',simulated?'Monthly price':'Total due today');
     add(amount,'dd',testPrice);
-    add(actions,'p',demo?'Actual charge: ₱0.00. No automatic renewal.':'Renews monthly until canceled.','teacher-payment-hint');
+    add(actions,'p',simulated?'One month of access. No automatic renewal.':demo?'Actual charge: ₱0.00. No automatic renewal.':'Renews monthly until canceled.','teacher-payment-hint');
     const pay=add(actions,'button','Subscribe to Plus','teacher-payment-primary');
     pay.type='submit';
     const canSubscribe=()=>inputs.every(input=>input.value.trim()&&input.validity.valid);
@@ -169,7 +174,7 @@ export function renderSandboxPaymentDetails(parent,subscribe,demo=false) {
         const ready=canSubscribe();
         form.toggleAttribute('data-ready',ready);
     };
-    if(demo){
+    if(demo||simulated){
         parent.closest('dialog')?.addEventListener('close',()=>{
             form.reset();
             feedback.hidden=true;

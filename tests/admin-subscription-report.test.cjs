@@ -82,3 +82,44 @@ test('report counts one success per Xendit cycle and preserves failed attempts',
     const legacy=await request([sample],'admin','active',false);
     assert.equal('payments' in legacy.rows[0],false);
 });
+test('hosted simulation grants one month once, preserves earlier payments and restricts actions',async()=>{
+    const email='teacher@example.test';
+    const path='teacherSandboxSubscriptions/teacher';
+    const settings={enabled:true,publicTestCheckout:true};
+    const profile={role:'teacher',status:'active',teacherVerifiedRevision:1,email};
+    const records={
+        'learningSettings/teacherPlans':settings,
+        'users/admin':{role:'admin',status:'active'},
+        'users/teacher':profile,
+        'teacherApplications/teacher':{status:'approved',email,emailVerified:true,revision:1,legalName:'Ana Reyes'},
+        [path]:{state:'checkout',provider:'xendit',sessionId:'old',revision:2,history:[
+            {source:'xendit',status:'paid',kind:'initial',amount:19900,at:100,cycleKey:'old'}]}
+    };
+    const snapshot=key=>({id:'teacher',data:()=>records[key]});
+    const db={
+        doc:key=>({key,get:async()=>snapshot(key)}),
+        getAll:async(...refs)=>refs.map(ref=>snapshot(ref.key)),
+        runTransaction:fn=>fn({get:ref=>ref.get(),set:(ref,data)=>{records[ref.key]=data;}}),
+        collection:()=>({orderBy:()=>({limit:()=>({get:async()=>({docs:[snapshot(path)],size:1})})})})
+    };
+    const call=teacherPlanHandler({db,HttpsError:Error,hostedTestEnabled:true,simulatedCheckout:true});
+    const pay=(extra={})=>call({auth:{uid:'teacher',token:{email,email_verified:true}},
+        data:{action:'simulatePayment',expectedRevision:2,...extra}});
+    await assert.rejects(pay({amount:1}));
+    await assert.rejects(pay({action:'xenditTestBilling',operation:'startEmbedded'}));
+    await assert.rejects(pay({action:'sandboxBilling',operation:'renew'}));
+    settings.publicTestCheckout=false;
+    await assert.rejects(pay());
+    settings.publicTestCheckout=true;
+    profile.status='inactive';
+    await assert.rejects(pay());
+    profile.status='active';
+    assert.equal((await pay()).state,'active');
+    assert.equal(records[path].sessionId,undefined);
+    assert.ok(records[path].periodEnd>Date.now());
+    await assert.rejects(pay());
+    await assert.rejects(pay({expectedRevision:3}));
+    const {rows:[row]}=await call({auth:{uid:'admin'},data:{action:'listSubscriptions',source:'test',report:true}});
+    assert.deepEqual(row.totals,{amount:39800,paid:2,failed:0});
+    assert.equal(row.payments[0].amount,19900);
+});
